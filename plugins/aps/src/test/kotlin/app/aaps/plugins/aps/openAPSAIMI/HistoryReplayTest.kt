@@ -1122,6 +1122,8 @@ class HistoryReplayTest {
         // given at 5.5 or more with a 15 min rise of 9 mg/dL or more, or a deviation of 2 or more.
         val splitApp = prefsText.contains("SPLITAPP"); val splitAppSlow = prefsText.contains("SPLITAPPSLOW")
         val appSplits = ArrayList<Split>(); var nSplitCovered = 0; var nRgHold = 0
+        var nRgSmbEligible = 0; var nRgCapApplied = 0
+        var nRgMealRelease = 0; var nRgHighRelease = 0; var nRgRiseRelease = 0
         // SPLITRISK_<pct>: with SPLITAPP, a RISKY meal (within 3 h after a hypo treatment, or glucose falling 0.3 mmol/L
         // or more over the last 15 min) gets only <pct> % now, also when marked fast; the rest as any split rest.
         val splitRisk = if (Regex("SPLITRISK_([0-9.]+)").containsMatchIn(prefsText)) tok("SPLITRISK", 60.0) / 100.0 else -1.0
@@ -2155,11 +2157,17 @@ class HistoryReplayTest {
                         val early = rgApp2 && ((gs.glucose > 162.0 && gs.shortAvgDelta > 3.6) ||
                             (gs.glucose > treatBg + 80.0 && gs.shortAvgDelta > 1.0) ||
                             (gs.glucose > 180.0 && gs.shortAvgDelta in -1.0..1.0 && t - lastTreat > 45 * minute))
-                        if (!meal && gs.glucose < 250.0 && !early) { guardHold = true; nRgHold++ }
+                        when {
+                            meal -> nRgMealRelease++
+                            gs.glucose >= 250.0 -> nRgHighRelease++
+                            early -> nRgRiseRelease++
+                            else -> { guardHold = true; nRgHold++ }
+                        }
                     }
                 }
                 val noisy = noiseGuard && readV.size > 16 && t - readT[readT.size - 16] <= 20 * minute && (readV.size - 15 until readV.size).sumOf { Math.abs(readV[it] - 2 * readV[it - 1] + readV[it - 2]) } / 15.0 > noiseThr
                 if (noisy) noisyMin += 5
+                if (rgApp && guardHold && smbState) nRgSmbEligible++
                 val smbOk = smbState && !guardHold && pend == null && !noisy
                 for (ep in episodes) {
                     if (ep.done) continue
@@ -2358,7 +2366,9 @@ class HistoryReplayTest {
                     }
                     if (smb > 0.0) { chain.ownSmb.add(Pair(t, smb)); doses.add(Pair(t, smb)) }
                     val capRate = profBasal[h] * capMult
-                    var rate = if (guardHold && capOn && (rt.rate ?: 0.0) > capRate) capRate else rt.rate
+                    val capApplied = guardHold && capOn && (rt.rate ?: 0.0) > capRate
+                    if (rgApp && capApplied) nRgCapApplied++
+                    var rate = if (capApplied) capRate else rt.rate
                     if (hExp && hExpScale < 1.0 && (rate ?: 0.0) > profBasal[h]) rate = profBasal[h] + ((rate ?: 0.0) - profBasal[h]) * hExpScale
                     if (noiseGuard && noisy && (rate ?: 0.0) > profBasal[h]) rate = profBasal[h]
                     var dur = rt.duration
@@ -2808,7 +2818,8 @@ class HistoryReplayTest {
         }
         if (hExp) println("AIMI replay: HEXP days with less insulin $hExpDays, SMB cut ${"%.2f".format(hExpCutU)} U")
         if (nightSmbPct >= 0.0) println("AIMI replay: NIGHTSMB_${nightSmbPct.toInt()} night SMB cut on $nightSmbTicks loop runs, ${"%.2f".format(nightSmbCutU)} U")
-        if (rgApp || splitApp) println("AIMI replay: app rules: rebound guard held $nRgHold loop runs; app split $nSplit, rest given $nSplitGiven, covered by SMB $nSplitCovered, dropped $nSplitDrop")
+        if (rgApp) println("AIMI audit REBOUND: hypoTreatments=$nTreat window=${rgWin}m cap=${"%.2f".format(capMult)}x holdCycles=$nRgHold smbEligibleCyclesHeld=$nRgSmbEligible basalCapsApplied=$nRgCapApplied releases=meal:$nRgMealRelease,high:$nRgHighRelease,rise:$nRgRiseRelease report-only")
+        if (splitApp) println("AIMI replay: app rules: app split $nSplit, rest given $nSplitGiven, covered by SMB $nSplitCovered, dropped $nSplitDrop")
         if (learnG3) println("AIMI replay: learner 3 let SMB go early $releases times; expected rebound ${expRise.roundToInt()} mg/dL, margin ${relMargin.roundToInt()} mg/dL")
         if (learnG2) println("AIMI replay: learner 2 saw $lowsByLoop lows caused by the loop, $lowsAnyway lows that would come anyway, $overAvoidable overshoots the guard caused")
         if (noiseGuard) println("AIMI replay: NOISEGUARD noisy ${noisyMin / 60} h")
