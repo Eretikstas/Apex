@@ -2157,12 +2157,10 @@ class HistoryReplayTest {
                         val early = rgApp2 && ((gs.glucose > 162.0 && gs.shortAvgDelta > 3.6) ||
                             (gs.glucose > treatBg + 80.0 && gs.shortAvgDelta > 1.0) ||
                             (gs.glucose > 180.0 && gs.shortAvgDelta in -1.0..1.0 && t - lastTreat > 45 * minute))
-                        when {
-                            meal -> nRgMealRelease++
-                            gs.glucose >= 250.0 -> nRgHighRelease++
-                            early -> nRgRiseRelease++
-                            else -> { guardHold = true; nRgHold++ }
-                        }
+                        if (meal) nRgMealRelease++
+                        else if (gs.glucose >= 250.0) nRgHighRelease++
+                        else if (early) nRgRiseRelease++
+                        if (!meal && gs.glucose < 250.0 && !early) { guardHold = true; nRgHold++ }
                     }
                 }
                 val noisy = noiseGuard && readV.size > 16 && t - readT[readT.size - 16] <= 20 * minute && (readV.size - 15 until readV.size).sumOf { Math.abs(readV[it] - 2 * readV[it - 1] + readV[it - 2]) } / 15.0 > noiseThr
