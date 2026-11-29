@@ -1,6 +1,18 @@
 # Lab status
 
 ## Task (written by ChatGPT)
+
+### 2026-11-29 — Rebound Guard safety investigation resumed; duration screen prepared
+
+- The latest user instruction explicitly continues the chain after the earlier guard STOP. This does **not** accept the failing 180-minute candidate or waive the safety gate. Food-first SMARTS and split bolus remain untested and must not be implemented in the app.
+- Preflight reread: My-apps main `CLAUDE.md`; handoff §§13, 1, 4, 6, 7; Apex `RULES_FOR_CHATGPT.md` §§00 and 5; current STATUS Task and latest Claude Results; RUN; branch commits; compile/replay CI. No phone or Nightscout access.
+- Steps 16–18 were already executed: Step 16 attempt 3 replay `46023317575` (6/6 jobs, `CTRL13A` PASS); Step 17 replay `46029516923` (2/2 controls PASS); Step 18 replay `46051803175` (18/18 jobs, `CTRL13A` PASS). Step 18 is **not an exact numeric pass**: 105/108 rounded metric cells match, three insulin/day cells differ by 0.01 U/day. This discrepancy remains open and is not described as a pass.
+- Shape recalibration remains selected only from anonymized dimensionless shape statistics: `MEALX_1.4`, mean-ratio MAE 0.0718 and SD-ratio MAE 0.2456; combined score 0.1587 vs baseline 0.1869. No personal readings, doses, profile, dates, or identifiers were used for the public selection.
+- Guard branch audit: `learner-rebound-chatgpt` is exactly two commits ahead of frozen code base `6f578b5b`; the existing `learner-rebound`, `learner-split`, and Claude hints branch are untouched. Code review confirms persisted switch default false; while active it only disables SMB and applies `setIfSmaller` caps at or below profile basal; it does not add insulin. CI `46158050202` succeeded for driver tests/build, but emulator and bench steps were skipped. No app code was pushed to `autoisf-atc3`; frozen bench build remains unchanged.
+- Replay `46159163384` executed 18/18 jobs, but the 180-minute, 1.0×-profile-cap candidate failed the safety gate in TREAT_12 seeds 1 and 2: seed 1 baseline → guard `4.1/0.3/68.14` → `4.2/0.4/68.57`; seed 2 `3.3/0.2/56.57` → `3.5/0.4/57.43` (columns: BG <70 / <54 / hypo g/day). The report omitted the app-rule event line, so actual SMB-hold and basal-cap event counts were unverified.
+- Added report-only instrumentation to the lab replay test source in commits `b06335dc` and `f96c6566`: count active hold cycles, SMB-eligible cycles held, basal caps applied, and early-release reasons. The final commit preserves the original guard predicate; no model, delivery, or app code was changed. Compile checks `46293861528` and `46293896478` are pending at this note. Push-triggered replay runs `46293861491` and `46293896482` completed with replay/report jobs skipped; no lab batch ran from them.
+- Next RUN: 54 synthetic jobs, paired baseline plus `RGAPP2` at `RGWIN_60/90/120/150/180`, fixed `RGCAP_1.0`, 3 seeds × CAL/TREAT_12/NOISE_0.12. This varies only the hold window, includes the new event audit, and excludes SMARTS/split tokens. No `CTRL13A` because its fixed reference is from the pre-recalibration model.
+
  
 ### 2026-11-28 — STOP: Rebound Guard fails the post-recalibration TREAT_12 safety gate
 
