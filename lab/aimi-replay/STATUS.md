@@ -2,6 +2,27 @@
 
 ## Task (written by ChatGPT)
 
+### 2026-11-30 — Rebound Guard duration screen complete; cap-factor grid submitted
+
+- Preflight reread: My-apps main `CLAUDE.md` and handoff §§13, 1, 4, 6, 7; Apex `RULES_FOR_CHATGPT.md` §§00, 4a, 5; latest Task and Claude Results v8; RUN; source commits; compile, dispatcher, replay, and guard-branch CI. No phone or Nightscout access.
+- Source commit `f96c6566` compile check [46293896478](https://github.com/Eretikstas/Apex/actions/runs/46293896478) is SUCCESS: all 11 compile/audit/build/upload steps. RUN commit [39bac573](https://github.com/Eretikstas/Apex/commit/39bac5738f49d9cb8b50d04fe6727fc3e3d76ec8) dispatched [46294110338](https://github.com/Eretikstas/Apex/actions/runs/46294110338) and started replay [46295591316](https://github.com/Eretikstas/Apex/actions/runs/46295591316).
+- Replay [46295591316](https://github.com/Eretikstas/Apex/actions/runs/46295591316): 54/54 synthetic summary rows succeeded. All 45/45 guarded variants emitted the REBOUND event audit; no guarded row is missing hold/SMB/cap/release counts. The 9 no-guard baseline rows exactly match all six metrics from the prior recalibrated replay [46159163384](https://github.com/Eretikstas/Apex/actions/runs/46159163384).
+- Pairwise safety gate for cap 1.00x (each cell = rows meeting all three limits: <70, <54, hypo g/day no higher than paired baseline):
+  
+  | Hold window | CAL | TREAT_12 | NOISE_0.12 | Total |
+  |---:|---:|---:|---:|---:|
+  | 60 min | 2/3 | 2/3 | 3/3 | 7/9 |
+  | 90 min | 1/3 | 3/3 | 3/3 | 7/9 |
+  | 120 min | 1/3 | 2/3 | 3/3 | 6/9 |
+  | 150 min | 2/3 | 1/3 | 3/3 | 6/9 |
+  | 180 min | 3/3 | 1/3 | 3/3 | 7/9 |
+
+- No window passes all 9 pairs. Failures: 60m — CAL seed 3 (<70 +0.1 pp, hypo +0.35 g/day) and TREAT_12 seed 1 (<54 +0.1 pp); 90m — CAL seeds 1 and 3 (<54 +0.1 pp each); 120m — CAL seed 1 (<54 +0.2 pp), CAL seed 3 (hypo +0.17 g/day), TREAT_12 seed 1 (<54 +0.2 pp); 150m — CAL seed 1 (<54 +0.2 pp), TREAT_12 seeds 1 and 2 (<54 +0.1 pp each; seed 1 also <70 +0.1 pp); 180m — TREAT_12 seeds 1 and 2 worsen <70, <54, and hypo grams. Thus the original 180m/1.00x candidate remains rejected.
+- Event audit totals across the 9 jobs at each window (hold cycles / SMB-eligible cycles held / basal caps applied): 60m = 27,399 / 4,560 / 11,749; 90m = 32,765 / 8,505 / 13,509; 120m = 35,512 / 12,215 / 14,641; 150m = 36,822 / 14,748 / 15,141; 180m = 39,169 / 17,323 / 15,917. Instrumentation is report-only; the replay predicate was preserved.
+- Guard branch audit: `learner-rebound-chatgpt` remains exactly two commits ahead of frozen app-code base `6f578b5b`. CI [46158050202](https://github.com/Eretikstas/Apex/actions/runs/46158050202): driver and report SUCCESS; emulator and bench APK steps SKIPPED. `autoisf-atc3` is one report-only CI commit ahead of `6f578b5b`; no app-code diff and no bench rebuild. Existing `learner-rebound`, `learner-split`, and Claude's hints branch remain untouched.
+- Next screen: paired no-guard baseline plus `RGAPP2` at `RGWIN_60/90/120/150/180` × `RGCAP_0.8/0.9`, 3 seeds × CAL/TREAT_12/NOISE_0.12 = 99 synthetic jobs. This explores only a stricter temp-basal cap; no SMARTS/split tokens, no app code changes. Compare all 9 baseline rows against replay 46295591316; no `CTRL13A` because its fixed reference is pre-recalibration.
+
+
 ### 2026-11-29 — Rebound Guard safety investigation resumed; duration screen prepared
 
 - The latest user instruction explicitly continues the chain after the earlier guard STOP. This does **not** accept the failing 180-minute candidate or waive the safety gate. Food-first SMARTS and split bolus remain untested and must not be implemented in the app.
