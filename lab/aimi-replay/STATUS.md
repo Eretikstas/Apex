@@ -1,3 +1,10 @@
+### 2026-12-01 — SMARTS / split-bolus replay started
+
+- RUN commit [`4fb7d584`](https://github.com/Eretikstas/Apex/commit/4fb7d584d9b68914fe985fda6dd67743d77a1988) contains 63 validated synthetic jobs (3 conditions × 3 seeds × 7 variants; 17,714-character batch, under workflow limits). The source is unchanged at `f96c6566`; compile [46293896478](https://github.com/Eretikstas/Apex/actions/runs/46293896478) remains SUCCESS.
+- Dispatcher report [`dispatch-4fb7d584.md`](results/dispatch-4fb7d584.md) confirms **STARTED** replay [46721229969](https://github.com/Eretikstas/Apex/actions/runs/46721229969).
+- Latest workflow check at record time: 65 total jobs; plan SUCCESS, comparison-test SKIPPED, 19 replay jobs IN_PROGRESS and 44 QUEUED. No replay metrics are available yet; no feature has passed or failed.
+- This is a synthetic lab test only. No `RGAPP2`, `RGAPP`, or guard tokens are present. No app implementation, phone, Nightscout, frozen branch, existing learner branch, or Claude hints branch was touched.
+
 ### 2026-12-01 — User-authorized lab-only SMARTS and split-bolus screen prepared
 
 - The user's latest instruction explicitly resumes the chain and directs lab testing of food-first SMARTS and split bolus. This authorizes those **lab-only screening runs** despite the earlier guard STOP; it does not waive the REBOUND GUARD safety gate, accept any guard candidate, or authorize app implementation.
