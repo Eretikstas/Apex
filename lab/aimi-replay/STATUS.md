@@ -1,3 +1,13 @@
+### 2026-12-01 — User-authorized lab-only SMARTS and split-bolus screen prepared
+
+- The user's latest instruction explicitly resumes the chain and directs lab testing of food-first SMARTS and split bolus. This authorizes those **lab-only screening runs** despite the earlier guard STOP; it does not waive the REBOUND GUARD safety gate, accept any guard candidate, or authorize app implementation.
+- Preflight reread: My-apps main `CLAUDE.md`; private handoff §§13, 1, 4, 6, 7; Apex `RULES_FOR_CHATGPT.md` §§00, 4a, 5; current STATUS Task; RUN; current branch head; source/RUN commits; compile report, dispatch report, replay result, and workflow jobs. No child phone or Nightscout access.
+- Current branch head before this entry: `a74a1c4628a8cb334b79f7837b998e3500d36ac7`. Replay source remains `f96c656670552e3c24fac2c25e548a77158049c8`; compare source → current head shows only RUN/STATUS/results files changed (no replay-code changes). Exact-source compile [46293896478](https://github.com/Eretikstas/Apex/actions/runs/46293896478) is SUCCESS (11 compile/audit/FullDebug steps); prior replay [46451196096](https://github.com/Eretikstas/Apex/actions/runs/46451196096) has 99/99 jobs successful and all workflow jobs completed.
+- The latest REBOUND GUARD cap grid has no 9/9 candidate: best cells are 8/9, so the guard remains rejected and unchanged. No guard token is included in this new screen.
+- Test design: 63 synthetic jobs = 3 conditions (recalibrated CAL, `TREAT_12`, `NOISE_0.12`) × 3 seeds × 7 paired variants: baseline; `SMARTS`; `SMARTS+SMARTL`; `SPLITAPP`; `SPLITAPP+SPLITAPPSLOW`; `SMARTS+SPLITAPP`; `SMARTS+SPLITAPP+SPLITAPPSLOW`. Each scenario/seed has its own no-feature baseline. Compare six replay metrics and the public smart/split audit counters. No `CTRL13A`: its fixed reference is pre-recalibration; pairwise baselines and the exact prior no-guard rows are the controls.
+- Token audit in `HistoryReplayTest.kt`: `SMARTS` delays a meal bolus at the food-first threshold; `SMARTL` adapts that threshold. `SPLITAPP` models the app's split rule; `SPLITAPPSLOW` tests the 50% slow-meal branch. Split remainder release uses smoothed glucose and the 15-minute smoothed delta. These are replay tokens only; no app code is being implemented.
+- Public Apex remains synthetic-only. No changes to `autoisf-atc3`, its frozen bench build, existing `learner-rebound` / `learner-split`, or Claude's no-insulin-hints branch. No phone or Nightscout access.
+
 # Lab status
 
 ## Task (written by ChatGPT)
