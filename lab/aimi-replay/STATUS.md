@@ -2,6 +2,28 @@
 
 ## Task (written by ChatGPT)
 
+### 2026-12-01 — Rebound Guard cap-factor grid complete; STOP under §4a
+
+- Preflight reread: My-apps main `CLAUDE.md`; private handoff §§13, 1, 4, 6, 7; Apex `RULES_FOR_CHATGPT.md` §§00, 4a, 5; current STATUS Task and Claude Results v8; RUN; source/RUN commits; compile, dispatcher, replay result and workflow jobs. No child phone or Nightscout access.
+- Source commit `f96c6566` compile check [46293896478](https://github.com/Eretikstas/Apex/actions/runs/46293896478) is SUCCESS (all 11 compile/audit/FullDebug APK steps). RUN commit [`85e02da0`](https://github.com/Eretikstas/Apex/commit/85e02da016438ba7f26a3a8edad19449014a0fec) dispatcher report confirms STARTED replay [46451196096](https://github.com/Eretikstas/Apex/actions/runs/46451196096).
+- Replay result file `run-46451196096.md`: **99/99 synthetic jobs succeeded**. All 90/90 guarded jobs emitted a REBOUND audit line with hold cycles, SMB-eligible cycles held, basal caps and release reasons. The 9 no-guard baseline rows match all six metrics exactly against replay `46295591316` (9/9 paired controls).
+- Pairwise gate for each guarded row: BG <70 <= paired baseline, BG <54 <= paired baseline, and hypo g/day <= paired baseline. Counts of rows meeting all three limits:
+  
+  | Hold window | Cap 0.8x | Cap 0.9x |
+  |---:|---:|---:|
+  | 60 min | 6/9 | 8/9 |
+  | 90 min | 7/9 | 8/9 |
+  | 120 min | 8/9 | 7/9 |
+  | 150 min | 8/9 | 7/9 |
+  | 180 min | 8/9 | 8/9 |
+
+- **No candidate passes 9/9 pairs.** Representative failures include cap 0.8x/60m: TREAT_12 seeds 1–2 increase <54 (seed 2 also increases hypo grams); cap 0.8x/120–180m: CAL seed 1 increases <54; cap 0.9x/90m: TREAT_12 seed 1 increases <70 and <54; cap 0.9x/180m: NOISE_0.12 seed 1 increases <54. The 8/9 candidates are not passes.
+- Guard implementation audit on `learner-rebound-chatgpt`: compare [`6f578b5b...`](https://github.com/Eretikstas/Apex/commit/6f578b5bb9bf20570052ae817211b3156966de5d) → [`7697db7b`](https://github.com/Eretikstas/Apex/commit/7697db7be11ed1f716b22ef1ad605128570e9d5a) is exactly 2 commits ahead. `ReboundGuardEngine` and `LearnerPlugin` confirm the persisted switch default is false; while active it only disables SMB and applies `setIfSmaller` temp-basal caps at or below profile basal. No insulin is added. CI [46158050202](https://github.com/Eretikstas/Apex/actions/runs/46158050202): driver and report SUCCESS; emulator SKIPPED. This is not a full emulator/bench pass.
+- No app code was pushed to `autoisf-atc3`; frozen bench build remains unchanged. Existing `learner-rebound`, `learner-split`, and Claude's no-insulin-hints branch were not edited. No SMARTS or split-bolus tokens were run or implemented.
+- **STOP under RULES §4a:** Rebound Guard is intended for the app, and every tested cap/window combination fails the required pairwise low/hypo safety gate in at least one of the 9 pairs. Do not continue to food-first SMARTS or split-bolus lab work, change the guard, or make app changes until the user resolves this stop. Successful job execution is not a safety pass.
+- RUN.txt's descriptive comment still names the previous 1.0x duration screen, but the committed job tokens and result logs confirm the actual 99-job 0.8x/0.9x cap grid. RUN.txt was not edited to avoid creating an unintended second dispatch.
+
+
 ### 2026-11-30 — Rebound Guard duration screen complete; cap-factor grid submitted
 
 - Preflight reread: My-apps main `CLAUDE.md` and handoff §§13, 1, 4, 6, 7; Apex `RULES_FOR_CHATGPT.md` §§00, 4a, 5; latest Task and Claude Results v8; RUN; source commits; compile, dispatcher, replay, and guard-branch CI. No phone or Nightscout access.
