@@ -2818,6 +2818,8 @@ class HistoryReplayTest {
         if (nightSmbPct >= 0.0) println("AIMI replay: NIGHTSMB_${nightSmbPct.toInt()} night SMB cut on $nightSmbTicks loop runs, ${"%.2f".format(nightSmbCutU)} U")
         if (rgApp) println("AIMI audit REBOUND: hypoTreatments=$nTreat window=${rgWin}m cap=${"%.2f".format(capMult)}x holdCycles=$nRgHold smbEligibleCyclesHeld=$nRgSmbEligible basalCapsApplied=$nRgCapApplied releases=meal:$nRgMealRelease,high:$nRgHighRelease,rise:$nRgRiseRelease report-only")
         if (splitApp) println("AIMI replay: app rules: app split $nSplit, rest given $nSplitGiven, covered by SMB $nSplitCovered, dropped $nSplitDrop")
+        if (smartS || smartL) println("AIMI audit SMARTS: delayed=$nDelayed fired=$nFired cancelled=$nCancel pending=${if (pend == null) 0 else 1} avgDelayMin=${if (nFired > 0) delaySum / nFired else 0} SMARTL=$smartL threshold=${"%.1f".format(smartThr / 18.0)} up=$smartUp down=$smartDown report-only")
+        if (splitApp) println("AIMI audit SPLITAPP: slow=$splitAppSlow splitParts=$nSplit restGiven=$nSplitGiven coveredBySMB=$nSplitCovered dropped=$nSplitDrop remaining=${appSplits.size} report-only")
         if (learnG3) println("AIMI replay: learner 3 let SMB go early $releases times; expected rebound ${expRise.roundToInt()} mg/dL, margin ${relMargin.roundToInt()} mg/dL")
         if (learnG2) println("AIMI replay: learner 2 saw $lowsByLoop lows caused by the loop, $lowsAnyway lows that would come anyway, $overAvoidable overshoots the guard caused")
         if (noiseGuard) println("AIMI replay: NOISEGUARD noisy ${noisyMin / 60} h")
