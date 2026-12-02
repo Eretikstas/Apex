@@ -51,9 +51,6 @@ import androidx.compose.ui.graphics.Color
  * @property ztPrediction Color for zero-temp predictions (cyan)
  * @property bgParabola AutoISF fork: color of the BG parabola on the BG graph (pink, as in AutoISF 3.2.1)
  * @property graphGrid Color for the grid lines on the overview graphs, translucent so a band drawn under them shows through
- * @property graphBgInRange In-range readings on the BG graph: a softer green than [bgInRange], which stays for the big BG number
- * @property graphBgHigh High readings and the HIGH band on the BG graph: as soft as [graphBgInRange], [bgHigh] stays for the big BG number
- * @property graphBgLow Low readings and the LOW band on the BG graph: as soft as [graphBgInRange], [bgLow] stays for the big BG number
  */
 data class GeneralColors(
     val activeInsulinText: Color,
@@ -85,9 +82,6 @@ data class GeneralColors(
     val ztPrediction: Color,
     val bgParabola: Color,
     val graphGrid: Color,
-    val graphBgInRange: Color,
-    val graphBgHigh: Color,
-    val graphBgLow: Color,
     // Loop mode colors
     val loopClosed: Color,
     val loopOpened: Color,
@@ -150,9 +144,6 @@ val LightGeneralColors = GeneralColors(
     ztPrediction = Color(0xFF00D2D2),        // cyan for zero-temp predictions (matches ztColor attr)
     bgParabola = Color(0xFFFF00FF),          // pink, the bgParabolaColor of AutoISF 3.2.1
     graphGrid = Color(0x6679747E),           // Material outline at 40%, as in dark: outlineVariant at 50% left the grid dots almost invisible on white
-    graphBgInRange = Color(0xFF2E9E3E),      // darker soft green: pure green is hard to see on white
-    graphBgHigh = Color(0xFFE08A1E),         // soft orange
-    graphBgLow = Color(0xFFD84848),          // soft red
     // Loop mode colors
     loopClosed = Color(0xFF00C03E),          // green for closed loop
     loopOpened = Color(0xFF4983D7),          // blue for open loop
@@ -211,9 +202,6 @@ val DarkGeneralColors = GeneralColors(
     ztPrediction = Color(0xFF4DD4D4),        // lighter cyan for zero-temp predictions (dark mode)
     bgParabola = Color(0xFFFF00FF),          // pink, the bgParabolaColor of AutoISF 3.2.1
     graphGrid = Color(0x66938F99),           // Material outline at 40%, about as strong as a Material divider on the dark surface: at 25% the grid almost disappeared
-    graphBgInRange = Color(0xFF5CD66A),      // soft green: pure green looks neon on the dark surface
-    graphBgHigh = Color(0xFFE3D45A),         // soft yellow
-    graphBgLow = Color(0xFFEF6060),          // soft red
     // Loop mode colors (same in both modes)
     loopClosed = Color(0xFF00C03E),          // green for closed loop
     loopOpened = Color(0xFF4983D7),          // blue for open loop
