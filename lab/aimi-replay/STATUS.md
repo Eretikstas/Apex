@@ -2,7 +2,7 @@
 
 - RUN commit [`4fb7d584`](https://github.com/Eretikstas/Apex/commit/4fb7d584d9b68914fe985fda6dd67743d77a1988) contains 63 validated synthetic jobs (3 conditions × 3 seeds × 7 variants; 17,714-character batch, under workflow limits). The source is unchanged at `f96c6566`; compile [46293896478](https://github.com/Eretikstas/Apex/actions/runs/46293896478) remains SUCCESS.
 - Dispatcher report [`dispatch-4fb7d584.md`](results/dispatch-4fb7d584.md) confirms **STARTED** replay [46721229969](https://github.com/Eretikstas/Apex/actions/runs/46721229969).
-- Latest workflow check at record time: 65 total jobs; plan SUCCESS, comparison-test SKIPPED, 19 replay jobs IN_PROGRESS and 44 QUEUED. No replay metrics are available yet; no feature has passed or failed.
+- Final workflow check: plan SUCCESS, 63/63 replay jobs SUCCESS, report SUCCESS; result file `run-46721229969.md` is complete. Pairwise screening is mixed: `SPLITAPP+SLOW` and `SMARTS+SPLITAPP` each meet the low/hypo gate in 9/9 pairs, but these are preliminary synthetic results, not an app/bench pass. The run did not expose smart/split event counters, so a report-only audit follow-up is being added.
 - This is a synthetic lab test only. No `RGAPP2`, `RGAPP`, or guard tokens are present. No app implementation, phone, Nightscout, frozen branch, existing learner branch, or Claude hints branch was touched.
 
 ### 2026-12-01 — User-authorized lab-only SMARTS and split-bolus screen prepared
@@ -18,6 +18,49 @@
 # Lab status
 
 ## Task (written by ChatGPT)
+
+### 2026-12-02 — SMARTS / split-bolus screen complete; audit follow-up queued
+
+- Preflight reread: My-apps main `CLAUDE.md`; private handoff §§13, 1, 4, 6, 7; Apex `RULES_FOR_CHATGPT.md` §00 and §§1, 2, 3, 4a, 5; current STATUS Task/Claude Results; RUN; branch commits; compile/dispatch/replay results and workflow jobs. No child phone or Nightscout access.
+- Source for run [46721229969](https://github.com/Eretikstas/Apex/actions/runs/46721229969) was `f96c6566`; compile [46293896478](https://github.com/Eretikstas/Apex/actions/runs/46293896478) was SUCCESS (11 steps). RUN commit [`4fb7d584`](https://github.com/Eretikstas/Apex/commit/4fb7d584d9b68914fe985fda6dd67743d77a1988) dispatched successfully; the result file reports **63/63 jobs successful**. No `CTRL13A` was used because its reference is from the pre-recalibration model; each feature row is compared with its same-condition/same-seed baseline.
+- Pairwise gate: for each of the 9 scenario/seed pairs, `<70`, `<54`, and hypo grams/day must all be no higher than its paired baseline. Counts:
+  
+  | Variant | CAL | TREAT_12 | NOISE_0.12 | Total |
+  |---|---:|---:|---:|---:|
+  | SMARTS | 1/3 | 0/3 | 3/3 | 4/9 |
+  | SMARTS+SMARTL | 3/3 | 2/3 | 2/3 | 7/9 |
+  | SPLITAPP | 3/3 | 2/3 | 3/3 | 8/9 |
+  | SPLITAPP+SLOW | 3/3 | 3/3 | 3/3 | 9/9 |
+  | SMARTS+SPLITAPP | 3/3 | 3/3 | 3/3 | 9/9 |
+  | SMARTS+SPLITAPP+SLOW | 3/3 | 2/3 | 2/3 | 7/9 |
+
+- Mean metrics by condition (columns: `<70 / <54 / >180 / CV / hypo g/day / insulin U/day`):
+  
+  | Condition | Variant | <70 | <54 | >180 | CV | Hypo g/day | Insulin U/day |
+  |---|---|---:|---:|---:|---:|---:|---:|
+  | CAL | SMARTS | 7.77 | 1.43 | 8.63 | 33.57 | 38.99 | 13.73 |
+  | CAL | SMARTS+SMARTL | 6.57 | 1.03 | 8.07 | 32.53 | 35.42 | 13.58 |
+  | CAL | SPLITAPP | 6.63 | 0.67 | 8.60 | 32.77 | 35.89 | 13.62 |
+  | CAL | SPLITAPP+SLOW | 6.57 | 0.73 | 7.77 | 32.37 | 35.54 | 13.59 |
+  | CAL | SMARTS+SPLITAPP | 6.70 | 0.87 | 8.63 | 32.77 | 35.89 | 13.60 |
+  | CAL | SMARTS+SPLITAPP+SLOW | 6.43 | 0.70 | 8.57 | 32.80 | 34.11 | 13.55 |
+  | TREAT_12 | SMARTS | 4.10 | 0.40 | 8.20 | 29.20 | 68.72 | 14.85 |
+  | TREAT_12 | SMARTS+SMARTL | 3.90 | 0.30 | 7.90 | 28.93 | 64.43 | 14.62 |
+  | TREAT_12 | SPLITAPP | 3.80 | 0.23 | 7.60 | 28.53 | 65.28 | 14.77 |
+  | TREAT_12 | SPLITAPP+SLOW | 3.43 | 0.17 | 8.10 | 28.40 | 61.57 | 14.54 |
+  | TREAT_12 | SMARTS+SPLITAPP | 3.70 | 0.17 | 7.73 | 28.33 | 62.71 | 14.61 |
+  | TREAT_12 | SMARTS+SPLITAPP+SLOW | 3.80 | 0.23 | 7.60 | 28.27 | 65.14 | 14.72 |
+  | NOISE_0.12 | SMARTS | 15.03 | 4.77 | 16.50 | 44.80 | 68.27 | 15.05 |
+  | NOISE_0.12 | SMARTS+SMARTL | 14.53 | 4.40 | 15.80 | 44.47 | 66.90 | 14.92 |
+  | NOISE_0.12 | SPLITAPP | 14.63 | 4.23 | 16.27 | 44.23 | 67.08 | 14.94 |
+  | NOISE_0.12 | SPLITAPP+SLOW | 14.47 | 4.00 | 15.57 | 43.63 | 67.02 | 14.84 |
+  | NOISE_0.12 | SMARTS+SPLITAPP | 14.00 | 4.60 | 16.80 | 44.30 | 65.36 | 14.93 |
+  | NOISE_0.12 | SMARTS+SPLITAPP+SLOW | 14.80 | 4.80 | 16.03 | 44.13 | 68.21 | 15.03 |
+
+- `SMARTS` alone failed 5/9 pairs, including both first seeds under `TREAT_12`; `SPLITAPP` failed `TREAT_12` seed 1. The two 9/9 screens are promising but not accepted: only 3 synthetic seeds across 3 conditions were used, and the public result omitted the feature counters because the workflow log filter did not retain the generic summary lines. No candidate is authorized for app implementation.
+- Added report-only lines `AIMI audit SMARTS` (delayed/fired/cancelled/pending, delay, SMARTL threshold/up/down) and `AIMI audit SPLITAPP` (split parts given/covered/dropped/pending) in source commit [`efb72268`](https://github.com/Eretikstas/Apex/commit/efb722681ce3ede18757c7f3c6e45a632d999dec). This changes no replay predicate or delivery behavior. Next: rerun the same 63-job matrix so the event counters are visible; do not implement app code.
+- Rebound Guard remains **not accepted**: no cap/window candidate passed 9/9 in run [46451196096](https://github.com/Eretikstas/Apex/actions/runs/46451196096). Branch `learner-rebound-chatgpt` remains based on frozen app-code commit `6f578b5b`, OFF by default and suppress-only; no push to `autoisf-atc3`, no bench rebuild. Existing `learner-rebound`, `learner-split`, and Claude's hints branch remain untouched.
+
 
 ### 2026-12-01 — Rebound Guard cap-factor grid complete; STOP under §4a
 
