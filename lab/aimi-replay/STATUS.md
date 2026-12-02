@@ -1,4 +1,9 @@
-### 2026-12-01 — SMARTS / split-bolus replay started
+### 2026-12-02 — SMARTS / split-bolus audit replay submitted
+
+- Report-only audit counters were added to the replay test source in commit [`efb72268`](https://github.com/Eretikstas/Apex/commit/efb722681ce3ede18757c7f3c6e45a632d999dec): SMARTS delayed/fired/cancelled/pending counts and SMARTL threshold changes; SPLITAPP split/rest-given/SMB-covered/dropped/pending counts. No replay predicate, dose rule, or app source changed.
+- RUN commit [`2b3baf24`](https://github.com/Eretikstas/Apex/commit/2b3baf2408bc718bcd294ff7f2d9472f25c9e5fa) re-submits the same 63 synthetic jobs, with no Rebound Guard tokens. Compile check [46940232087](https://github.com/Eretikstas/Apex/actions/runs/46940232087) is still IN_PROGRESS; dispatcher [46940399150](https://github.com/Eretikstas/Apex/actions/runs/46940399150) is IN_PROGRESS waiting for that compile. **No replay run ID has been confirmed yet.** Do not launch another batch.
+
+### 2026-12-01 — SMARTS / split-bolus preliminary screen complete
 
 - RUN commit [`4fb7d584`](https://github.com/Eretikstas/Apex/commit/4fb7d584d9b68914fe985fda6dd67743d77a1988) contains 63 validated synthetic jobs (3 conditions × 3 seeds × 7 variants; 17,714-character batch, under workflow limits). The source is unchanged at `f96c6566`; compile [46293896478](https://github.com/Eretikstas/Apex/actions/runs/46293896478) remains SUCCESS.
 - Dispatcher report [`dispatch-4fb7d584.md`](results/dispatch-4fb7d584.md) confirms **STARTED** replay [46721229969](https://github.com/Eretikstas/Apex/actions/runs/46721229969).
@@ -59,6 +64,7 @@
 
 - `SMARTS` alone failed 5/9 pairs, including both first seeds under `TREAT_12`; `SPLITAPP` failed `TREAT_12` seed 1. The two 9/9 screens are promising but not accepted: only 3 synthetic seeds across 3 conditions were used, and the public result omitted the feature counters because the workflow log filter did not retain the generic summary lines. No candidate is authorized for app implementation.
 - Added report-only lines `AIMI audit SMARTS` (delayed/fired/cancelled/pending, delay, SMARTL threshold/up/down) and `AIMI audit SPLITAPP` (split parts given/covered/dropped/pending) in source commit [`efb72268`](https://github.com/Eretikstas/Apex/commit/efb722681ce3ede18757c7f3c6e45a632d999dec). This changes no replay predicate or delivery behavior. Next: rerun the same 63-job matrix so the event counters are visible; do not implement app code.
+- Audit replay submitted in RUN commit `2b3baf24`; dispatcher `46940399150` is waiting for compile `46940232087`. No lab replay is confirmed until the dispatch report says STARTED.
 - Rebound Guard remains **not accepted**: no cap/window candidate passed 9/9 in run [46451196096](https://github.com/Eretikstas/Apex/actions/runs/46451196096). Branch `learner-rebound-chatgpt` remains based on frozen app-code commit `6f578b5b`, OFF by default and suppress-only; no push to `autoisf-atc3`, no bench rebuild. Existing `learner-rebound`, `learner-split`, and Claude's hints branch remain untouched.
 
 
