@@ -470,9 +470,11 @@ data class TbrDisplayData(
     val state: TbrState,
     val timestamp: Long,                 // When TBR started (0 if none)
     val duration: Long,                  // TBR duration in ms (0 if none)
+    /** The running rate as a share of the profile basal, in %, or null with no TBR or a profile basal of 0 */
+    val percent: Int? = null,
     /** AutoISF fork: the basal rate running now in U/h - the temp basal if one runs, else the profile basal. */
     val rate: Double = 0.0,
-    /** AutoISF fork: the profile basal rate now in U/h, to show a running temp basal in percent. */
+    /** AutoISF fork: the profile basal rate now in U/h, shown when no temp basal runs. */
     val profileRate: Double = 0.0,
     /** AutoISF fork: when this was calculated, so the chip can follow the hourly steps of the basal profile. */
     val calculatedAt: Long = 0L
