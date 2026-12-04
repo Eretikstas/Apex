@@ -231,8 +231,9 @@ enum class DoubleKey(
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
     // AutoISF fork: fixed correction of xDrip CGM values, value x slope + offset. Only slope and offset, no smoothing.
+    // The key strings are the same as in AutoISF 3.2.1, so the values of an update are kept.
     BgSourceCorrectionSlope(
-        key = "bgsource_correction_slope",
+        key = "fslCal_Slope",
         defaultValue = 1.0,
         min = 0.5,
         max = 1.5,
@@ -242,7 +243,7 @@ enum class DoubleKey(
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
     BgSourceCorrectionOffset(
-        key = "bgsource_correction_offset",
+        key = "fslCal_Offset",
         defaultValue = 0.0,
         min = -50.0,
         max = 50.0,
