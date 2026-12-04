@@ -514,13 +514,13 @@ class SceneExecutor(
                     action.acceWeight?.let {
                         preferences.put(
                             DoubleKey.ApsAutoIsfBgAccelWeight,
-                            it.coerceIn(SceneAction.AutoIsfSettings.ACCE_WEIGHT_MIN, SceneAction.AutoIsfSettings.ACCE_WEIGHT_MAX)
+                            it.coerceIn(DoubleKey.ApsAutoIsfBgAccelWeight.min, DoubleKey.ApsAutoIsfBgAccelWeight.max)
                         )
                     }
                     action.iobThPercent?.let {
                         preferences.put(
                             IntKey.ApsAutoIsfIobThPercent,
-                            it.coerceIn(SceneAction.AutoIsfSettings.IOB_TH_MIN, SceneAction.AutoIsfSettings.IOB_TH_MAX)
+                            it.coerceIn(IntKey.ApsAutoIsfIobThPercent.min, IntKey.ApsAutoIsfIobThPercent.max)
                         )
                     }
                     SceneExecutionResult.ActionResult(action, success = true)

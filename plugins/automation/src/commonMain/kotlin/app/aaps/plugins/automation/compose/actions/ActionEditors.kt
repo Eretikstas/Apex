@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.dp
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.Scene
+import app.aaps.core.keys.DoubleKey
+import app.aaps.core.keys.IntKey
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.NumberInputRow
 import app.aaps.core.ui.compose.stringResource
@@ -178,7 +180,7 @@ fun ActionSetAcceWeightEditor(a: ActionSetAcceWeight, tick: Int = 0, onChange: (
         labelRef = AutomationStrings.autoisf_acce_weight_label,
         value = a.weight,
         onValueChange = { a.weight = it; onChange() },
-        valueRange = AutoIsfAutomationLimits.ACCE_WEIGHT_MIN..AutoIsfAutomationLimits.ACCE_WEIGHT_MAX,
+        valueRange = DoubleKey.ApsAutoIsfBgAccelWeight.min..DoubleKey.ApsAutoIsfBgAccelWeight.max,
         step = AutoIsfAutomationLimits.ACCE_WEIGHT_STEP,
         decimalPlaces = 2
     )
@@ -192,7 +194,7 @@ fun ActionSetIobTHEditor(a: ActionSetIobTH, tick: Int = 0, onChange: () -> Unit)
         labelRef = AutomationStrings.autoisf_iobth_label,
         value = a.percent.toDouble(),
         onValueChange = { a.percent = it.toInt(); onChange() },
-        valueRange = AutoIsfAutomationLimits.IOB_TH_MIN.toDouble()..AutoIsfAutomationLimits.IOB_TH_MAX.toDouble(),
+        valueRange = IntKey.ApsAutoIsfIobThPercent.min.toDouble()..IntKey.ApsAutoIsfIobThPercent.max.toDouble(),
         step = AutoIsfAutomationLimits.IOB_TH_STEP.toDouble(),
         unitLabel = CoreUiStrings.units_percent
     )
