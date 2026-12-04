@@ -158,7 +158,8 @@ fun MaintenanceDialogs(
     if (showConfirmCleanupDb) {
         OkCancelDialog(
             title = stringResource(CoreUiStrings.confirmation),
-            message = stringResource(CoreUiStrings.cleanup_db_confirm),
+            // AutoISF fork: show the real number of days
+            message = stringResource(CoreUiStrings.cleanup_db_confirm_days, maintenanceViewModel.cleanupDays()),
             onConfirm = {
                 showConfirmCleanupDb = false
                 maintenanceViewModel.cleanupDatabases()
