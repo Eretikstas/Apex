@@ -157,6 +157,7 @@ class BuiltInSearchables(
         items = listOf(
             StringKey.MaintenanceEmail,
             IntKey.MaintenanceLogsAmount,
+            IntKey.MaintenanceCleanupDays, // AutoISF fork:
             PreferenceSubScreenDef(
                 key = "data_choice_setting",
                 title = CoreUiStrings.data_choices,

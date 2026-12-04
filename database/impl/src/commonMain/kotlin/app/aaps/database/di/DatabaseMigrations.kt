@@ -2,6 +2,7 @@ package app.aaps.database.di
 
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.execSQL
 import app.aaps.database.entities.TABLE_APS_RESULTS
 import app.aaps.database.entities.TABLE_BOLUSES
@@ -17,6 +18,10 @@ import app.aaps.database.entities.TABLE_TEMPORARY_BASALS
 import app.aaps.database.entities.TABLE_THERAPY_EVENTS
 import app.aaps.database.entities.TABLE_TOTAL_DAILY_DOSES
 import app.aaps.database.entities.TABLE_USER_ENTRY
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /*
  * The database migrations, shared by every platform. The list itself is `databaseMigrations` at the
@@ -223,11 +228,77 @@ internal fun repairAutoIsf3Version32(connection: SQLiteConnection) {
         connection.execSQL("DELETE FROM $TABLE_TOTAL_DAILY_DOSES")
         connection.execSQL("ALTER TABLE `$TABLE_TOTAL_DAILY_DOSES` ADD COLUMN `carbInsulin` REAL NOT NULL DEFAULT 0")
     }
+    // AutoISF fork: keep the AutoISF history. Losing it is acceptable, a crash on start is not.
+    try {
+        copyAutoIsfValuesToApsResults(connection)
+    } catch (e: Exception) {
+        // ignore: the history is lost, the repair goes on
+    }
     connection.execSQL("DROP TABLE IF EXISTS `autoIsfValues`")
     if (tableExists(connection, TABLE_USER_ENTRY)) {
         val names = AUTOISF3_ACTIONS.joinToString(", ") { "'$it'" }
         connection.execSQL("UPDATE `$TABLE_USER_ENTRY` SET `action` = 'UNKNOWN' WHERE `action` IN ($names)")
     }
+}
+
+/**
+ * Both timestamps of one loop run are the same value in AutoISF 3.x (the `now` of the run), so the match
+ * is nearly exact. The window only covers small differences. The closest result wins.
+ */
+internal const val AUTOISF_MATCH_WINDOW_MS = 5_000L
+
+/**
+ * AutoISF fork: copies the rows of the old table `autoIsfValues` into `resultJson.autoIsf` of the
+ * matching APS result, so the overview graph shows the history from before the update.
+ *
+ * Only valid rows are used. A result that already has `autoIsf` is not changed. A row that cannot be
+ * copied (no result, broken JSON) is skipped. The table is read row by row, not loaded as a whole.
+ */
+private fun copyAutoIsfValuesToApsResults(connection: SQLiteConnection) {
+    if (!tableExists(connection, "autoIsfValues") || !tableExists(connection, TABLE_APS_RESULTS)) return
+    connection.prepare(
+        "SELECT `timestamp`, `acceIsf`, `bgIsf`, `ppIsf`, `duraIsf`, `finalIsf`, `iobThEffective` " +
+            "FROM `autoIsfValues` WHERE `isValid` = 1 ORDER BY `timestamp`"
+    ).use { values ->
+        connection.prepare(
+            "SELECT `id`, `resultJson` FROM `$TABLE_APS_RESULTS` WHERE `timestamp` BETWEEN ? AND ? ORDER BY ABS(`timestamp` - ?) LIMIT 1"
+        ).use { find ->
+            connection.prepare("UPDATE `$TABLE_APS_RESULTS` SET `resultJson` = ? WHERE `id` = ?").use { update ->
+                while (values.step()) {
+                    try {
+                        val timestamp = values.getLong(0)
+                        find.reset()
+                        find.bindLong(1, timestamp - AUTOISF_MATCH_WINDOW_MS)
+                        find.bindLong(2, timestamp + AUTOISF_MATCH_WINDOW_MS)
+                        find.bindLong(3, timestamp)
+                        if (!find.step()) continue
+                        val id = find.getLong(0)
+                        val json = withAutoIsf(find.getText(1), values) ?: continue
+                        update.reset()
+                        update.bindText(1, json)
+                        update.bindLong(2, id)
+                        update.step()
+                    } catch (e: Exception) {
+                        // ignore: skip this row (for example broken JSON), go on with the next one
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The result JSON with the factors of [values] added, or null when it has `autoIsf` already or is no JSON object. */
+private fun withAutoIsf(resultJson: String, values: SQLiteStatement): String? {
+    val result = Json.parseToJsonElement(resultJson) as? JsonObject ?: return null
+    if (result["autoIsf"].let { it != null && it !is JsonNull }) return null
+    val names = listOf("acceIsf", "bgIsf", "ppIsf", "duraIsf", "finalIsf", "iobThEffective")
+    val factors = buildMap<String, JsonPrimitive> {
+        names.forEachIndexed { index, name ->
+            val value = values.getDouble(index + 1)
+            if (value.isFinite()) put(name, JsonPrimitive(value))
+        }
+    }
+    return JsonObject(result + ("autoIsf" to JsonObject(factors))).toString()
 }
 
 private fun tableExists(connection: SQLiteConnection, table: String): Boolean =

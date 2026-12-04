@@ -236,6 +236,9 @@
 
     <!-- IntKey: Maintenance preferences -->
     <string name="pref_title_logs_amount">Number of logs to send</string>
+    <!-- AutoISF fork: days kept by the database cleanup -->
+    <string name="pref_title_cleanup_days">Days kept by database cleanup</string>
+    <string name="pref_summary_cleanup_days">The Cleanup databases action in Maintenance deletes entries older than this. Fewer days make the app faster and use less battery, mainly with 1 minute CGM data.</string>
 
     <!-- IntKey: Alert preferences -->
     <string name="pref_title_stale_data_threshold">Stale data threshold</string>

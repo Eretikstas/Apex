@@ -17,6 +17,7 @@ import app.aaps.core.interfaces.tempTargets.toJson
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanComposedKey
 import app.aaps.core.keys.BooleanKey
+import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.ProfileComposedBooleanKey
 import app.aaps.core.keys.ProfileComposedStringKey
@@ -118,6 +119,28 @@ class PreferenceMigrations(
         tempTargetPresets(sp)
         activityMonitorRetired(sp)
         smsCommunicatorType(sp)
+        cgmCorrectionKeys(sp)
+    }
+
+    /**
+     * AutoISF fork: the CGM correction keys got the names of AutoISF 3.2.1 (`fslCal_Slope`, `fslCal_Offset`).
+     *
+     * Early dev builds of this fork stored them as `bgsource_correction_slope` and `_offset`. A value is
+     * copied to the new name only when the new name is empty, so a value the user set later is never
+     * overwritten. The old name is removed after the copy. A value that is not a number is left in place.
+     */
+    private fun cgmCorrectionKeys(sp: KeyValueStore) {
+        mapOf(
+            "bgsource_correction_slope" to DoubleKey.BgSourceCorrectionSlope.key,
+            "bgsource_correction_offset" to DoubleKey.BgSourceCorrectionOffset.key
+        ).forEach { (oldName, newName) ->
+            val stored = sp.getAll()[oldName] ?: return@forEach
+            if (sp.contains(newName)) return@forEach
+            val value = LegacyPreferenceValue.asDouble(stored)
+                ?: return@forEach skip(oldName, "expected a number, found ${LegacyPreferenceValue.describeType(stored)}")
+            sp.putDouble(newName, value)
+            sp.remove(oldName)
+        }
     }
 
     /**

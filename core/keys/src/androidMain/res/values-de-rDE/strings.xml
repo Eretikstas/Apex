@@ -214,6 +214,8 @@
     <string name="openapsama_autosens_period_summary">Anzahl der vergangenen Stunden, die verwendet werden, um die Sensitivität zu erkennen (Zeit, in der KH resorbiert werden, wird nicht berücksichtigt)</string>
     <!-- IntKey: Maintenance preferences -->
     <string name="pref_title_logs_amount">Anzahl der zu sendenden Logs</string>
+    <string name="pref_title_cleanup_days">Tage, die die Datenbank-Bereinigung behält</string>
+    <string name="pref_summary_cleanup_days">Die Aktion „Datenbanken bereinigen“ in der Wartung löscht Einträge, die älter sind. Weniger Tage machen die App schneller und sparen Akku, vor allem bei CGM-Daten im 1-Minuten-Takt.</string>
     <!-- IntKey: Alert preferences -->
     <string name="pref_title_stale_data_threshold">Grenzwert für veraltete Daten</string>
     <string name="pref_title_pump_unreachable_threshold">Grenzwert für Pumpe ist nicht erreichbar</string>

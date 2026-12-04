@@ -41,6 +41,8 @@ import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TTPreset
 import app.aaps.core.interfaces.InterfacesStrings
+import app.aaps.core.keys.DoubleKey
+import app.aaps.core.keys.IntKey
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.NumberInputRow
@@ -209,7 +211,7 @@ internal fun AutoIsfSettingsEditor(
                 labelRef = CoreUiStrings.scene_editor_acce_weight,
                 value = weight,
                 onValueChange = { onUpdate(action.copy(acceWeight = it)) },
-                valueRange = SceneAction.AutoIsfSettings.ACCE_WEIGHT_MIN..SceneAction.AutoIsfSettings.ACCE_WEIGHT_MAX,
+                valueRange = DoubleKey.ApsAutoIsfBgAccelWeight.min..DoubleKey.ApsAutoIsfBgAccelWeight.max,
                 step = 0.05,
                 decimalPlaces = 2
             )
@@ -224,7 +226,7 @@ internal fun AutoIsfSettingsEditor(
                 labelRef = CoreUiStrings.scene_editor_iobth,
                 value = percent.toDouble(),
                 onValueChange = { onUpdate(action.copy(iobThPercent = it.toInt())) },
-                valueRange = SceneAction.AutoIsfSettings.IOB_TH_MIN.toDouble()..SceneAction.AutoIsfSettings.IOB_TH_MAX.toDouble(),
+                valueRange = IntKey.ApsAutoIsfIobThPercent.min.toDouble()..IntKey.ApsAutoIsfIobThPercent.max.toDouble(),
                 step = 5.0,
                 unitLabel = CoreUiStrings.units_percent
             )

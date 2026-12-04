@@ -1074,7 +1074,8 @@
     </plurals>
 
     <!--    Maintenance-->
-    <string name="cleanup_db_confirm">Do you want to cleanup the database?\nIt will remove tracked changes and historic data older than 3 months.</string>
+    <!-- AutoISF fork: the number of days is a setting -->
+    <string name="cleanup_db_confirm_days" comment="%1$d=number of days, for example 93">Do you want to cleanup the database?\nIt will remove tracked changes and historic data older than %1$d days.</string>
     <string name="cleanup_db_confirm_sync">Do you want to cleanup the database?\nIt will remove tracked changes and historic data older than 3 months.\nDoing it will speedup full synchronization dramatically.</string>
     <string name="cleared_entries">Cleared entries</string>
     <string name="reset_db_confirm">Do you really want to reset the databases?</string>

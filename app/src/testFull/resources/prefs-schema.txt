@@ -108,8 +108,6 @@ autotune_default_tune_days|IntKey|true
 autotune_tune_insulin_curve|BooleanKey|true
 bgAccel_ISF_weight|DoubleKey|true
 bgBrake_ISF_weight|DoubleKey|true
-bgsource_correction_offset|DoubleKey|true
-bgsource_correction_slope|DoubleKey|true
 bolus_amount_to_be_delivered|MedtrumDoubleNonKey|true
 bolus_password|StringKey|true
 bolus_pin|StringKey|true
@@ -212,6 +210,8 @@ export_settings_local_enabled|BooleanNonKey|true
 fill_button1|DoubleKey|true
 fill_button2|DoubleKey|true
 fill_button3|DoubleKey|true
+fslCal_Offset|DoubleKey|true
+fslCal_Slope|DoubleKey|true
 g8_bolusspeed|DiaconnIntKey|true
 garmin_aaps_key|GarminStringKey|true
 garmin_http_last_steps_time|GarminLongNonKey|false
@@ -297,6 +297,7 @@ loop_openmode_min_change|IntKey|true
 low_mark|UnitDoubleKey|true
 low_temptarget_lowers_sensitivity|BooleanKey|true
 lower_ISFrange_weight|DoubleKey|true
+maintenance_cleanup_days|IntKey|true
 maintenance_logs_amount|IntKey|true
 maintenance_logs_email|StringKey|true
 master_password|StringKey|true

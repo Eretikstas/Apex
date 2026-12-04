@@ -6,6 +6,8 @@ import app.aaps.core.data.model.SceneAction
 import app.aaps.core.data.model.SceneEndAction
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
+import app.aaps.core.keys.DoubleKey
+import app.aaps.core.keys.IntKey
 import app.aaps.core.utils.lenientBoolean
 import app.aaps.core.utils.lenientBooleanOrNull
 import app.aaps.core.utils.lenientDoubleOrNull
@@ -162,9 +164,9 @@ private fun JsonArray.toSceneActions(): List<SceneAction> {
             "autoisf_settings" -> SceneAction.AutoIsfSettings(
                 enabled = obj.lenientBooleanOrNull("enabled"),
                 acceWeight = obj.lenientDoubleOrNull("acceWeight")
-                    ?.coerceIn(SceneAction.AutoIsfSettings.ACCE_WEIGHT_MIN, SceneAction.AutoIsfSettings.ACCE_WEIGHT_MAX),
+                    ?.coerceIn(DoubleKey.ApsAutoIsfBgAccelWeight.min, DoubleKey.ApsAutoIsfBgAccelWeight.max),
                 iobThPercent = obj.lenientIntOrNull("iobThPercent")
-                    ?.coerceIn(SceneAction.AutoIsfSettings.IOB_TH_MIN, SceneAction.AutoIsfSettings.IOB_TH_MAX)
+                    ?.coerceIn(IntKey.ApsAutoIsfIobThPercent.min, IntKey.ApsAutoIsfIobThPercent.max)
             )
 
             "smb_toggle"     -> SceneAction.SmbToggle(

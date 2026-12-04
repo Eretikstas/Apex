@@ -17,6 +17,8 @@ import app.aaps.core.interfaces.sync.DataSyncSelectorXdrip
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
+import app.aaps.core.keys.IntKey
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
@@ -40,6 +42,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -64,6 +67,7 @@ internal class MaintenanceViewModelTest {
     @Mock private lateinit var overviewDataCache: OverviewDataCache
     @Mock private lateinit var nsClient: NsClient
     @Mock private lateinit var dateUtil: DateUtil
+    @Mock private lateinit var preferences: Preferences
 
     private lateinit var sut: MaintenanceViewModel
     private lateinit var testDispatcher: TestDispatcher
@@ -79,7 +83,7 @@ internal class MaintenanceViewModelTest {
         sut = MaintenanceViewModel(
             aapsLogger, generatedTextResolver(), l, maintenance, importExportPrefs, fileListProvider, cloudDirectoryManager,
             activePlugin, persistenceLayer, fabricPrivacy, uel, dataSyncSelectorXdrip, pumpSync,
-            iobCobCalculator, overviewData, overviewDataCache, nsClient, dateUtil
+            iobCobCalculator, overviewData, overviewDataCache, nsClient, dateUtil, preferences
         )
     }
 
@@ -202,6 +206,21 @@ internal class MaintenanceViewModelTest {
         sut.cleanupDatabases()
 
         assertThat(event.await()).isEqualTo(MaintenanceEvent.CleanupResult("GlucoseValue 12"))
+    }
+
+    @Test
+    fun `cleanupDatabases keeps the number of days from the setting`() = runBlocking {
+        runEagerly()
+        val now = 1_000_000_000_000L
+        whenever(dateUtil.now()).thenReturn(now)
+        whenever(preferences.get(IntKey.MaintenanceCleanupDays)).thenReturn(30)
+        whenever(persistenceLayer.cleanupDatabase(any(), any())).thenReturn("GlucoseValue 12")
+        val event = expectEvent()
+
+        sut.cleanupDatabases()
+        event.await()
+
+        verify(persistenceLayer).cleanupDatabase(eq(now - 30L * 24 * 60 * 60 * 1000), eq(true))
     }
 
     /**

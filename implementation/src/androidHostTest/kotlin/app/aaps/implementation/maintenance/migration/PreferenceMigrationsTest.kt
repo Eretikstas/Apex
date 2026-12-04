@@ -137,6 +137,23 @@ class PreferenceMigrationsTest {
         assertThat(store.getAll()).isEmpty()
     }
 
+    /** AutoISF fork: the CGM correction of early dev builds moves to the AutoISF 3.2.1 key names. */
+    @Test fun `cgm correction values move to the 3_2_1 key names`() = runTest {
+        val store = storeOf("bgsource_correction_slope" to 1.1, "bgsource_correction_offset" to "-3.5")
+
+        sut().migrate(store)
+
+        assertThat(store.getAll()).containsExactly("fslCal_Slope", 1.1, "fslCal_Offset", -3.5)
+    }
+
+    @Test fun `cgm correction keeps a value that is already under the new name`() = runTest {
+        val store = storeOf("bgsource_correction_slope" to 1.1, "fslCal_Slope" to 0.9)
+
+        sut().migrate(store)
+
+        assertThat(store.getDouble("fslCal_Slope", 0.0)).isEqualTo(0.9)
+    }
+
     // ----- A migration may do more than move a key -----
 
     /**
