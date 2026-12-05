@@ -2533,6 +2533,53 @@ class HistoryReplayTest {
                 val reasons = exits.groupingBy { states[it] }.eachCount().toSortedMap().entries.joinToString(",") { "${it.key}:${it.value}" }
                 println("AIMI audit RGSHADOW transitions: source=$key starts=${starts.size} exits=${exits.size} hold-ticks=${states.count { it == "hold" }} unavailable-ticks=${states.count { it == "unavailable" }} exit-reasons=$reasons crossings-within180-of-exit=$crossingAfterExit report-only")
             }
+            // Unified four-part retrospective report. Existing state and delivery are never changed.
+            val appStates = rows.map { it.optString("auditAppGuard", "unavailable") }
+            val appExits = rows.indices.drop(1).filter { i ->
+                appStates[i - 1] == "hold" && appStates[i] !in listOf("hold", "unavailable") &&
+                    rows[i].getLong("t") - rows[i - 1].getLong("t") == 5 * minute
+            }
+            val appStarts = rows.indices.drop(1).filter { i ->
+                appStates[i] == "hold" && appStates[i - 1] !in listOf("hold", "unavailable") &&
+                    rows[i].getLong("t") - rows[i - 1].getLong("t") == 5 * minute
+            }
+            // Assign each observed crossing to its most recent observed exit only.
+            val assigned = events.mapNotNull { ev ->
+                val at = rows[ev.crossingIndex].getLong("t")
+                appExits.lastOrNull { i -> i <= ev.crossingIndex && at - rows[i].getLong("t") in 0L..180 * minute }
+                    ?.let { it to ev }
+            }
+            for ((reason, exits) in appExits.groupBy { appStates[it] }.toSortedMap()) {
+                val exitRows = exits.map { rows[it] }
+                val known = exitRows.filter { it.has("auditIobResidual") }
+                val crossings = assigned.filter { it.first in exits }
+                val completeFollowup = exits.count { i ->
+                    i + 36 < rows.size && (i..i + 36).all { j ->
+                        rows[j].getLong("t") - rows[i].getLong("t") == (j - i) * 5 * minute &&
+                            !rows[j].has("error") && rows[j].optDouble("bgTrue", Double.NaN).isFinite() &&
+                            rows[j].optDouble("bg", Double.NaN).isFinite()
+                    }
+                }
+                println("AIMI audit RGSHADOW RG01-RG02: reason=$reason exits=${exits.size} " +
+                    "complete-followup180=$completeFollowup iob-known=${known.size} " +
+                    "mean-loop-bg-mmol=${fmt(exitRows.map { it.optDouble("lbg", Double.NaN) / 18.0 }.filter { it.isFinite() }.average())} " +
+                    "mean-manual-iob=${fmt(known.map { it.getDouble("auditManualIob") }.average())} " +
+                    "mean-smb-iob=${fmt(known.map { it.getDouble("auditSmbIob") }.average())} " +
+                    "mean-net-temp-iob=${fmt(known.map { it.getDouble("auditNetTempIob") }.average())} " +
+                    "assigned-crossings=${crossings.size} assigned-truth-low=${crossings.count { rows[it.second.crossingIndex].optDouble("bgTrue", Double.NaN) < 70.0 }} report-only")
+            }
+            // Report the simulator's existing recorded meal/treatment context, not a new classifier.
+            val mealRows = rows.count { it.optDouble("meal", 0.0) > 0.0 && it.optDouble("hypo", 0.0) <= 0.0 }
+            val treatmentRows = rows.count { it.optDouble("hypo", 0.0) > 0.0 && it.optDouble("meal", 0.0) <= 0.0 }
+            val mixedRows = rows.count { it.optDouble("meal", 0.0) > 0.0 && it.optDouble("hypo", 0.0) > 0.0 }
+            println("AIMI audit RGSHADOW RG03: meal-only-ticks=$mealRows treatment-only-ticks=$treatmentRows mixed-ticks=$mixedRows " +
+                "meal-exits=${appExits.count { appStates[it] == "meal" }} context-only")
+            val reactivations = appStarts.count { i ->
+                appExits.lastOrNull { it < i }?.let { rows[i].getLong("t") - rows[it].getLong("t") in 1L..180 * minute } ?: false
+            }
+            println("AIMI audit RGSHADOW RG04: starts=${appStarts.size} exits=${appExits.size} reactivations180=$reactivations " +
+                "hold-minutes=${appStates.count { it == "hold" } * 5} assigned-crossings=${assigned.size} " +
+                "unassigned-crossings=${events.size - assigned.size} report-only")
             // Count all events before printing a bounded set of examples.
             val truth = events.map { rows[it.crossingIndex].optDouble("bgTrue", Double.NaN) }
             val trueLow = truth.count { it.isFinite() && it < 70.0 }
