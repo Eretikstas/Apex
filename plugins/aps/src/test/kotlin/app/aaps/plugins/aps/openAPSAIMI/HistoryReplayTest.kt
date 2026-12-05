@@ -142,6 +142,73 @@ class HistoryReplayTest {
         }
     }
 
+    // RGSHADOW: retrospective event evidence only. No prediction, proposed dose or pump command.
+    private data class ReboundAuditEvent(val treatmentIndex: Int, val crossingIndex: Int)
+
+    private fun reboundAuditEvents(rows: List<JSONObject>): List<ReboundAuditEvent> {
+        val events = ArrayList<ReboundAuditEvent>()
+        var treatment = -1
+        var recovered = false
+        var previousTime: Long? = null
+        var previousBg = Double.NaN
+        for ((i, row) in rows.withIndex()) {
+            val t = row.optLong("t", Long.MIN_VALUE)
+            val bg = row.optDouble("bg", Double.NaN)
+            val prev = previousTime
+            if (t == Long.MIN_VALUE || !bg.isFinite() || row.has("error") ||
+                row.optBoolean("sensorGap")) {
+                treatment = -1
+                recovered = false
+                previousTime = null
+                previousBg = Double.NaN
+                continue
+            }
+            if (prev != null && t - prev != 5 * minute) {
+                treatment = -1
+                recovered = false
+                previousBg = Double.NaN
+            }
+            if (treatment >= 0 && t - rows[treatment].getLong("t") > 180 * minute) {
+                treatment = -1
+                recovered = false
+            }
+            // Detect a new measured low before recording any treatment at this same tick.
+            if (treatment >= 0 && recovered && previousBg >= 70.0 && bg < 70.0) {
+                events.add(ReboundAuditEvent(treatment, i))
+                recovered = false
+            }
+            if (row.optDouble("hypo", 0.0) > 0.0) {
+                treatment = i
+                recovered = bg >= 70.0
+            } else if (treatment >= 0 && bg >= 70.0) {
+                recovered = true
+            }
+            previousTime = t
+            previousBg = bg
+        }
+        return events
+    }
+
+    @Test
+    fun reboundAuditFindsRepeatLowOnlyAfterObservedRecovery() {
+        fun sample(min: Int, bg: Double?, hypo: Double = 0.0): JSONObject =
+            JSONObject().put("t", min * minute).put("bg", bg ?: JSONObject.NULL).put("hypo", hypo)
+        val rows = listOf(
+            sample(0, 65.0, 5.0), sample(5, 64.0), sample(10, 78.0),
+            sample(15, 65.0, 5.0), sample(20, 75.0), sample(25, 68.0),
+            sample(30, null), sample(35, 80.0), sample(40, 65.0)
+        )
+        val before = rows.map { it.toString() }
+        assertEquals(listOf(ReboundAuditEvent(0, 3), ReboundAuditEvent(3, 5)), reboundAuditEvents(rows))
+        assertEquals(before, rows.map { it.toString() })
+        assertEquals(emptyList<ReboundAuditEvent>(), reboundAuditEvents(listOf(
+            sample(0, 65.0, 5.0), sample(5, 80.0), sample(15, 65.0)
+        )))
+        assertEquals(emptyList<ReboundAuditEvent>(), reboundAuditEvents(listOf(
+            sample(0, 65.0, 5.0), sample(5, 64.0), sample(10, 63.0)
+        )))
+    }
+
     private fun protectionExclusionReason(row: JSONObject, t0: Long): String? = when {
         !row.has("bg") -> "missing-bg"
         row.optLong("t", Long.MIN_VALUE) < t0 + 24 * 60 * minute -> "sensor-start"
@@ -2429,6 +2496,43 @@ class HistoryReplayTest {
             t += minute
         }
         write(outPath, out)
+        // RGSHADOW runs only after the completed synthetic replay. It reads rows without mutating them.
+        if (replayTokens.contains("RGSHADOW")) {
+            val rows = (0 until out.length()).map { out.getJSONObject(it) }
+            val events = reboundAuditEvents(rows)
+            fun fmt(v: Double) = if (v.isFinite()) String.format(java.util.Locale.US, "%.3f", v) else "unavailable"
+            fun bgValue(row: JSONObject, key: String) = fmt(row.optDouble(key, Double.NaN) / 18.0)
+            fun flag(row: JSONObject, key: String) = if (row.has(key)) row.optBoolean(key).toString() else "unavailable"
+            events.forEach { event ->
+                val row = rows[event.crossingIndex]
+                val treat = rows[event.treatmentIndex]
+                val at = row.getLong("t")
+                val prev = rows[event.crossingIndex - 1]
+                val prior = rows.subList(maxOf(0, event.crossingIndex - 36), event.crossingIndex)
+                    .filter { at - it.getLong("t") in 1L..180 * minute }
+                val last60 = prior.filter { at - it.getLong("t") <= 60 * minute }
+                val lastRelease = prior.zipWithNext().lastOrNull { (a, b) ->
+                    a.optBoolean("guard") && !b.optBoolean("guard")
+                }?.second
+                val releaseAge = lastRelease?.let { ((at - it.getLong("t")) / minute).toString() } ?: "not-observed"
+                val local = Instant.ofEpochMilli(at).atZone(tz)
+                println(
+                    "AIMI audit RGSHADOW event: day=${rowDay(row) + 1} time=${"%02d:%02d".format(local.hour, local.minute)} " +
+                        "since-treatment-min=${(at - treat.getLong("t")) / minute} treatment-g=${fmt(treat.optDouble("hypo", Double.NaN))} " +
+                        "bg-mmol=${bgValue(row, "bg")} true-bg-mmol=${bgValue(row, "bgTrue")} smooth-bg-mmol=${bgValue(row, "lbg")} " +
+                        "delta5-mmol=${fmt((row.optDouble("bg", Double.NaN) - prev.optDouble("bg", Double.NaN)) / 18.0)} " +
+                        "smooth-delta5-mmol=${fmt((row.optDouble("lbg", Double.NaN) - prev.optDouble("lbg", Double.NaN)) / 18.0)} " +
+                        "iob-u=${fmt(row.optDouble("iob", Double.NaN))} cob-g=${fmt(row.optDouble("cob", Double.NaN))} " +
+                        "smb-prior60-u=${fmt(last60.sumOf { it.optDouble("units", 0.0) })} manual-prior60-u=${fmt(last60.sumOf { it.optDouble("man", 0.0) })} " +
+                        "delivered-basal-rate-u-h=${fmt(row.optDouble("deliv", Double.NaN))} profile-basal-u-h=${fmt(row.optDouble("prof", Double.NaN))} " +
+                        "guard=${flag(row, "guard")} last-observed-release-age-min=$releaseAge " +
+                        "false-low-flag=${flag(row, "falseLow")} after-meal=${flag(row, "afterMeal")} " +
+                        "autoisf-factor=${fmt(row.optDouble("autoIsfFactor", Double.NaN))} " +
+                        "insulin-activity=unavailable deviations=unavailable release-reason=unavailable report-only"
+                )
+            }
+            println("AIMI audit RGSHADOW summary: repeat-low-events=${events.size} rows=${rows.size} no-decisions no-dose-writes")
+        }
         // SHAPEAUDIT is opt-in and report-only; it measures the same sensor BG series used by compare_days.py.
         if (shapeAudit) {
             val samples = ArrayList<Pair<Int, Double>>()
