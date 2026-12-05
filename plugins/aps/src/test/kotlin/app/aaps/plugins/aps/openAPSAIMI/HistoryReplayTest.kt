@@ -2559,6 +2559,38 @@ class HistoryReplayTest {
                     "guard-missing=${group.count { !it.has("guard") }} " +
                     "after-meal=${group.count { it.optBoolean("afterMeal") }} report-only")
             }
+            // Retrospective exposure windows; repeated crossings are not independent episodes.
+            // A treatment index is only an episode proxy, not a clinical episode definition.
+            for (kind in listOf("truth-low", "sensor-only", "truth-missing")) {
+                val selected = events.filterIndexed { i, _ ->
+                    when (kind) {
+                        "truth-low" -> truth[i].isFinite() && truth[i] < 70.0
+                        "sensor-only" -> truth[i].isFinite() && truth[i] >= 70.0
+                        else -> !truth[i].isFinite()
+                    }
+                }
+                val treatmentIndices = selected.map { it.treatmentIndex }.distinct()
+                println("AIMI audit RGSHADOW episodes: kind=$kind crossings=${selected.size} distinct-treatment-indices=${treatmentIndices.size} proxy-only")
+                for (windowMinutes in listOf(30, 60, 120, 180)) {
+                    val ticks = windowMinutes / 5
+                    val windows = selected.map { event ->
+                        val at = rows[event.crossingIndex].getLong("t")
+                        rows.subList(maxOf(0, event.crossingIndex - ticks), event.crossingIndex)
+                            .filter { at - it.getLong("t") in 1L..windowMinutes * minute }
+                    }
+                    val complete = windows.filter { w ->
+                        w.size == ticks && w.zipWithNext().all { (a, b) -> b.getLong("t") - a.getLong("t") == 5 * minute } &&
+                            w.all { !it.has("error") && !it.optBoolean("sensorGap") &&
+                                listOf("units", "man", "deliv", "prof").all { key -> it.optDouble(key, Double.NaN).isFinite() } }
+                    }
+                    println("AIMI audit RGSHADOW window: kind=$kind minutes=$windowMinutes n=${selected.size} " +
+                        "complete=${complete.size} incomplete=${selected.size - complete.size} " +
+                        "any-smb=${complete.count { w -> w.any { it.optDouble("units") > 0.0 } }} " +
+                        "any-manual=${complete.count { w -> w.any { it.optDouble("man") > 0.0 } }} " +
+                        "any-basal-above-profile=${complete.count { w -> w.any { it.optDouble("deliv") > it.optDouble("prof") } }} " +
+                        "any-zero-basal=${complete.count { w -> w.any { it.optDouble("deliv") == 0.0 } }} report-only")
+                }
+            }
             examples.forEach { event ->
                 val row = rows[event.crossingIndex]
                 val treat = rows[event.treatmentIndex]
