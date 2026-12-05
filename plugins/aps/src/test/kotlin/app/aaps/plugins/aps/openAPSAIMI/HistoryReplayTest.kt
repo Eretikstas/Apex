@@ -2503,7 +2503,35 @@ class HistoryReplayTest {
             fun fmt(v: Double) = if (v.isFinite()) String.format(java.util.Locale.US, "%.3f", v) else "unavailable"
             fun bgValue(row: JSONObject, key: String) = fmt(row.optDouble(key, Double.NaN) / 18.0)
             fun flag(row: JSONObject, key: String) = if (row.has(key)) row.optBoolean(key).toString() else "unavailable"
-            events.forEach { event ->
+            // Count all events before printing a bounded set of examples.
+            val truth = events.map { rows[it.crossingIndex].optDouble("bgTrue", Double.NaN) }
+            val trueLow = truth.count { it.isFinite() && it < 70.0 }
+            val sensorOnly = truth.count { it.isFinite() && it >= 70.0 }
+            val missingTruth = truth.count { !it.isFinite() }
+            val crossingRows = events.map { rows[it.crossingIndex] }
+            val positiveIob = crossingRows.count { it.optDouble("iob", Double.NaN) > 0.0 }
+            val missingIob = crossingRows.count { !it.optDouble("iob", Double.NaN).isFinite() }
+            val smoothLow = crossingRows.count { it.optDouble("lbg", Double.NaN) < 70.0 }
+            val missingSmooth = crossingRows.count { !it.optDouble("lbg", Double.NaN).isFinite() }
+            val priorWindows = events.map { event ->
+                val at = rows[event.crossingIndex].getLong("t")
+                rows.subList(maxOf(0, event.crossingIndex - 12), event.crossingIndex)
+                    .filter { at - it.getLong("t") in 1L..60 * minute }
+            }
+            val priorSmb = priorWindows.count { w -> w.any { it.optDouble("units", 0.0) > 0.0 } }
+            val priorManual = priorWindows.count { w -> w.any { it.optDouble("man", 0.0) > 0.0 } }
+            val incompleteWindows = priorWindows.count { w ->
+                w.size != 12 || w.any { it.has("error") || !it.has("units") || !it.has("man") }
+            }
+            check(trueLow + sensorOnly + missingTruth == events.size)
+            val examples = events.take(8)
+            println("AIMI audit RGSHADOW summary: repeat-low-events=${events.size} rows=${rows.size} " +
+                "truth-low=$trueLow sensor-only=$sensorOnly truth-missing=$missingTruth " +
+                "smooth-low=$smoothLow smooth-missing=$missingSmooth positive-iob=$positiveIob iob-missing=$missingIob " +
+                "prior60-smb=$priorSmb prior60-manual=$priorManual incomplete-prior60=$incompleteWindows " +
+                "generic-guard-active=${crossingRows.count { it.optBoolean("guard") }} " +
+                "examples=${examples.size} omitted-examples=${events.size - examples.size} reconciled=true no-decisions no-dose-writes")
+            examples.forEach { event ->
                 val row = rows[event.crossingIndex]
                 val treat = rows[event.treatmentIndex]
                 val at = row.getLong("t")
@@ -2531,7 +2559,7 @@ class HistoryReplayTest {
                         "insulin-activity=unavailable deviations=unavailable release-reason=unavailable report-only"
                 )
             }
-            println("AIMI audit RGSHADOW summary: repeat-low-events=${events.size} rows=${rows.size} no-decisions no-dose-writes")
+            // Complete aggregate above; examples are intentionally limited.
         }
         // SHAPEAUDIT is opt-in and report-only; it measures the same sensor BG series used by compare_days.py.
         if (shapeAudit) {
