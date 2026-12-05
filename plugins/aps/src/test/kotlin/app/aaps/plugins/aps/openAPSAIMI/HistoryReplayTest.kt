@@ -2531,6 +2531,34 @@ class HistoryReplayTest {
                 "prior60-smb=$priorSmb prior60-manual=$priorManual incomplete-prior60=$incompleteWindows " +
                 "generic-guard-active=${crossingRows.count { it.optBoolean("guard") }} " +
                 "examples=${examples.size} omitted-examples=${events.size - examples.size} reconciled=true no-decisions no-dose-writes")
+            // Descriptive strata only; neither association nor model truth proves a clinical cause.
+            for (kind in listOf("truth-low", "sensor-only", "truth-missing")) {
+                val indices = truth.indices.filter { i ->
+                    when (kind) {
+                        "truth-low" -> truth[i].isFinite() && truth[i] < 70.0
+                        "sensor-only" -> truth[i].isFinite() && truth[i] >= 70.0
+                        else -> !truth[i].isFinite()
+                    }
+                }
+                val group = indices.map { crossingRows[it] }
+                val windows = indices.map { priorWindows[it] }
+                val knownBasal = group.filter {
+                    it.optDouble("deliv", Double.NaN).isFinite() && it.optDouble("prof", Double.NaN).isFinite()
+                }
+                println("AIMI audit RGSHADOW stratum: kind=$kind n=${group.size} " +
+                    "positive-iob=${group.count { it.optDouble("iob", Double.NaN) > 0.0 }} " +
+                    "iob-missing=${group.count { !it.optDouble("iob", Double.NaN).isFinite() }} " +
+                    "positive-cob=${group.count { it.optDouble("cob", Double.NaN) > 0.0 }} " +
+                    "cob-missing=${group.count { !it.optDouble("cob", Double.NaN).isFinite() }} " +
+                    "prior60-smb=${windows.count { w -> w.any { it.optDouble("units", 0.0) > 0.0 } }} " +
+                    "prior60-manual=${windows.count { w -> w.any { it.optDouble("man", 0.0) > 0.0 } }} " +
+                    "basal-above-profile=${knownBasal.count { it.optDouble("deliv") > it.optDouble("prof") }} " +
+                    "basal-zero=${knownBasal.count { it.optDouble("deliv") == 0.0 }} " +
+                    "basal-missing=${group.size - knownBasal.size} " +
+                    "generic-guard-active=${group.count { it.optBoolean("guard") }} " +
+                    "guard-missing=${group.count { !it.has("guard") }} " +
+                    "after-meal=${group.count { it.optBoolean("afterMeal") }} report-only")
+            }
             examples.forEach { event ->
                 val row = rows[event.crossingIndex]
                 val treat = rows[event.treatmentIndex]
