@@ -2198,6 +2198,8 @@ class HistoryReplayTest {
                     .put("lastCarb", logged.maxOfOrNull { it.t } ?: 0L)
                 // Phone automations and the learner's rebound guard.
                 var guardHold = false
+                var auditLearnerState = "outside-window"
+                var auditAppState = if (rgApp) "outside-window" else "disabled"
                 if (gs != null) {
                     if (gs.glucose < 75.6) { smbState = false; smbOffAt = t }
                     else if (gs.glucose > z2On && gs.shortAvgDelta > 1.8) smbState = true
@@ -2214,6 +2216,7 @@ class HistoryReplayTest {
                             val flatHigh = gs.glucose > 180.0 && gs.shortAvgDelta in -1.0..1.0 && t - lastTreat > 45 * minute
                             release = unexplained || flatHigh
                         }
+                        auditLearnerState = when { meal -> "meal"; strongRise -> "strong-rise"; release -> "learner-release"; else -> "hold" }
                         if (meal) episodes.lastOrNull()?.meal = true
                         if (!meal && !strongRise && !release) guardHold = true
                         else if (release && !meal && !strongRise) episodes.lastOrNull()?.takeIf { !it.done && !it.released }?.let { it.released = true; releases++ }
@@ -2224,6 +2227,7 @@ class HistoryReplayTest {
                         val early = rgApp2 && ((gs.glucose > 162.0 && gs.shortAvgDelta > 3.6) ||
                             (gs.glucose > treatBg + 80.0 && gs.shortAvgDelta > 1.0) ||
                             (gs.glucose > 180.0 && gs.shortAvgDelta in -1.0..1.0 && t - lastTreat > 45 * minute))
+                        auditAppState = when { meal -> "meal"; gs.glucose >= 250.0 -> "high"; early -> "rise"; else -> "hold" }
                         if (meal) nRgMealRelease++
                         else if (gs.glucose >= 250.0) nRgHighRelease++
                         else if (early) nRgRiseRelease++
@@ -2278,6 +2282,10 @@ class HistoryReplayTest {
                 episodes.removeAll { it.done && t - it.t0 > 6 * 3_600_000L }
                 val row = JSONObject().put("t", t).put("bgTrue", g).put("smbOk", smbOk).put("guard", guardHold)
                     .put("ntreat", nTreat)
+                if (replayTokens.contains("RGSHADOW")) {
+                    row.put("auditLearnerGuard", if (gs == null) "unavailable" else auditLearnerState)
+                    row.put("auditAppGuard", if (gs == null && rgApp) "unavailable" else auditAppState)
+                }
                 if (!sensorGapActive) row.put("bg", reading).put("gw", guardW).put("cap", capMult).put("exp", expRise).put("mrg", relMargin).put("cob", logged.sumOf { it.left })
                 // Insulin delivery and manual boluses remain reportable during a sensor blackout.
                 row.put("man", manThisTick).put("deliv", rateNow)
@@ -2320,6 +2328,16 @@ class HistoryReplayTest {
                     if (gs == null) throw IllegalStateException("no glucose")
                     val chained = chainedInputs(chain, tick, t)
                     lastAct = chained.iobArray[0].activity
+                    if (replayTokens.contains("RGSHADOW")) {
+                        val auditCurve = curve(peak, dia)
+                        val auditFrom = t - (dia * 3_600_000).toLong()
+                        fun component(entries: List<Pair<Long, Double>>): Double = entries.filter { it.first in auditFrom..t }.sumOf { (dt, u) -> auditCurve((t - dt) / 60_000.0).first * u }
+                        val manual = component(chain.manual + chain.extraManual + chain.realBefore)
+                        val smb = component(chain.ownSmb)
+                        val total = component(chain.doses(t, (dia * 3_600_000).toLong(), until = maxOf(t, chain.activeTemp(t)?.end ?: t)))
+                        row.put("auditManualIob", manual).put("auditSmbIob", smb).put("auditNetTempIob", total - manual - smb)
+                            .put("auditIobResidual", total - chained.iobArray[0].iob).put("auditActivity", lastAct)
+                    }
                     val liveVs = autoIsf321Sens(winV, winT, t, tick)
                     val profileIsf = tick.getJSONObject("prof").getDouble("isf")
                     val actualFactor = profileIsf / liveVs
@@ -2503,6 +2521,18 @@ class HistoryReplayTest {
             fun fmt(v: Double) = if (v.isFinite()) String.format(java.util.Locale.US, "%.3f", v) else "unavailable"
             fun bgValue(row: JSONObject, key: String) = fmt(row.optDouble(key, Double.NaN) / 18.0)
             fun flag(row: JSONObject, key: String) = if (row.has(key)) row.optBoolean(key).toString() else "unavailable"
+            // Read-only state transitions and IOB accounting checks, not a new guard policy.
+            val accounting = rows.filter { it.has("auditIobResidual") }
+            println("AIMI audit RGSHADOW accounting: rows=${rows.size} accounted=${accounting.size} missing=${rows.size - accounting.size} max-abs-residual=${accounting.maxOfOrNull { kotlin.math.abs(it.getDouble("auditIobResidual")) } ?: 0.0} report-only")
+            for (key in listOf("auditLearnerGuard", "auditAppGuard")) {
+                val states = rows.map { it.optString(key, "unavailable") }
+                val transitions = rows.indices.drop(1).filter { i -> rows[i].getLong("t") - rows[i - 1].getLong("t") == 5 * minute && states[i] != "unavailable" && states[i - 1] != "unavailable" && states[i] != states[i - 1] }
+                val exits = transitions.filter { states[it - 1] == "hold" }
+                val starts = transitions.filter { states[it] == "hold" }
+                val crossingAfterExit = events.count { ev -> exits.any { i -> i <= ev.crossingIndex && rows[ev.crossingIndex].getLong("t") - rows[i].getLong("t") in 0L..180 * minute } }
+                val reasons = exits.groupingBy { states[it] }.eachCount().toSortedMap().entries.joinToString(",") { "${it.key}:${it.value}" }
+                println("AIMI audit RGSHADOW transitions: source=$key starts=${starts.size} exits=${exits.size} hold-ticks=${states.count { it == "hold" }} unavailable-ticks=${states.count { it == "unavailable" }} exit-reasons=$reasons crossings-within180-of-exit=$crossingAfterExit report-only")
+            }
             // Count all events before printing a bounded set of examples.
             val truth = events.map { rows[it.crossingIndex].optDouble("bgTrue", Double.NaN) }
             val trueLow = truth.count { it.isFinite() && it < 70.0 }
@@ -2542,6 +2572,8 @@ class HistoryReplayTest {
                 }
                 val group = indices.map { crossingRows[it] }
                 val windows = indices.map { priorWindows[it] }
+                val accountedGroup = group.filter { it.has("auditIobResidual") }
+                println("AIMI audit RGSHADOW component-stratum: kind=$kind n=${group.size} accounted=${accountedGroup.size} mean-manual-iob=${fmt(accountedGroup.map { it.getDouble("auditManualIob") }.average())} mean-smb-iob=${fmt(accountedGroup.map { it.getDouble("auditSmbIob") }.average())} mean-net-temp-iob=${fmt(accountedGroup.map { it.getDouble("auditNetTempIob") }.average())} mean-activity=${fmt(accountedGroup.map { it.getDouble("auditActivity") }.average())} report-only")
                 val knownBasal = group.filter {
                     it.optDouble("deliv", Double.NaN).isFinite() && it.optDouble("prof", Double.NaN).isFinite()
                 }
