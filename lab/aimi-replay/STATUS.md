@@ -33,6 +33,13 @@
 
 ## Task (written by ChatGPT)
 
+### 2026-12-06 — Step 18 artifact availability audit
+
+- Re-read RULES §00, STATUS and RUN; checked private CLAUDE.md without copying private data. GitHub Actions artifact-list API returned zero artifacts for both Step 10 (45653668453) and Step 18 (46051803175). This does not establish whether artifacts previously existed or whether raw values remain in logs.
+- STATUS records three rounded insulin/day discrepancies: CHGISF-lower seed 1 (12.65 vs 12.66), seed 3 (12.62 vs 12.63), DRIFT_2 seed 3 (12.99 vs 13.00). 105/108 cells match; root cause remains unverified. Next evidence source: original job logs and historical source revisions; do not infer rounding as the cause.
+- No RUN, dosing, protection, app or bench changes; no new replay submitted.
+
+
 ### 2026-12-02 — SMARTS / split-bolus screen complete; audit follow-up queued
 
 - Preflight reread: My-apps main `CLAUDE.md`; private handoff §§13, 1, 4, 6, 7; Apex `RULES_FOR_CHATGPT.md` §00 and §§1, 2, 3, 4a, 5; current STATUS Task/Claude Results; RUN; branch commits; compile/dispatch/replay results and workflow jobs. No child phone or Nightscout access.
