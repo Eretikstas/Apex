@@ -185,7 +185,7 @@ jobs:
   # and "not responding" are counted), then the official end to end tests of this base, one class at a
   # time so one failure does not hide the others. Screenshots, logcat and a summary are uploaded.
   emulator:
-    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.emulator || inputs.screens || inputs.vbench || inputs.longbench) }}
+    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/learner-all') || (github.event_name == 'workflow_dispatch' && (inputs.emulator || inputs.screens || inputs.vbench || inputs.longbench)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
@@ -246,7 +246,7 @@ jobs:
           disk-size: 6G
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: SCREENS_ONLY=${{ inputs.screens && !inputs.emulator && '1' || '0' }} ONLY_CLASS=${{ inputs.longbench && !inputs.emulator && 'app.aaps.e2e.VirtualBenchTest#closedLoop_longNoisySensor_everySmbCounted' || (inputs.vbench && !inputs.emulator && 'app.aaps.e2e.VirtualBenchTest,app.aaps.e2e.ApexScenarioTest' || '') }} LONGBENCH=${{ inputs.longbench && '1' || '0' }} bash tools/atc3_emulator_check.sh
+          script: SCREENS_ONLY=${{ inputs.screens && !inputs.emulator && '1' || '0' }} ONLY_CLASS=${{ inputs.longbench && !inputs.emulator && 'app.aaps.e2e.VirtualBenchTest#closedLoop_longNoisySensor_everySmbCounted' || (((github.event_name == 'push' && github.ref == 'refs/heads/learner-all') || (inputs.vbench && !inputs.emulator)) && 'app.aaps.e2e.VirtualBenchTest,app.aaps.e2e.ApexScenarioTest' || '') }} LONGBENCH=${{ inputs.longbench && '1' || '0' }} bash tools/atc3_emulator_check.sh
 
       - name: Upload what the emulator showed
         if: ${{ always() }}
