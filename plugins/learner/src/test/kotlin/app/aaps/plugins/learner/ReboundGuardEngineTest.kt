@@ -105,6 +105,31 @@ class ReboundGuardEngineTest {
         assertThat(ReboundGuardEngine.state(now, listOf(CarbEntry(now - 30 * min, 5.0, 63.0)), 165.0, null).active).isTrue()
     }
 
+    // Characterization of current behavior, not a safety endorsement or a new treatment policy.
+    @Test
+    fun `unknown glucose on another carb entry is currently classified as meal`() {
+        val c = listOf(CarbEntry(now - 40 * min, 5.0, 63.0), CarbEntry(now - 10 * min, 5.0, null))
+        assertThat(ReboundGuardEngine.state(now, c, 108.0, 0.0).offReason).isEqualTo(GuardOff.MEAL)
+    }
+
+    @Test
+    fun `meal reason currently takes precedence over unavailable current glucose`() {
+        val c = listOf(CarbEntry(now - 40 * min, 5.0, 63.0), CarbEntry(now - 10 * min, 25.0, 100.0))
+        assertThat(ReboundGuardEngine.state(now, c, null, null).offReason).isEqualTo(GuardOff.MEAL)
+    }
+
+    @Test
+    fun `zero and future carb entries do not count as meal context`() {
+        val c = listOf(CarbEntry(now - 40 * min, 5.0, 63.0), CarbEntry(now - 10 * min, 0.0, null), CarbEntry(now + min, 25.0, 100.0))
+        assertThat(ReboundGuardEngine.state(now, c, 108.0, 0.0).active).isTrue()
+    }
+
+    @Test
+    fun `existing earlier meal remains meal context after second treatment`() {
+        val c = listOf(CarbEntry(now - 60 * min, 5.0, 63.0), CarbEntry(now - 40 * min, 25.0, 100.0), CarbEntry(now - 10 * min, 5.0, 65.0))
+        assertThat(ReboundGuardEngine.state(now, c, 108.0, 0.0).offReason).isEqualTo(GuardOff.MEAL)
+    }
+
     @Test
     fun `the cap is the profile basal`() {
         assertThat(ReboundGuardEngine.basalCap(0.4)).isWithin(1e-9).of(0.4)
