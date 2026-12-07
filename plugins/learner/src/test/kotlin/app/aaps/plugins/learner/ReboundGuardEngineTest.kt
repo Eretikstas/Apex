@@ -130,6 +130,36 @@ class ReboundGuardEngineTest {
         assertThat(ReboundGuardEngine.state(now, c, 108.0, 0.0).offReason).isEqualTo(GuardOff.MEAL)
     }
 
+    // Synthetic input characterization for app/replay equivalence audit.
+    // These assertions document current behavior only, not a proposed dosing policy.
+    @Test
+    fun `same timestamp treatment and meal remain distinct entries`() {
+        val t = now - 20 * min
+        val entries = listOf(CarbEntry(t, 5.0, 63.0), CarbEntry(t, 25.0, 63.0))
+        assertThat(ReboundGuardEngine.state(now, entries, 108.0, 0.0).offReason).isEqualTo(GuardOff.MEAL)
+    }
+
+    @Test
+    fun `reconstructing state from identical history is deterministic`() {
+        val entries = listOf(CarbEntry(now - 20 * min, 5.0, 63.0))
+        val before = ReboundGuardEngine.state(now, entries, 108.0, 0.0)
+        val after = ReboundGuardEngine.state(now, entries.toList(), 108.0, 0.0)
+        assertThat(after).isEqualTo(before)
+    }
+
+    @Test
+    fun `exact expiry is outside treatment window`() {
+        val entries = listOf(CarbEntry(now - ReboundGuardEngine.WINDOW_MS, 5.0, 63.0))
+        assertThat(ReboundGuardEngine.state(now, entries, 108.0, 0.0).offReason).isEqualTo(GuardOff.NO_HYPO_TREATMENT)
+    }
+
+    @Test
+    fun `missing current glucose with known treatment remains distinguishable from missing history`() {
+        val entries = listOf(CarbEntry(now - 20 * min, 5.0, 63.0))
+        assertThat(ReboundGuardEngine.state(now, entries, null, null).active).isTrue()
+        assertThat(ReboundGuardEngine.state(now, emptyList(), null, null).offReason).isEqualTo(GuardOff.NO_HYPO_TREATMENT)
+    }
+
     @Test
     fun `the cap is the profile basal`() {
         assertThat(ReboundGuardEngine.basalCap(0.4)).isWithin(1e-9).of(0.4)
