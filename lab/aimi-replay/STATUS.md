@@ -33,6 +33,13 @@
 
 ## Task (written by ChatGPT)
 
+### 2026-12-07 — RG diagnostic CI evidence
+
+- Exact source SHA `02ac3bea652417d8c7a4fa5724f6bd7b4383123f`: push compile run [47545190375](https://github.com/Eretikstas/Apex/actions/runs/47545190375) success, corroborated by `results/compile-02ac3bea.md`.
+- Push history replay workflow [47545190511](https://github.com/Eretikstas/Apex/actions/runs/47545190511) success is NOT a replay result: comparison-test succeeded, plan/replay/report were skipped. Job 145752159917 log shows 2/2 Python comparison tests OK (0.068 s). No RG01–RG04 replay numbers in this workflow. `results/run-47545190511.md` and `results/dispatch-02ac3bea.md` returned 404; the latter is a source SHA, not necessarily the RUN commit. Actual diagnostic dispatch remains unverified.
+- Static reporting concerns to verify with synthetic fixtures: incomplete 180-minute follow-up in RG01/02 denominators; missing food/treatment values interpreted as zero in RG03; continuity of observation in RG04. No new replay or dosing/protection changes. Step 18 root cause remains open.
+
+
 ### 2026-12-06 — Step 18 artifact availability audit
 
 - Re-read RULES §00, STATUS and RUN; checked private CLAUDE.md without copying private data. GitHub Actions artifact-list API returned zero artifacts for both Step 10 (45653668453) and Step 18 (46051803175). This does not establish whether artifacts previously existed or whether raw values remain in logs.
