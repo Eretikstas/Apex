@@ -119,6 +119,60 @@ class HistoryReplayTest {
 
     private val minute = 60_000L
 
+    // Isolate bytecode from synthetic(), which is near the JVM method-size limit.
+    private class ParabolaReplayAudit(tokens: Set<String>, wAttr: Boolean) {
+        private val modes = tokens.intersect(setOf("PBFIT_OFF7", "PBFIT_ON7", "PBFIT_ON5"))
+        private val mode = modes.singleOrNull()
+        private val enabled = tokens.contains("PBFIT_AUDIT")
+        init {
+            require(modes.size <= 1) { "one PBFIT mode only" }
+            require(mode == null || (enabled && !wAttr)) { "PBFIT requires audit and no WATTR" }
+        }
+        val minimum = when (mode) {
+            "PBFIT_ON5" -> 5
+            "PBFIT_ON7", "PBFIT_OFF7" -> 7
+            else -> 10
+        }
+        private val filter = if (mode in setOf("PBFIT_ON5", "PBFIT_ON7"))
+            LabMinuteUkfCandidate(mockk(relaxed = true), mockk(relaxed = true),
+                mockk(relaxed = true), mockk(relaxed = true)) else null
+        private var windows = 0
+        private var changed = 0
+
+        fun values(winV: List<GV>): List<Double>? {
+            val active = filter ?: return null
+            val input = winV.asReversed().map { InMemoryGlucoseValue(timestamp = it.timestamp, value = it.value) }.toMutableList()
+            runBlocking { active.smooth(input) }
+            val output = input.asReversed().map { it.recalculated }
+            check(output.size == winV.size && output.all { it.isFinite() })
+            windows++
+            if (output.indices.any { kotlin.math.abs(output[it] - winV[it].value) > 1e-8 }) changed++
+            return output
+        }
+
+        fun report(out: JSONArray, t0: Long, days: Int, failed: Int) {
+            if (!enabled) return
+            fun day(row: JSONObject) = ((row.getLong("t") - t0) / 86_400_000L).toInt()
+            val rows = (0 until out.length()).map { out.getJSONObject(it) }.filter { day(it) >= days / 2 }
+            val valid = rows.filter { it.optDouble("bgTrue", Double.NaN).isFinite() }
+            val daysObserved = rows.map { day(it) }.distinct().size
+            require(daysObserved > 0 && valid.isNotEmpty())
+            fun pct(test: (Double) -> Boolean) = 100.0 * valid.count { test(it.getDouble("bgTrue")) } / valid.size
+            val factors = rows.map { it.optDouble("autoIsfFactor", Double.NaN) }.filter { it.isFinite() }
+            val smb = rows.sumOf { it.optDouble("units", 0.0) }
+            val basal = rows.indices.sumOf { i -> rows[minOf(i + 1, rows.lastIndex)].optDouble("deliv", 0.0) * 5.0 / 60.0 }
+            val lowEpisodes = valid.indices.count { i -> valid[i].getDouble("bgTrue") < 70.0 &&
+                (i == 0 || valid[i - 1].getDouble("bgTrue") >= 70.0) }
+            val label = mode ?: "REF10"
+            println("AIMI audit PBFIT mode=$label windows=$windows changed=$changed failed=$failed " +
+                "trueTIR=${pct { it in 70.0..180.0 }} trueTBR=${pct { it < 70.0 }} trueTBR3=${pct { it < 54.0 }} " +
+                "trueLowEpisodes=$lowEpisodes factorMean=${factors.average()} smbDay=${smb / daysObserved} " +
+                "basalDay=${basal / daysObserved} days=$daysObserved")
+            check(filter == null || windows > 0 && changed > 0) { "PBFIT smoothing not observed" }
+        }
+    }
+
+
     /**
      * Signal-only comparison. Candidate is a test-source copy of the UKF with a
      * single spacing-gate change; no app or replay dosing path uses it.
@@ -1444,23 +1498,7 @@ class HistoryReplayTest {
         val lcr3 = replayTokens.contains("LCR3")
         val lexpl = replayTokens.contains("LEXPL")
         val shapeAudit = replayTokens.contains("SHAPEAUDIT")
-        // Synthetic-only experiment: vary the parabola input/window, not the loop glucose or safety rules.
-        val parabolaModes = replayTokens.intersect(setOf("PBFIT_OFF7", "PBFIT_ON7", "PBFIT_ON5"))
-        require(parabolaModes.size <= 1) { "one PBFIT mode only" }
-        val parabolaMode = parabolaModes.singleOrNull()
-        val parabolaAudit = replayTokens.contains("PBFIT_AUDIT")
-        require(parabolaMode == null || (parabolaAudit && !wAttr)) { "PBFIT requires audit and no WATTR" }
-        val parabolaMin = when (parabolaMode) {
-            "PBFIT_ON5" -> 5
-            "PBFIT_ON7", "PBFIT_OFF7" -> 7
-            else -> 10
-        }
-        val parabolaFilter = if (parabolaMode in setOf("PBFIT_ON5", "PBFIT_ON7"))
-            LabMinuteUkfCandidate(mockk(relaxed = true), mockk(relaxed = true),
-                mockk(relaxed = true), mockk(relaxed = true)) else null
-        var parabolaWindows = 0
-        var parabolaChanged = 0
-
+        val parabolaExperiment = ParabolaReplayAudit(replayTokens, wAttr)
         require(!lcr3 || causalFilter) { "LCR3 requires LACAUSE for causal exclusions" }
         require(!lexpl || (causalFilter && crAudit && stage0 && lisf2 && lcr3 && wAttr)) {
             "LEXPL requires LACAUSE, CRAUDIT, LSTAGE0, LISF2, LCR3 and WATTR"
@@ -2551,16 +2589,7 @@ class HistoryReplayTest {
                         row.put("auditManualIob", manual).put("auditSmbIob", smb).put("auditNetTempIob", total - manual - smb)
                             .put("auditIobResidual", total - chained.iobArray[0].iob).put("auditActivity", lastAct)
                     }
-                    val parabolaValues = if (parabolaFilter != null) {
-                        val input = winV.asReversed().map { InMemoryGlucoseValue(timestamp = it.timestamp, value = it.value) }.toMutableList()
-                        runBlocking { parabolaFilter.smooth(input) }
-                        val output = input.asReversed().map { it.recalculated }
-                        check(output.size == winV.size && output.all { it.isFinite() })
-                        parabolaWindows++
-                        if (output.indices.any { kotlin.math.abs(output[it] - winV[it].value) > 1e-8 }) parabolaChanged++
-                        output
-                    } else null
-                    val liveVs = autoIsf321Sens(winV, winT, t, tick, parabolaValues, parabolaMin)
+                    val liveVs = autoIsf321Sens(winV, winT, t, tick, parabolaExperiment.values(winV), parabolaExperiment.minimum)
                     val profileIsf = tick.getJSONObject("prof").getDouble("isf")
                     val actualFactor = profileIsf / liveVs
                     row.put("autoIsfFactor", actualFactor)
@@ -2736,24 +2765,7 @@ class HistoryReplayTest {
             t += minute
         }
         write(outPath, out)
-        if (parabolaAudit) {
-            val rows = (0 until out.length()).map { out.getJSONObject(it) }.filter { rowDay(it) >= days / 2 }
-            val valid = rows.filter { it.optDouble("bgTrue", Double.NaN).isFinite() }
-            val daysObserved = rows.map { rowDay(it) }.distinct().size
-            require(daysObserved > 0 && valid.isNotEmpty())
-            fun pct(test: (Double) -> Boolean) = 100.0 * valid.count { test(it.getDouble("bgTrue")) } / valid.size
-            val factors = rows.map { it.optDouble("autoIsfFactor", Double.NaN) }.filter { it.isFinite() }
-            val smb = rows.sumOf { it.optDouble("units", 0.0) }
-            val basal = rows.indices.sumOf { i -> rows[minOf(i + 1, rows.lastIndex)].optDouble("deliv", 0.0) * 5.0 / 60.0 }
-            val lowEpisodes = valid.indices.count { i -> valid[i].getDouble("bgTrue") < 70.0 &&
-                (i == 0 || valid[i - 1].getDouble("bgTrue") >= 70.0) }
-            val mode = parabolaMode ?: "REF10"
-            println("AIMI audit PBFIT mode=$mode windows=$parabolaWindows changed=$parabolaChanged failed=$failed " +
-                "trueTIR=${pct { it in 70.0..180.0 }} trueTBR=${pct { it < 70.0 }} trueTBR3=${pct { it < 54.0 }} " +
-                "trueLowEpisodes=$lowEpisodes factorMean=${factors.average()} smbDay=${smb / daysObserved} " +
-                "basalDay=${basal / daysObserved} days=$daysObserved")
-            check(parabolaFilter == null || parabolaWindows > 0 && parabolaChanged > 0) { "PBFIT smoothing not observed" }
-        }
+        parabolaExperiment.report(out, t0, days, failed)
         // RGSHADOW runs only after the completed synthetic replay. It reads rows without mutating them.
         if (replayTokens.contains("RGSHADOW")) {
             val rows = (0 until out.length()).map { out.getJSONObject(it) }
