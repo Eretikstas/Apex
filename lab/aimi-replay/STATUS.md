@@ -33,6 +33,13 @@
 
 ## Task (written by ChatGPT)
 
+### 2026-12-08 — Minute UKF candidate: CI result verified
+
+- Exact test-source `00548f87`: CI [48128821364](https://github.com/Eretikstas/Apex/actions/runs/48128821364) SUCCESS; compile job 147699106474 stdout includes all 27 PARABOLA_METRIC rows, 9 minute-stream rows and final candidate marker. Candidate changed 1611/1620 readings; original UKF still 0/120 on minute input, 22/24 on five-minute control.
+- Signal-only results (225 evaluation ticks per variant; MAE of five-minute change in mmol/L): OFF7 0.279159, ON7 0.100016, ON5 0.093823; qualified fits R2>=0.9: 34/225, 225/225, 225/225; false slope flags on constant input (75 ticks, absolute predicted change >=0.1 and qualified fit): 0, 29, 26; acceleration sign changes: 8, 132, 115 respectively. OFF7 low count of false flags is confounded by zero qualified flat fits. MAE by scenario flat / turn / oscillation: OFF7 0.555190 / 0.082688 / 0.199598; ON7 0.094644 / 0.103186 / 0.102219; ON5 0.081798 / 0.100097 / 0.099574.
+- ON5 MAE 6.19% lower than ON7 on these synthetic fixtures, but both exhibit substantial false slopes on flat input. This is not a dosing, closed-loop, or installed-APK validation. Candidate spacing gate only; time-dependent noise model not validated for minute sampling. No production changes or RUN dispatch. No candidate selected for use.
+
+
 ### 2026-12-08 — Minute UKF candidate: signal-only comparison
 
 - Actual UKF test in CI [48125159430](https://github.com/Eretikstas/Apex/actions/runs/48125159430) completed successfully; job stdout: `minuteChanged=0/120 fiveMinuteChanged=22/24 status=FALLBACK_NOT_TESTED`. The unmodified lab UKF therefore cannot provide an ON minute-stream comparison on that fixture.
