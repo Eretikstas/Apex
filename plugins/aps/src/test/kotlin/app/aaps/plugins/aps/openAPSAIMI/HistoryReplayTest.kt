@@ -1444,6 +1444,23 @@ class HistoryReplayTest {
         val lcr3 = replayTokens.contains("LCR3")
         val lexpl = replayTokens.contains("LEXPL")
         val shapeAudit = replayTokens.contains("SHAPEAUDIT")
+        // Synthetic-only experiment: vary the parabola input/window, not the loop glucose or safety rules.
+        val parabolaModes = replayTokens.intersect(setOf("PBFIT_OFF7", "PBFIT_ON7", "PBFIT_ON5"))
+        require(parabolaModes.size <= 1) { "one PBFIT mode only" }
+        val parabolaMode = parabolaModes.singleOrNull()
+        val parabolaAudit = replayTokens.contains("PBFIT_AUDIT")
+        require(parabolaMode == null || (parabolaAudit && !wAttr)) { "PBFIT requires audit and no WATTR" }
+        val parabolaMin = when (parabolaMode) {
+            "PBFIT_ON5" -> 5
+            "PBFIT_ON7", "PBFIT_OFF7" -> 7
+            else -> 10
+        }
+        val parabolaFilter = if (parabolaMode in setOf("PBFIT_ON5", "PBFIT_ON7"))
+            LabMinuteUkfCandidate(mockk(relaxed = true), mockk(relaxed = true),
+                mockk(relaxed = true), mockk(relaxed = true)) else null
+        var parabolaWindows = 0
+        var parabolaChanged = 0
+
         require(!lcr3 || causalFilter) { "LCR3 requires LACAUSE for causal exclusions" }
         require(!lexpl || (causalFilter && crAudit && stage0 && lisf2 && lcr3 && wAttr)) {
             "LEXPL requires LACAUSE, CRAUDIT, LSTAGE0, LISF2, LCR3 and WATTR"
@@ -2534,7 +2551,16 @@ class HistoryReplayTest {
                         row.put("auditManualIob", manual).put("auditSmbIob", smb).put("auditNetTempIob", total - manual - smb)
                             .put("auditIobResidual", total - chained.iobArray[0].iob).put("auditActivity", lastAct)
                     }
-                    val liveVs = autoIsf321Sens(winV, winT, t, tick)
+                    val parabolaValues = if (parabolaFilter != null) {
+                        val input = winV.asReversed().map { InMemoryGlucoseValue(timestamp = it.timestamp, value = it.value) }.toMutableList()
+                        runBlocking { parabolaFilter.smooth(input) }
+                        val output = input.asReversed().map { it.recalculated }
+                        check(output.size == winV.size && output.all { it.isFinite() })
+                        parabolaWindows++
+                        if (output.indices.any { kotlin.math.abs(output[it] - winV[it].value) > 1e-8 }) parabolaChanged++
+                        output
+                    } else null
+                    val liveVs = autoIsf321Sens(winV, winT, t, tick, parabolaValues, parabolaMin)
                     val profileIsf = tick.getJSONObject("prof").getDouble("isf")
                     val actualFactor = profileIsf / liveVs
                     row.put("autoIsfFactor", actualFactor)
@@ -2668,7 +2694,7 @@ class HistoryReplayTest {
                             val applied = chain.activeTemp(t)?.rate ?: profBasal[h]
                             if (applied > profBasal[h]) ep.extra.add(Triple(t, (applied - profBasal[h]) * 5 / 60.0, true))
                             if (guardHold) {
-                                val want = runTickAutoIsf(autoIsf, tick, meta, t, chained, gs, smbState, liveVs = autoIsf321Sens(winV, winT, t, tick))
+                                val want = runTickAutoIsf(autoIsf, tick, meta, t, chained, gs, smbState, liveVs = liveVs)
                                 val heldU = maxOf(0.0, (want.units ?: 0.0) - smb) +
                                     maxOf(0.0, (want.rate ?: profBasal[h]) - (rate ?: profBasal[h])) * 5 / 60.0
                                 if (heldU > 0.0) ep.held.add(Pair(t, heldU))
@@ -2710,6 +2736,24 @@ class HistoryReplayTest {
             t += minute
         }
         write(outPath, out)
+        if (parabolaAudit) {
+            val rows = (0 until out.length()).map { out.getJSONObject(it) }.filter { rowDay(it) >= days / 2 }
+            val valid = rows.filter { it.optDouble("bgTrue", Double.NaN).isFinite() }
+            val daysObserved = rows.map { rowDay(it) }.distinct().size
+            require(daysObserved > 0 && valid.isNotEmpty())
+            fun pct(test: (Double) -> Boolean) = 100.0 * valid.count { test(it.getDouble("bgTrue")) } / valid.size
+            val factors = rows.map { it.optDouble("autoIsfFactor", Double.NaN) }.filter { it.isFinite() }
+            val smb = rows.sumOf { it.optDouble("units", 0.0) }
+            val basal = rows.indices.sumOf { i -> rows[minOf(i + 1, rows.lastIndex)].optDouble("deliv", 0.0) * 5.0 / 60.0 }
+            val lowEpisodes = valid.indices.count { i -> valid[i].getDouble("bgTrue") < 70.0 &&
+                (i == 0 || valid[i - 1].getDouble("bgTrue") >= 70.0) }
+            val mode = parabolaMode ?: "REF10"
+            println("AIMI audit PBFIT mode=$mode windows=$parabolaWindows changed=$parabolaChanged failed=$failed " +
+                "trueTIR=${pct { it in 70.0..180.0 }} trueTBR=${pct { it < 70.0 }} trueTBR3=${pct { it < 54.0 }} " +
+                "trueLowEpisodes=$lowEpisodes factorMean=${factors.average()} smbDay=${smb / daysObserved} " +
+                "basalDay=${basal / daysObserved} days=$daysObserved")
+            check(parabolaFilter == null || parabolaWindows > 0 && parabolaChanged > 0) { "PBFIT smoothing not observed" }
+        }
         // RGSHADOW runs only after the completed synthetic replay. It reads rows without mutating them.
         if (replayTokens.contains("RGSHADOW")) {
             val rows = (0 until out.length()).map { out.getJSONObject(it) }
@@ -3533,7 +3577,10 @@ class HistoryReplayTest {
      * Eva's weights: acce 0.1, brake 0.20, lower range 0.15, higher range 0.1, pp 0.01, dura 0.5, min 0.3, max 1.2;
      * autosens ratio 1, no activity, no exercise mode.
      */
-    private fun autoIsf321Sens(bg: List<GV>, bgT: LongArray, now: Long, tick: JSONObject): Double {
+    private fun autoIsf321Sens(bg: List<GV>, bgT: LongArray, now: Long, tick: JSONObject,
+                              parabolaValues: List<Double>? = null, parabolaMin: Int = 10): Double {
+        require(parabolaValues == null || parabolaValues.size == bg.size)
+        require(parabolaMin in setOf(5, 7, 10))
         val prof = tick.getJSONObject("prof")
         val sens = prof.getDouble("isf")
         val target = if (tick.isNull("tt")) prof.getDouble("target") else tick.getDouble("tt")
@@ -3552,21 +3599,25 @@ class HistoryReplayTest {
             if (((src[0].first - tj) / 60_000.0).roundToInt() - minutesDur > 13) break
             if (v > oldAvg * 0.95 && v < oldAvg * 1.05) { sumBG += v; oldAvg = sumBG / n; minutesDur = ((src[0].first - tj) / 60_000.0).roundToLong() } else break
         }
-        // parabola: best fit over the last 10..47 minutes
+        // Only this fit receives the experimental signal. Other AutoISF terms retain the original inputs.
+        val fitSrc = if (parabolaValues == null) src else src.mapIndexed { j, sample ->
+            sample.first to parabolaValues[i0 - j]
+        }
+        // parabola: best fit over the configured minimum..47 minutes
         var corrMax = 0.0; var a0 = 0.0; var a1 = 0.0; var a2 = 0.0; var acc = 0.0
         var sy = 0.0; var sx = 0.0; var sx2 = 0.0; var sx3 = 0.0; var sx4 = 0.0; var sxy = 0.0; var sx2y = 0.0
         var tiLast = 0.0; var nn = 0
         val time0 = src[0].first
-        for (j in src.indices) {
-            val v = src[j].second
+        for (j in fitSrc.indices) {
+            val v = fitSrc[j].second
             if (v <= 39) continue
             nn += 1
-            val ti = (src[j].first - time0) / 1000.0
+            val ti = (fitSrc[j].first - time0) / 1000.0
             if (-ti > 47 * 60) break
             if (ti < tiLast - 11.0 * 60) break
             tiLast = ti
             sx += ti; sx2 += ti * ti; sx3 += ti * ti * ti; sx4 += ti * ti * ti * ti; sy += v; sxy += ti * v; sx2y += ti * ti * v
-            if (nn > 3 && -ti > 10 * 60) {
+            if (nn > 3 && -ti > parabolaMin * 60) {
                 val detH = sx4 * (sx2 * nn - sx * sx) - sx3 * (sx3 * nn - sx * sx2) + sx2 * (sx3 * sx - sx2 * sx2)
                 if (detH == 0.0) continue
                 val detA = sx2y * (sx2 * nn - sx * sx) - sxy * (sx3 * nn - sx * sx2) + sy * (sx3 * sx - sx2 * sx2)
@@ -3576,9 +3627,9 @@ class HistoryReplayTest {
                 val yMean = sy / nn
                 var ss = 0.0; var sr = 0.0
                 for (q in 0..j) {
-                    val dt = (src[q].first - time0) / 1000.0 / 300.0
-                    ss += (src[q].second - yMean).let { it * it }
-                    sr += (src[q].second - (a * dt * dt + b * dt + c)).let { it * it }
+                    val dt = (fitSrc[q].first - time0) / 1000.0 / 300.0
+                    ss += (fitSrc[q].second - yMean).let { it * it }
+                    sr += (fitSrc[q].second - (a * dt * dt + b * dt + c)).let { it * it }
                 }
                 val r2 = if (ss != 0.0) 1 - sr / ss else 0.0
                 if (r2 >= corrMax) { corrMax = r2; acc = 2 * a; a0 = c; a1 = b; a2 = a }
