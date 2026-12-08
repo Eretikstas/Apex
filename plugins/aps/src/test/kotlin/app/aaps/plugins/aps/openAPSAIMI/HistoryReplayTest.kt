@@ -90,6 +90,57 @@ class HistoryReplayTest {
 
     private val minute = 60_000L
 
+    /**
+     * Synthetic signal-only integration check for the actual UKF plugin.
+     * Each output sample sees only the prefix available at that time.
+     * Never label an identity/fallback channel a successful ON experiment.
+     * No loop, insulin calculation, preference write outside mocks or pump connection.
+     */
+    @Test
+    fun parabolaSignalAuditRealUkfMinuteInputAndFiveMinuteControl() {
+        val epoch = 1_700_000_000_000L
+        fun syntheticValue(i: Int): Double =
+            125.0 + 14.0 * kotlin.math.sin(i / 16.0) + if (i % 2 == 0) 4.0 else -4.0
+        fun plugin() = UnscentedKalmanFilterPlugin(
+            mockk(relaxed = true), mockk(relaxed = true),
+            mockk(relaxed = true), mockk(relaxed = true)
+        )
+        fun trace(step: Int): List<Pair<Double, Double>> {
+            val ukf = plugin()
+            return (0 until 120 step step).map { end ->
+                val data = (end downTo maxOf(0, end - 60) step step).map { i ->
+                    InMemoryGlucoseValue(timestamp = epoch + i * minute, value = syntheticValue(i))
+                }.toMutableList()
+                runBlocking { ukf.smooth(data) }
+                val raw = syntheticValue(end)
+                val output = data.first().recalculated
+                assertEquals(true, output.isFinite())
+                raw to output
+            }
+        }
+        val minuteTrace = trace(1)
+        val fiveMinuteTrace = trace(5)
+        fun changed(trace: List<Pair<Double, Double>>) =
+            trace.count { kotlin.math.abs(it.first - it.second) > 1e-8 }
+        val minuteChanged = changed(minuteTrace)
+        val fiveMinuteChanged = changed(fiveMinuteTrace)
+        assertEquals(120, minuteTrace.size)
+        assertEquals(24, fiveMinuteTrace.size)
+        assertEquals(true, fiveMinuteChanged > 0, "UKF five-minute positive control must actually smooth")
+        val status = if (minuteChanged == 0) "FALLBACK_NOT_TESTED" else "INSTRUMENTED_INPUT_ONLY"
+        // This is an evidence gate, not a clinical or closed-loop pass.
+        println("AIMI audit PARABOLA_UKF minuteChanged=$minuteChanged/120 fiveMinuteChanged=$fiveMinuteChanged/24 status=$status")
+        // Compact synthetic fixture for lab/aimi-replay/parabola_signal_audit.js; no personal values.
+        val samples = JSONArray()
+        minuteTrace.forEachIndexed { index, pair ->
+            samples.put(JSONObject().put("minute", index)
+                .put("raw", pair.first / 18.0).put("smoothed", pair.second / 18.0))
+        }
+        println("AIMI audit PARABOLA_FIXTURE " + JSONObject()
+            .put("provenance", "instrumented-synthetic-ukf").put("samples", samples).toString())
+    }
+
+
     // Dimensionless clock-hour shape ratios only; no absolute glucose values or patient metadata.
     private val anonymizedMeanShape = doubleArrayOf(
         1.048, 0.902, 0.873, 0.880, 0.937, 0.984, 0.978, 0.977,
