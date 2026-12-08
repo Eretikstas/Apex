@@ -33,6 +33,12 @@
 
 ## Task (written by ChatGPT)
 
+### 2026-12-08 — Synthetic closed-loop parabola comparison queued
+
+- Test-source commit [`2f80dc19`](https://github.com/Eretikstas/Apex/commit/2f80dc19de00b6e4631759df8934799acdd7ae30) adds optional PBFIT modes to synthetic replay; only parabola input/minimum window changes. Existing 5-minute loop signal and protection paths remain unchanged in code. The minute filter is a test-only spacing-gate candidate, not an installed APK implementation. PBFIT_AUDIT reports aggregate simulated true glucose TIR/TBR, low crossings, factor mean, SMB and basal, and verifies some smoothing occurred. Independent unchanged CTRL13A and paired REF10 included; no WATTR in candidate jobs.
+- RUN commit [`d974e37c`](https://github.com/Eretikstas/Apex/commit/d974e37ce096baeb82b8cbaa698636401d9222d9) contains 37 synthetic jobs: 1 CTRL13A + 9 previously used scenario/seed groups x REF10/OFF7/ON7/ON5. Exact scenario tokens from prior baseline screen, no new patient data. Compile [48132441014](https://github.com/Eretikstas/Apex/actions/runs/48132441014) in progress; dispatcher [48132488351](https://github.com/Eretikstas/Apex/actions/runs/48132488351) queued on observation. Replay start/results not yet confirmed. No clinical inference, app or pump changes.
+
+
 ### 2026-12-08 — Minute UKF candidate: CI result verified
 
 - Exact test-source `00548f87`: CI [48128821364](https://github.com/Eretikstas/Apex/actions/runs/48128821364) SUCCESS; compile job 147699106474 stdout includes all 27 PARABOLA_METRIC rows, 9 minute-stream rows and final candidate marker. Candidate changed 1611/1620 readings; original UKF still 0/120 on minute input, 22/24 on five-minute control.
