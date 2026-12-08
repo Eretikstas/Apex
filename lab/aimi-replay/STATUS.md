@@ -33,6 +33,13 @@
 
 ## Task (written by ChatGPT)
 
+### 2026-12-08 — Minute UKF candidate: signal-only comparison
+
+- Actual UKF test in CI [48125159430](https://github.com/Eretikstas/Apex/actions/runs/48125159430) completed successfully; job stdout: `minuteChanged=0/120 fiveMinuteChanged=22/24 status=FALLBACK_NOT_TESTED`. The unmodified lab UKF therefore cannot provide an ON minute-stream comparison on that fixture.
+- Test-only commit [`00548f87`](https://github.com/Eretikstas/Apex/commit/00548f87e4ae06e95cd223b0d2d4c19ebf0d8ff0) isolates a copy of the UKF with a 1-minute spacing gate (original 2 minutes), retains the filter math and compares OFF7/ON7/ON5 in 3 synthetic scenarios x 3 seeds. Each fit uses only available prefix data. Reports five-minute signal MAE, fit coverage, false slope on constant input and acceleration sign changes. No insulin outputs, no clinical inference, no claim of APK equivalence. Q/R and other time-dependent filter behavior are not retuned; a spacing-gate-only candidate is not a validated minute UKF.
+- Candidate CI and results are pending verification. No RUN dispatch, production smoothing change, app or phone change.
+
+
 ### 2026-12-08 — Synthetic parabola / actual UKF integration check
 
 - Signal diagnostic tool `parabola_signal_audit.js` added in `515e9cda`; its five local self-checks passed on synthetic proxy fixtures only.
