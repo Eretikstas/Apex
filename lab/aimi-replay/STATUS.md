@@ -33,6 +33,13 @@
 
 ## Task (written by ChatGPT)
 
+### 2026-12-08 — Synthetic parabola / actual UKF integration check
+
+- Signal diagnostic tool `parabola_signal_audit.js` added in `515e9cda`; its five local self-checks passed on synthetic proxy fixtures only.
+- Test-only commit [`3710849f`](https://github.com/Eretikstas/Apex/commit/3710849f4cc8a3d63efe226d6a7bc3257b66a0d0) adds a causal-prefix actual UKF integration test to `HistoryReplayTest`, with 120 one-minute outputs and a 24-point five-minute positive control. Emits synthetic fixture and reports identity as `FALLBACK_NOT_TESTED`; no therapy outputs.
+- Static check of lab UKF blob `99730cf447e8f9cf07b5ce1fef00711a98a579f2`: `findDataSegments` rejects spacing below 2 minutes and calls `copyRawToSmoothed` when no segment exists. This is lab-source evidence, not proof about an installed APK. CI execution not confirmed at recording time. No RUN dispatch, no app code, pump, or Nightscout changes.
+
+
 ### 2026-12-07 — RG diagnostic CI evidence
 
 - Exact source SHA `02ac3bea652417d8c7a4fa5724f6bd7b4383123f`: push compile run [47545190375](https://github.com/Eretikstas/Apex/actions/runs/47545190375) success, corroborated by `results/compile-02ac3bea.md`.
