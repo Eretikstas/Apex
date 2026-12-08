@@ -131,6 +131,7 @@ class ReboundGuardEngineTest {
     }
 
     // Synthetic input characterization for app/replay equivalence audit.
+    // CI verification: these fixtures characterize engine inputs, not emulator or replay equivalence.
     // These assertions document current behavior only, not a proposed dosing policy.
     @Test
     fun `same timestamp treatment and meal remain distinct entries`() {
