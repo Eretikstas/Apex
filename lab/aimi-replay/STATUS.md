@@ -33,6 +33,12 @@
 
 ## Task (written by ChatGPT)
 
+### 2026-12-08 — Parabola replay compile failure / identical retry
+
+- CI [48132441014](https://github.com/Eretikstas/Apex/actions/runs/48132441014) failed; job 147711912705 log explicitly reports JVM `MethodTooLargeException` for `HistoryReplayTest.synthetic`. Dispatcher report `dispatch-d974e37c.md` confirms REFUSED, zero of 37 replay jobs dispatched.
+- Fix commit [`695766b9`](https://github.com/Eretikstas/Apex/commit/695766b997ef5791c8e29853071065eb41115fcb) extracts the new parabola configuration, signal preparation and aggregate report into a test-only helper class to reduce the synthetic method size. No experiment parameters changed. Retry RUN commit `b33d5481` retains the exact 37 job strings. Compile [48137015620](https://github.com/Eretikstas/Apex/actions/runs/48137015620) in progress; retry dispatcher not yet observed. No results or production changes.
+
+
 ### 2026-12-08 — Synthetic closed-loop parabola comparison queued
 
 - Test-source commit [`2f80dc19`](https://github.com/Eretikstas/Apex/commit/2f80dc19de00b6e4631759df8934799acdd7ae30) adds optional PBFIT modes to synthetic replay; only parabola input/minimum window changes. Existing 5-minute loop signal and protection paths remain unchanged in code. The minute filter is a test-only spacing-gate candidate, not an installed APK implementation. PBFIT_AUDIT reports aggregate simulated true glucose TIR/TBR, low crossings, factor mean, SMB and basal, and verifies some smoothing occurred. Independent unchanged CTRL13A and paired REF10 included; no WATTR in candidate jobs.
