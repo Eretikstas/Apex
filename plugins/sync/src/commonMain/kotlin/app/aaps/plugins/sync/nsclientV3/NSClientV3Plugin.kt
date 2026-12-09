@@ -782,6 +782,10 @@ class NSClientV3Plugin(
     // single slot, because doUpload() runs all collections in one pass and several share a handler.
     // Deliberately NOT retried: 400 (deterministic bad request) and deletions (the NS SDK reports a
     // successful idempotent delete as 404, see NSAndroidClientImpl.updateXxx).
+    // A 410 (Gone) is not retried either: NS keeps a deleted document as deleted and never takes an
+    // update for it. Before, it went to the error branch, the cursor stayed, and the same PATCH was
+    // sent on every sync cycle for ever, so nothing after it in that collection was uploaded. The
+    // document is not created again: someone deleted it on NS.
     private val failedUpdateCounts = HashMap<String, Int>()
     private val maxUpdateRetries = 5
 
@@ -904,6 +908,7 @@ class NSClientV3Plugin(
 
                     201  -> nsClientRepository.addLog("◄ ADDED", "OK ${dataPair.value::class.simpleName}")
                     400  -> nsClientRepository.addLog("◄ FAIL", "${dataPair.value::class.simpleName} ${result.errorResponse}")
+                    410  -> nsClientRepository.addLog("◄ GONE", "${dataPair.value::class.simpleName} ${result.errorResponse}")
 
                     404  -> {
                         nsClientRepository.addLog("◄ NOT_FOUND", "${dataPair.value::class.simpleName} ${result.errorResponse}")
@@ -959,6 +964,7 @@ class NSClientV3Plugin(
 
                     201  -> nsClientRepository.addLog("◄ ADDED", "OK ${dataPair.value::class.simpleName}")
                     400  -> nsClientRepository.addLog("◄ FAIL", "${dataPair.value::class.simpleName} ${result.errorResponse}")
+                    410  -> nsClientRepository.addLog("◄ GONE", "${dataPair.value::class.simpleName} ${result.errorResponse}")
 
                     404  -> {
                         nsClientRepository.addLog("◄ NOT_FOUND", "${dataPair.value::class.simpleName} ${result.errorResponse}")
@@ -1014,6 +1020,7 @@ class NSClientV3Plugin(
 
                     201  -> nsClientRepository.addLog("◄ ADDED", "OK ${dataPair.value::class.simpleName}")
                     400  -> nsClientRepository.addLog("◄ FAIL", "${dataPair.value::class.simpleName} ${result.errorResponse}")
+                    410  -> nsClientRepository.addLog("◄ GONE", "${dataPair.value::class.simpleName} ${result.errorResponse}")
 
                     404  -> {
                         nsClientRepository.addLog("◄ NOT_FOUND", "${dataPair.value::class.simpleName} ${result.errorResponse}")
@@ -1090,6 +1097,7 @@ class NSClientV3Plugin(
 
                         201  -> nsClientRepository.addLog("◄ ADDED", "OK ${dataPair.value::class.simpleName}")
                         400  -> nsClientRepository.addLog("◄ FAIL", "${dataPair.value::class.simpleName} ${result.errorResponse}")
+                        410  -> nsClientRepository.addLog("◄ GONE", "${dataPair.value::class.simpleName} ${result.errorResponse}")
 
                         404  -> {
                             nsClientRepository.addLog("◄ NOT_FOUND", "${dataPair.value::class.simpleName} ${result.errorResponse}")
