@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -165,12 +166,15 @@ fun DashboardGraphComposeCard(
                     .fillMaxWidth()
                     .padding(bottom = sectionSpacing),
             )
-            Row(
+            // FlowRow: long labels (for example in Russian) move to the next line as a whole
+            // instead of being squeezed to one letter per line, which pushed the chart down.
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = sectionSpacing),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -187,9 +191,10 @@ fun DashboardGraphComposeCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     val predictionTypes = renderInput.predictionPoints.map { it.type }.distinct()
                     if (state.showPredictionLegend && predictionTypes.isEmpty()) {
