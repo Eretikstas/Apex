@@ -1,0 +1,67 @@
+name: Upstream AIMI 4.0.2 isolated audit
+
+on:
+  push:
+    branches: [aimi-upstream-audit-402]
+    paths: ['.github/workflows/aimi-upstream-audit-402.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout pinned public upstream only
+        uses: actions/checkout@v5
+        with:
+          repository: MTR93600/OpenApsAIMI
+          ref: 447262b05436ede91909c7c27287444375578c41
+          persist-credentials: false
+      - name: Verify source revision
+        run: |
+          test "$(git rev-parse HEAD)" = "447262b05436ede91909c7c27287444375578c41"
+          cat buildSrc/src/main/kotlin/Versions.kt
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+      - name: Inspect Android SDK and Gradle tasks
+        id: preflight
+        run: |
+          set -euo pipefail
+          sdkmanager --list_installed
+          ./gradlew :plugins:aps:tasks --all --console=plain --no-daemon > /tmp/aps-tasks.txt
+          cat /tmp/aps-tasks.txt
+      - name: Run upstream JVM and Android host tests
+        if: steps.preflight.outcome == 'success'
+        run: |
+          set -euo pipefail
+          if grep -Eq '^testAndroidHostTest([[:space:]]|$)' /tmp/aps-tasks.txt; then
+            task=testAndroidHostTest
+          elif grep -Eq '^testAndroidUnitTest([[:space:]]|$)' /tmp/aps-tasks.txt; then
+            task=testAndroidUnitTest
+          else
+            echo "Android host test task not found; audit incomplete"
+            exit 1
+          fi
+          ./gradlew :plugins:aimi-engine:jvmTest ":plugins:aps:$task" --continue --console=plain --no-daemon --max-workers=2
+      - name: Verify debug assembly only (no distribution)
+        if: always() && steps.preflight.outcome == 'success'
+        run: ./gradlew :app:assembleFullDebug --console=plain --no-daemon --max-workers=2
+      - name: Preserve test reports only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-aimi-test-reports
+          path: |
+            plugins/aps/build/test-results/**/*.xml
+            plugins/aimi-engine/build/test-results/**/*.xml
+          if-no-files-found: warn
+          retention-days: 7
