@@ -96,9 +96,10 @@ android {
     productFlavors {
         create("full") {
             isDefault = true
-            applicationId = "info.nightscout.androidaps"
+            // Lab build: its own package, so it installs next to the real AAPS and never replaces it.
+            applicationId = "info.nightscout.androidaps.aimi"
             dimension = "standard"
-            resValue("string", "app_name", "AAPS")
+            resValue("string", "app_name", "AAPS AIMI")
             versionName = Versions.appVersion
             manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher"
             manifestPlaceholders["appIconRound"] = "@mipmap/ic_launcher_round"
@@ -226,7 +227,7 @@ dependencies {
     //  - :pump:apex is fork WIP (in settings.gradle but was never wired into app dependencies). The
     //    driver compiles, but it has never been tested with a real pump, so it stays out of the app
     //    and no user can select it - the same as on dev_OAPSAIMI.
-    val pumpExclusions = setOf(":pump:virtual", ":pump:apex")
+    val pumpExclusions = setOf(":pump:virtual", ":pump:apex", ":pump:atc3-emulator")
     rootProject.subprojects
         .filter { it.path.startsWith(":pump:") && it.path !in pumpExclusions && it.buildFile.exists() }
         .forEach { pump ->
