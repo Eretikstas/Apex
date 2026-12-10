@@ -24,8 +24,8 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":core:utils"))
 
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    debugImplementation(libs.androidx.compose.ui.tooling)
+    implementation(libs.jetbrains.compose.ui.tooling.preview)
+    debugImplementation(libs.jetbrains.compose.ui.tooling)
 
     // :core:objects is already an implementation dependency, so the tests see it too.
     testImplementation(project(":shared:tests"))

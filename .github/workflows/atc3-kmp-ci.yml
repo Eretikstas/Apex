@@ -18,6 +18,7 @@ on:
   push:
     branches:
       - atc3-kmp
+      - atc3-kmp-aimi1210
 
 concurrency:
   group: atc3-kmp-ci-${{ github.ref }}
@@ -79,6 +80,15 @@ jobs:
       - name: Build the app
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.app }}
         run: ./gradlew --console=plain :app:assembleFullDebug --stacktrace
+
+      - name: Upload the app
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.app }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: aaps-aimi-apk
+          path: app/build/outputs/apk/full/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload test reports
         if: ${{ always() }}
