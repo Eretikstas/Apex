@@ -1,0 +1,1091 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_v2_nav_bolus">Bolus</string>
+    <string name="dashboard_glass_pump_status_line" comment="Pump line of the Glass home, kept short to fit one row on a small phone. %1$s=insulin left in the pump (example: 120.00 U; read aloud it may be followed by Pump unreachable), %2$s=age of the cannula (example: 2d5h), %3$s=age of the sensor (example: 6d3h)">Pump: %1$s | Site %2$s | Sensor %3$s</string>
+    <string name="dashboard_glass_pump_reservoir_unreachable" comment="Read aloud by a screen reader only. %1$s=reservoir level (example: 120.00 U), %2$s=the text Pump unreachable">%1$s %2$s</string>
+    <string name="dashboard_glass_loop_dashboard_title">Loop Dashboard</string>
+    <string name="dashboard_glass_sensor_quality_title">Sensor Quality</string>
+    <string name="dashboard_glass_sensor_quality_empty">No smoothing quality data available. This screen shows data only when the active smoothing plugin reports it.</string>
+    <string name="dashboard_glass_pump_detail_title">Pump</string>
+    <string name="dashboard_glass_battery_detail_title">Battery</string>
+    <string name="dashboard_glass_loop_dashboard_last_run" comment="%1$s=time, e.g. 14:32">Last run: %1$s</string>
+    <string name="dashboard_glass_loop_dashboard_pump_label">PUMP</string>
+    <string name="dashboard_glass_loop_dashboard_requested" comment="%1$s=insulin amount with unit, e.g. 0.50 U">%1$s requested</string>
+    <string name="dashboard_glass_loop_dynamics_title">Glucose &amp; Insulin Dynamics</string>
+    <string name="dashboard_glass_loop_glucose_label">GLUCOSE</string>
+    <string name="dashboard_glass_loop_delta_5m_label" comment="e.g. -1.20 5m delta">5m delta</string>
+    <string name="dashboard_glass_loop_delta_avg_label">DELTA (SHORT / LONG)</string>
+    <string name="dashboard_glass_loop_delta_avg_hint">5m / 15m avg</string>
+    <string name="dashboard_glass_loop_iob_label">IOB APS</string>
+    <string name="dashboard_glass_loop_iob_hint">Active Insulin</string>
+    <string name="dashboard_glass_loop_target_label">TARGET</string>
+    <string name="dashboard_glass_loop_tdd_label">TDD 7 Days</string>
+    <string name="dashboard_glass_loop_trajectory_title">Trajectory</string>
+    <string name="dashboard_glass_loop_trajectory_hybrid_label">Predicted (4h)</string>
+    <string name="dashboard_glass_loop_trajectory_iob_label" comment="Predicted BG from the insulin-only projection curve, not an insulin amount">Insulin-only BG</string>
+    <string name="dashboard_glass_loop_trajectory_cob_label" comment="Predicted BG from the carbs-only projection curve, not a carb amount">Carbs-only BG</string>
+    <string name="dashboard_glass_loop_trajectory_stale">No recent prediction available.</string>
+    <string name="dashboard_glass_loop_physio_title">Physio</string>
+    <string name="dashboard_glass_loop_physio_mode_label">Mode</string>
+    <string name="dashboard_glass_loop_physio_intent_label">Intent</string>
+    <string name="dashboard_glass_loop_physio_thermal_label">Thermal</string>
+    <string name="dashboard_glass_loop_physio_stale">No recent physio snapshot available.</string>
+    <string name="dashboard_glass_loop_key_factors_title">Key Factors</string>
+    <string name="dashboard_glass_loop_max_iob_label">MAX IOB</string>
+    <string name="dashboard_glass_loop_max_smb_label">MAX SMB</string>
+    <string name="dashboard_glass_loop_isf_label">ISF SENSITIVITY</string>
+    <string name="dashboard_glass_loop_isf_value" comment="%1$s=ISF value with one decimal e.g. 42.3, %2$s=unit e.g. mg/dL/U">%1$.1f %2$s</string>
+    <string name="dashboard_glass_loop_stable_bg_label">BG STABLE</string>
+    <string name="dashboard_glass_loop_weekday">Weekday</string>
+    <string name="dashboard_glass_loop_weekend">Weekend</string>
+    <string name="dashboard_glass_loop_hour_badge" comment="%1$s=2-digit hour e.g. 14, %2$s=Weekday or Weekend">%1$sh • %2$s</string>
+    <string name="dashboard_glass_loop_ml_training_title">ML Training</string>
+    <string name="dashboard_glass_loop_ml_last_trained_label">Last trained</string>
+    <string name="dashboard_glass_loop_ml_samples_label">Samples</string>
+    <string name="dashboard_glass_loop_ml_circuit_open">Training paused (cooling down after recent failures)</string>
+    <string name="dashboard_glass_loop_ml_circuit_closed">Training active</string>
+    <string name="dashboard_glass_loop_ml_never_trained">Never trained yet</string>
+    <string name="dashboard_glass_loop_ml_training_stale">Training subsystem not started yet</string>
+    <string name="dashboard_glass_loop_ml_smb_label">SMB training</string>
+    <string name="dashboard_glass_loop_ml_smb_status_value" comment="%1$s=what happened, already translated, e.g. Trained; %2$s=relative time e.g. 5 minutes ago">%1$s (%2$s)</string>
+    <string name="dashboard_glass_loop_ml_smb_never_attempted">Never attempted yet</string>
+    <string name="dashboard_glass_loop_ml_smb_outcome_trained">Trained</string>
+    <string name="dashboard_glass_loop_ml_smb_outcome_no_csv">No data file yet</string>
+    <string name="dashboard_glass_loop_ml_smb_outcome_refused_header">Data file refused: wrong columns</string>
+    <string name="dashboard_glass_loop_ml_smb_outcome_too_few_samples">Not enough usable rows</string>
+    <string name="dashboard_glass_loop_ml_smb_outcome_rejected">Model rejected by a quality check</string>
+    <string name="dashboard_glass_loop_ml_smb_outcome_error">Training failed with an error</string>
+    <string name="dashboard_glass_loop_ml_smb_detail_label">SMB training detail</string>
+    <string name="dashboard_glass_loop_ml_smb_rows" comment="%1$d=rows kept by the quality filter, %2$d=rows dropped by it. Example: 260 rows kept, 1740 dropped">%1$d rows kept, %2$d dropped</string>
+    <string name="dashboard_glass_loop_ml_smb_waiting_not_due">Waiting: next attempt not due yet</string>
+    <string name="dashboard_glass_loop_ml_smb_waiting_circuit_open">Waiting: training paused after repeated failures</string>
+    <string name="dashboard_glass_loop_ml_files_title">Model Files</string>
+    <string name="dashboard_glass_loop_ml_file_basal_label">Basal model</string>
+    <string name="dashboard_glass_loop_ml_file_smb_label">SMB model</string>
+    <string name="dashboard_glass_loop_ml_file_missing">Not created yet</string>
+    <string name="dashboard_glass_loop_safety_title">Safety &amp; Alarms</string>
+    <string name="dashboard_glass_loop_tir_low_label">Low TIR (1h / Today)</string>
+    <string name="dashboard_glass_loop_tir_low_value" comment="%1$s=percent e.g. 5%%, %2$s=percent e.g. 8%%">%1$s / %2$s</string>
+    <string name="dashboard_glass_loop_steps_label">Recent Activity / Steps</string>
+    <string name="dashboard_glass_loop_steps_5m" comment="%1$d=step count">%1$d steps (5m)</string>
+    <string name="dashboard_glass_loop_footer" comment="%1$s=insulin amount with unit e.g. 0.50 U, %2$s=app version e.g. 3.5.0">Requested %1$s to pump • %2$s</string>
+    <string name="adaptive_smoothing_quality_badge_ok">Adaptive smoothing confidence: OK</string>
+    <string name="adaptive_smoothing_quality_badge_uncertain">Adaptive smoothing confidence: uncertain</string>
+    <string name="adaptive_smoothing_quality_badge_bad">Adaptive smoothing confidence: low</string>
+    <string name="adaptive_smoothing_quality_dialog_ok" comment="%1$.0f=measurement noise R of the smoothing filter, %2$d=share of outliers in percent, %3$d=share of compression lows in percent. Example: R=12, outliers=3%, compression=0%">Adaptive smoothing confidence: OK (R=%1$.0f, outliers=%2$d%%, compression=%3$d%%)</string>
+    <string name="adaptive_smoothing_quality_dialog_uncertain" comment="%1$.0f=measurement noise R of the smoothing filter, %2$d=share of outliers in percent, %3$d=share of compression lows in percent. Example: R=12, outliers=3%, compression=0%">Adaptive smoothing confidence: uncertain (R=%1$.0f, outliers=%2$d%%, compression=%3$d%%)</string>
+    <string name="adaptive_smoothing_quality_dialog_bad" comment="%1$.0f=measurement noise R of the smoothing filter, %2$d=share of outliers in percent, %3$d=share of compression lows in percent. Example: R=12, outliers=3%, compression=0%">Adaptive smoothing confidence: low (R=%1$.0f, outliers=%2$d%%, compression=%3$d%%)</string>
+    <string name="dashboard_glass_loop_open_context">Open AIMI Context</string>
+    <string name="dashboard_glass_cgm_phase_connecting">Connecting…</string>
+    <string name="dashboard_glass_cgm_phase_reconnecting">Reconnecting…</string>
+    <string name="dashboard_glass_cgm_phase_pairing">Pairing…</string>
+    <string name="dashboard_glass_cgm_phase_warmup">WARM-UP</string>
+    <string name="dashboard_glass_cgm_link_banner" comment="Sensor link line on the GLASS home screen. %1$s=link phase, e.g. Reconnecting…; %2$d=minutes since the last glucose value. Example: Reconnecting… · last value 14 min ago">%1$s · last value %2$d min ago</string>
+    <string name="dashboard_glass_range_hours" comment="Chart range button on the GLASS home screen. %1$d=number of hours. Example: 6h">%1$dh</string>
+    <string name="dashboard_glass_iob_label">IOB</string>
+    <string name="dashboard_glass_chart_point" comment="Header of the GLASS glucose or insulin chart while the user drags over it. %1$s=clock time of the point, %2$s=value with or without unit. Example: 14:35  6.2">%1$s  %2$s</string>
+    <string name="dashboard_glass_chart_point_treatment" comment="Header of the GLASS glucose chart while the user drags over a treatment. %1$s=clock time, %2$s=treatment amount with unit, %3$s=glucose value. Example: 14:35  45 g - 6.2">%1$s  %2$s - %3$s</string>
+    <string name="dashboard_glass_treatment_details_title">Treatment Details</string>
+    <string name="dashboard_glass_treatment_type_label" comment="Row label in the GLASS treatment details dialog, followed by Bolus or Carbs">Type:</string>
+    <string name="dashboard_glass_treatment_date_label" comment="Row label in the GLASS treatment details dialog, followed by a date">Date:</string>
+    <string name="dashboard_glass_treatment_time_label" comment="Row label in the GLASS treatment details dialog, followed by a clock time">Time:</string>
+    <string name="dashboard_glass_treatment_amount_label" comment="Row label in the GLASS treatment details dialog, followed by an insulin or carbs amount">Amount:</string>
+    <string name="dashboard_glass_target_label">Target</string>
+    <string name="dashboard_glass_basal_t_label">Basal T</string>
+    <string name="dashboard_glass_last_bolus_label">Last Bolus</string>
+    <string name="dashboard_glass_last_carbs_label">Last Carbs</string>
+    <string name="dashboard_glass_personalize_pump_label">Pump</string>
+    <string name="dashboard_glass_personalize_cannula_label">Cannula</string>
+    <string name="dashboard_glass_personalize_battery_label">Battery</string>
+    <string name="dashboard_glass_personalize_sensor_label">Sensor</string>
+    <string name="dashboard_glass_loop_label">Loop</string>
+    <string name="dashboard_glass_activity_label">Activity</string>
+    <string name="dashboard_glass_activity_value" comment="%1$s=step count today e.g. 4200, %2$s=heart rate in bpm e.g. 72. Example: 4200 · 72 bpm">%1$s · %2$s bpm</string>
+    <string name="dashboard_glass_tools_label">Tools</string>
+    <string name="dashboard_glass_stats_button" comment="Short button label that opens the statistics screen">Stats</string>
+    <string name="forecast_low_possible" comment="Short note under the glucose chart. Shown when the curve of active insulin alone goes low within one hour. A possibility, not an alarm.">Low possible if nothing more is absorbed</string>
+    <string name="dashboard_glass_delta" comment="Glucose change. %1$s=signed change in the user unit. Example: Δ +5">Δ %1$s</string>
+    <string name="dashboard_glass_tir_empty" comment="TIR = time in range. Shown early in the day, when there is not enough data yet.">TIR --</string>
+    <string name="dashboard_glass_tir_value" comment="TIR = time in range today. %1$s=percent. Example: TIR 78%">TIR %1$s</string>
+    <string name="dashboard_glass_tir_up" comment="TIR = time in range today, better than yesterday. %1$s=percent today, %2$d=points gained vs yesterday. Example: TIR 78% ↑6">TIR %1$s ↑%2$d</string>
+    <string name="dashboard_glass_tir_down" comment="TIR = time in range today, worse than yesterday. %1$s=percent today, %2$d=points lost vs yesterday. Example: TIR 72% ↓4">TIR %1$s ↓%2$d</string>
+    <string name="dashboard_glass_personalize_title">Personalize</string>
+    <string name="dashboard_glass_personalize_button">Personalize</string>
+    <string name="dashboard_glass_personalize_empty_hint">Nothing selected. These items stay hidden on the main screen until you pick at least one below.</string>
+    <string name="dashboard_glass_personalize_section_main_screen">Main screen</string>
+    <string name="dashboard_glass_personalize_section_tools">Tools screen</string>
+    <string name="dashboard_glass_personalize_section_charts">Charts</string>
+    <string name="dashboard_glass_personalize_iob_chart">IOB chart</string>
+    <string name="dashboard_v2_tools_title">Tools</string>
+    <string name="dashboard_v2_tools_aimi_section">AIMI</string>
+    <string name="dashboard_v2_tools_unavailable">Unavailable in this build</string>
+    <string name="dashboard_v2_tools_tile_unavailable" comment="Screen reader text of a disabled tool tile. %1$s=tile name e.g. Tidepool, %2$s=the reason e.g. Unavailable in this build">%1$s, %2$s</string>
+    <string name="dashboard_v2_tool_actions">Actions</string>
+    <string name="dashboard_v2_tool_rapid_acting">Rapid-Acting Oref</string>
+    <string name="dashboard_v2_tool_profile">Profile</string>
+    <string name="dashboard_v2_tool_automation">Automation</string>
+    <string name="dashboard_v2_tool_nsclient">NSClient</string>
+    <string name="dashboard_v2_tool_tidepool">Tidepool</string>
+    <string name="dashboard_v2_tool_xdrip">xDrip+</string>
+    <string name="dashboard_v2_tool_maintenance">Maintenance</string>
+    <string name="dashboard_v2_tool_xdrip_bg">xDrip+ BG</string>
+    <string name="dashboard_v2_tool_sensor">Sensor</string>
+    <string name="dashboard_v2_tool_advisor">Advisor</string>
+    <string name="dashboard_v2_tool_meal_advisor">Meal Advisor</string>
+    <string name="dashboard_v2_tool_aimi_context">AIMI Context</string>
+    <string name="dashboard_v2_tool_auditor_report">Auditor report</string>
+    <string name="cancel_action_with_details" comment="%1$s=the word Cancel, %2$s=the active item being cancelled (e.g. a running temp basal or extended bolus description). Example: 'Cancel 150% 30min'">%1$s %2$s</string>
+    <string name="no_temp_basal_running">No temp basal running</string>
+    <string name="start_activity_tt">Start Activity TT</string>
+    <string name="start_eating_soon_tt">Start Eating soon TT</string>
+    <string name="start_hypo_tt">Start Hypo TT</string>
+    <string name="time_offset">Time offset</string>
+    <string name="values_with_plus" comment="Two items with a plus between them. Example: Bolus + Carbs, or 20 g + eCarbs 10 g / 3 h (+60 min)">%1$s + %2$s</string>
+    <string name="status_age_short" comment="Age of a sensor, cannula or battery, short. d=days, h=hours. %1$d=days, %2$d=hours. Example: 2d5h">%1$dd%2$dh</string>
+    <string name="status_age_short_hours" comment="Age of a sensor, cannula or battery, short, used on the first day when there are no full days yet. h=hours. %1$d=hours. Example: 5h">%1$dh</string>
+
+
+    <!--    Widget-->
+    <string name="configure">Configure opacity</string>
+    <string name="widget_description">AAPS widget</string>
+    <string name="widget_bg_graph_description">AAPS BG graph</string>
+    <string name="widget_glucose_circle_description">AAPS glucose circle</string>
+    <string name="widget_compact_bg_description">AAPS BG + IOB + COB (compact)</string>
+    <string name="widget_small_description">AAPS Small</string>
+
+    <!--     Activities-->
+    <string name="dexcom_tir">Dexcom TIR</string>
+    <string name="agp" comment="Section title: Ambulatory Glucose Profile">AGP</string>
+    <string name="agp_title">Ambulatory Glucose Profile</string>
+    <string name="agp_glycemic_overview">Glycemic overview</string>
+    <string name="agp_today">Today</string>
+    <string name="agp_hours" comment="%1$d=number of hours. Example: 24h">%1$dh</string>
+    <string name="agp_days" comment="%1$d=number of days. Example: 7d">%1$dd</string>
+    <string name="agp_no_data">No glucose data is available for this range.</string>
+    <string name="agp_load_failed">Could not load AGP statistics. Please try again.</string>
+    <string name="agp_chart_description">Glucose percentile chart</string>
+    <string name="agp_tir_chart">Time in range chart</string>
+    <string name="agp_percentile_10_90" comment="Glucose percentile band from the 10th to the 90th percentile">10–90%</string>
+    <string name="agp_percentile_25_75" comment="Glucose percentile band from the 25th to the 75th percentile">25–75%</string>
+    <string name="agp_percent" comment="%1$.1f=percentage value. Example: 72.4%">%1$.1f%%</string>
+    <string name="agp_range" comment="%1$s=lower glucose value, %2$s=upper glucose value. Example: 3.9–10.0">%1$s–%2$s</string>
+    <string name="agp_above" comment="%1$s=upper glucose limit. Example: &gt; 10.0">&gt; %1$s</string>
+    <string name="agp_below" comment="%1$s=lower glucose limit. Example: &lt; 3.9">&lt; %1$s</string>
+    <string name="agp_average">Average</string>
+    <string name="agp_median">Median</string>
+    <string name="agp_ea1c" comment="Estimated HbA1c">eA1c</string>
+    <string name="agp_gmi" comment="Glucose management indicator">GMI</string>
+    <string name="agp_standard_deviation" comment="Standard deviation of glucose values">SD</string>
+    <string name="agp_cv" comment="Coefficient of variation of glucose values">CV</string>
+    <string name="agp_available_days">Days</string>
+    <string name="agp_decimal" comment="%1$.1f=numeric AGP value without units, such as days of glucose data. Example: 13.8">%1$.1f</string>
+    <string name="hba1c_mmol_mol" comment="%1$d=HbA1c (or eA1c, GMI) in the IFCC unit mmol/mol, a whole number. Shown under the same value in percent. Example: 48 mmol/mol">%1$d mmol/mol</string>
+    <string name="cgp_title">Glucose Pentagon (CGP) — 14 days</string>
+    <string name="cgp_tor" comment="Glucose Pentagon axis: Time out of Range">ToR</string>
+    <string name="cgp_cv" comment="Glucose Pentagon axis: Coefficient of Variation">\%CV</string>
+    <string name="cgp_hypo" comment="Glucose Pentagon axis: Hypoglycemia">Hypo</string>
+    <string name="cgp_hyper" comment="Glucose Pentagon axis: Hyperglycemia">Hyper</string>
+    <string name="cgp_mean_glucose" comment="Glucose Pentagon axis: Mean glucose">Mean</string>
+    <string name="cgp_reference">Healthy person</string>
+    <string name="cgp_patient">Patient</string>
+    <string name="cgp_pgr" comment="Prognostic Glycemic Risk score label">PGR</string>
+    <string name="cgp_pgr_very_low">Very low risk</string>
+    <string name="cgp_pgr_low">Low risk</string>
+    <string name="cgp_pgr_moderate">Moderate risk</string>
+    <string name="cgp_pgr_high">High risk</string>
+    <string name="cgp_pgr_extremely_high">Extremely high risk</string>
+    <string name="do_you_want_recalculate_tdd_stats">Do you want to recalculate TDD stats?</string>
+    <string name="calculation_in_progress">Calculation in progress</string>
+    <string name="age">Age</string>
+    <string name="weight_label">Weight</string>
+
+
+    <string name="glucose_type">Glucose type</string>
+    <string name="bg_other">Other</string>
+    <string name="bg_meter">Meter</string>
+    <string name="bg_sensor">Sensor</string>
+
+    <!-- WizardDialog -->
+
+    <!-- SiteRotationDialog -->
+    <string name="edit_site">Edit</string>
+    <string name="record_site_location">Site Location: %1$s</string>
+    <string name="record_site_arrow">Site Arrow: %1$s</string>
+    <string name="record_site_note">Note: %1$s</string>
+    <string name="delete_site_note">Note deleted</string>
+
+    <!-- FillDialog -->
+    <string name="fill_warning">Please make sure the amount matches the specification of your infusion set!</string>
+    <string name="record_pump_site_change">Record pump site change</string>
+    <string name="record_insulin_cartridge_change">Record insulin cartridge change</string>
+    <string name="fill_prime_amount">Prime amount</string>
+    <string name="fill_pump_units_note">Prime amount is in pump units</string>
+    <string name="fill_insulin_change">Switch insulin to: %1$s (profile switch will be applied)</string>
+
+    <!-- Scene -->
+    <string name="scene_cat_aaps">AAPS</string>
+    <string name="scene_cat_activity">Activity</string>
+    <string name="scene_cat_health">Health</string>
+    <string name="scene_cat_food">Food</string>
+    <string name="scene_cat_sleep">Sleep</string>
+    <string name="scene_cat_dailylife">Daily Life</string>
+    <string name="scene_cat_wellness">Wellness</string>
+    <string name="scene_cat_general">General</string>
+
+    <string name="aaps_tt_high_icon_label">Temp Target</string>
+    <string name="aaps_tt_activity_icon_label">TT Activity</string>
+    <string name="aaps_tt_eating_icon_label">TT Eating Soon</string>
+    <string name="aaps_tt_hypo_icon_label">TT Hypo</string>
+    <string name="aaps_tt_manual_icon_label">TT Manual</string>
+    <string name="aaps_profile_icon_label">Profile</string>
+    <string name="aaps_loop_icon_label">Loop</string>
+    <string name="aaps_smb_icon_label">SMB</string>
+    <string name="aaps_bolus_icon_label">Bolus</string>
+    <string name="aaps_carbs_icon_label">Carbs</string>
+    <string name="aaps_tbr_icon_label">Temp Basal</string>
+    <string name="aaps_note_icon_label">Note</string>
+    <string name="aaps_automation_icon_label">Automation</string>
+    <string name="aaps_calibration_icon_label">Calibration</string>
+    <string name="exercise_icon_label">Run</string>
+    <string name="fitness_icon_label">Fitness</string>
+    <string name="swim_icon_label">Swim</string>
+    <string name="hiking_icon_label">Hiking</string>
+    <string name="bike_icon_label">Bike</string>
+    <string name="skateboard_icon_label">Skateboard</string>
+    <string name="tennis_icon_label">Tennis</string>
+    <string name="soccer_icon_label">Football</string>
+    <string name="baseball_icon_label">Rugby</string>
+    <string name="basketball_icon_label">Handball</string>
+    <string name="volleyball_icon_label">Gymnastics</string>
+    <string name="golf_icon_label">Golf</string>
+    <string name="scubadiving_icon_label">Scuba Diving</string>
+    <string name="rowing_icon_label">Rowing</string>
+    <string name="surfing_icon_label">Surfing</string>
+    <string name="hospital_icon_label">Hospital</string>
+    <string name="medication_icon_label">Medication</string>
+    <string name="monitor_heart_icon_label">Monitor</string>
+    <string name="thermostat_icon_label">Thermostat</string>
+    <string name="blood_type_icon_label">Blood</string>
+    <string name="health_safety_icon_label">Health</string>
+    <string name="healing_icon_label">Healing</string>
+    <string name="meal_icon_label">Restaurant</string>
+    <string name="cafe_icon_label">Coffee</string>
+    <string name="lunch_icon_label">Lunch</string>
+    <string name="bakery_icon_label">Bakery</string>
+    <string name="sleep_icon_label">Sleep</string>
+    <string name="night_icon_label">Night</string>
+    <string name="nights_stay_icon_label">Nights Stay</string>
+    <string name="hotel_icon_label">Hotel</string>
+    <string name="seat_flat_icon_label">Rest</string>
+    <string name="work_icon_label">Work</string>
+    <string name="school_icon_label">School</string>
+    <string name="home_icon_label">Home</string>
+    <string name="car_icon_label">Drive</string>
+    <string name="flight_icon_label">Flight</string>
+    <string name="shopping_icon_label">Shopping</string>
+    <string name="relax_icon_label">Meditate</string>
+    <string name="spa_icon_label">Spa</string>
+    <string name="heart_icon_label">Heart</string>
+    <string name="psychology_icon_label">Mind</string>
+    <string name="star_icon_label">Star</string>
+    <string name="speed_icon_label">Speed</string>
+    <string name="alarm_icon_label">Alarm</string>
+    <string name="event_icon_label">Event</string>
+    <string name="flag_icon_label">Flag</string>
+    <string name="bookmark_icon_label">Bookmark</string>
+    <string name="label_icon_label">Label</string>
+
+    <!-- Insulin Management -->
+    <string name="missing_insulin_name">Missing Insulin Name</string>
+    <string name="insulin_name_exists">Insulin Name %1$s already exists, select a new name</string>
+    <string name="insulin_external_update_title">Insulin configuration changed</string>
+    <string name="insulin_external_update_message">A paired client changed the insulin configuration. Tap OK to load their changes and discard your unsaved edits, or Cancel to keep editing (your next save will overwrite theirs).</string>
+    <string name="insulin_edit_target_gone">This insulin was removed elsewhere, so your edit could not be saved. The list has been reloaded.</string>
+    <string name="insulin_activation_applied">Insulin activation applied</string>
+    <!-- Client→master round-trip pending dialog -->
+    <string name="clientcontrol_pending_working_title">Applying…</string>
+    <string name="clientcontrol_pending_working_text">Waiting for the master to confirm…</string>
+    <string name="clientcontrol_pending_rejected_title">Not applied</string>
+    <string name="clientcontrol_pending_failed_format">%1$s couldn\'t be done.\n%2$s</string>
+    <!-- Partial success (e.g. a scene chained but some of the target\'s actions failed) — not a rejection -->
+    <string name="clientcontrol_pending_partial_title">Partly applied</string>
+    <!-- %1$s = action label -->
+    <string name="clientcontrol_pending_partial_format">%1$s was applied, but some actions couldn\'t be.\nCheck the active state.</string>
+    <string name="clientcontrol_pending_unconfirmed_title">Couldn\'t confirm</string>
+    <!-- %1$s = action label, %2$s = reason. Sent but unconfirmed → will reconcile via sync-back -->
+    <string name="clientcontrol_pending_unconfirmed_format">%1$s was sent, but no confirmation came back.\n%2$s\nIt will appear here if/when the master applies it.</string>
+    <string name="clientcontrol_pending_stop_waiting">Stop waiting</string>
+    <string name="a11y_add_new_insulin">Add new insulin</string>
+    <string name="a11y_delete_current_insulin">Delete current insulin</string>
+    <string name="load_peak_from">Load peak from</string>
+    <string name="cannot_delete_last_insulin">Cannot delete the last insulin</string>
+    <string name="cannot_delete_active_insulin">Cannot delete the active insulin</string>
+
+    <string name="reuse_profile_pct_hours">Reuse %1$d%% %2$dh</string>
+    <string name="percentage_label">Percentage</string>
+
+    <!-- LoopDialog -->
+    <string name="disconnectpump">Disconnect pump</string>
+    <string name="resume">Resume</string>
+    <string name="reconnect">Reconnect Pump</string>
+    <string name="duration15m">15 mins</string>
+    <string name="duration30m">30 mins</string>
+    <string name="duration1h">1 hour</string>
+    <string name="duration2h">2 hours</string>
+    <string name="duration3h">3 hours</string>
+    <string name="duration10h">10 hours</string>
+
+    <!-- WizardDialog -->
+    <string name="missing_carbs">Missing %1$d g</string>
+    <string name="wizard_percentage_and_correction" comment="Bolus wizard result, shown after the amounts when both are changed. %1$s=percentage, %2$s=correction with its sign and unit. Example: 71% +1.00 U">%1$s %2$s</string>
+    <string name="wizard_calc_with_isf" comment="Line of the bolus wizard calculation. %1$s=what the insulin is for, %2$s=insulin sensitivity factor used. Example: BG (ISF: 3.0)">%1$s (ISF: %2$s)</string>
+    <string name="wizard_calc_with_ic" comment="Line of the bolus wizard calculation. %1$s=what the insulin is for, %2$s=insulin to carb ratio used. Example: COB (IC: 10.0)">%1$s (IC: %2$s)</string>
+    <string name="wizard_calc_carbs_with_ic" comment="Line of the bolus wizard calculation for the carbs eaten now. %1$s=Carbs, %2$s=amount with unit, %3$s=insulin to carb ratio used. Example: Carbs 20 g (IC: 10.0)">%1$s %2$s (IC: %3$s)</string>
+    <string name="wizard_carbs_type_bread_desc">100% immediate carbs, no extended carbs</string>
+    <string name="wizard_carbs_type_desc" comment="What the cake or pizza carb type does. %1$d=percent the carbs are reduced by, %2$d=percent added as eCarbs, %3$d=minutes until the eCarbs start, %4$d=hours they are spread over. Example: Carbs reduced by 10%, added eCarbs 20% delayed 60 min for 2 h">Carbs reduced by %1$d%%, added eCarbs %2$d%% delayed %3$d min for %4$d h</string>
+    <string name="wizard_include_info">Tap to include/exclude from calculation:\n• BG — blood glucose (ON at start)\n• TT — temp target (ON at start)\n• Trend — BG trend (last state remembered)\n• IOB — insulin on board (ON at start)\n• COB — carbs on board (last state remembered)</string>
+
+    <!-- Treatments -->
+    <string name="no_records_available">No records available</string>
+    <string name="treatments_iob_label_string">IOB:</string>
+    <string name="carbs_and_bolus">Carbs and bolus</string>
+    <string name="show_invalidated">Show invalidated</string>
+    <string name="hide_invalidated">Hide invalidated</string>
+    <string name="careportal_remove_started_events">Remove AAPS started entries</string>
+    <string name="user_entry">User entry</string>
+    <string name="clone_label">Clone</string>
+    <string name="a11y_bg_graph_summary" comment="Screen-reader description of the glucose graph, which is drawn and so cannot be read otherwise. %1$s=the recent glucose values newest first, already joined and carrying their unit, %2$s=insulin on board with its label, %3$s=carbs on board with its label. Example: Glucose graph. Recent values 7.2, 7.0, 6.8. IOB: 1.20 U. COB: 45 g">Glucose graph. Recent values %1$s. %2$s. %3$s</string>
+    <string name="a11y_show_controls" comment="Screen-reader action of the overview that brings back the top bar, menu and toolbar on a short screen, where they hide by themselves.">Show controls</string>
+    <string name="a11y_notifications" comment="Screen-reader name of the notification button on the main screen. %1$d=number of notifications. Example: Notifications: 3">Notifications: %1$d</string>
+    <string name="a11y_tt_none" comment="Screen-reader state of the temp target chip when no temp target is running; the chip then shows the profile target.">no temp target, profile target</string>
+    <string name="a11y_tt_adjusted" comment="Screen-reader state of the temp target chip when the loop has changed the target; on screen this is only a colour.">adjusted by the loop</string>
+    <string name="a11y_profile_entry" comment="Screen-reader name of one value field in the profile editor. %1$s=the list it belongs to, with its unit (e.g. Basal [U/h]), %2$s=the start time of that entry. Example: Basal [U/h] at 08:00">%1$s at %2$s</string>
+    <string name="widget_delta" translatable="false">Δ %1$s</string>
+    <string name="widget_carbs_required" comment="Live Activity: the carbs the loop asks the user to eat. %1$s=the amount with its unit. Example: 20 g required">%1$s required</string>
+    <string name="a11y_bg_delta" comment="Screen-reader text for the change since the previous glucose reading. %1$s=the change with its sign and unit. Example: delta +0.3">delta %1$s</string>
+    <string name="a11y_bg_old_reading" comment="Screen-reader word added to a glucose reading that is too old to trust. On screen the value is struck through.">old reading</string>
+    <string name="a11y_bg_age_old" comment="Screen-reader text for the age of a glucose reading that is too old to trust. %1$s=the age, %2$s=a11y_bg_old_reading. Example: (12 min), old reading">%1$s, %2$s</string>
+    <string name="a11y_bg_graph_summary_values_only" comment="Same as a11y_bg_graph_summary but for the history browser, where insulin and carbs on board are current values and would be wrong beside a past day. %1$s=the glucose values newest first, already joined and carrying their unit.">Glucose graph. Recent values %1$s</string>
+    <string name="a11y_predictions" comment="Screen-reader description of the predicted glucose curves, which are drawn on the graph and cannot be read otherwise. %1$s=one sentence per prediction, already joined. Example: Predictions. COB prediction rises to 11.2 mmol/l. IOB prediction falls to 4.8 mmol/l.">Predictions. %1$s</string>
+    <string name="a11y_prediction_rises" comment="One predicted curve that ends higher than the current glucose. %1$s=the name of the prediction, %2$s=the highest value it reaches, with its unit. Example: COB prediction rises to 11.2 mmol/l">%1$s rises to %2$s.</string>
+    <string name="a11y_prediction_falls" comment="One predicted curve that ends lower than the current glucose. %1$s=the name of the prediction, %2$s=the lowest value it reaches, with its unit. Example: IOB prediction falls to 4.8 mmol/l">%1$s falls to %2$s.</string>
+    <string name="a11y_prediction_flat" comment="One predicted curve that stays level. %1$s=the name of the prediction, %2$s=the value it holds, with its unit. Example: Zero temp prediction stays at 6.1 mmol/l">%1$s stays at %2$s.</string>
+    <string name="a11y_prediction_name_iob" comment="Spoken name of the prediction from insulin on board. IOB is the term AAPS users know.">IOB prediction</string>
+    <string name="a11y_prediction_name_cob" comment="Spoken name of the prediction from carbs on board. COB is the term AAPS users know.">COB prediction</string>
+    <string name="a11y_prediction_name_acob" comment="Spoken name of the prediction from already absorbed carbs, shown by the AMA algorithm only.">Absorbed COB prediction</string>
+    <string name="a11y_prediction_name_uam" comment="Spoken name of the prediction for a meal the user did not enter. UAM is the term AAPS users know.">UAM prediction</string>
+    <string name="a11y_prediction_name_zt" comment="Spoken name of the prediction for what happens with no insulin at all, the zero-temp curve.">Zero temp prediction</string>
+    <string name="a11y_badge_attention" comment="Screen-reader state of a navigation button that carries a warning badge. On screen the badge is a dot or an exclamation mark, which a screen reader cannot see at all.">action needed</string>
+    <string name="a11y_objectives_progress" comment="Screen-reader state of the Objectives navigation button, whose badge shows progress. %1$d=objectives finished, %2$d=objectives in total. Example: 9 of 10 done">%1$d of %2$d done</string>
+    <string name="execute_label" comment="Button that runs the selected quick wizard, which delivers its bolus.">Execute</string>
+    <string name="add_new_profile">Add new profile</string>
+    <string name="edit_label">Edit</string>
+    <string name="activate_label">Activate</string>
+    <string name="activate_profile">Activate profile</string>
+    <string name="remove_label">Remove</string>
+    <string name="active_profile_indicator">ACTIVE</string>
+    <string name="confirm_remove_profile">Remove profile \"%1$s\"?</string>
+    <string name="confirm_clone_profile">Clone profile \"%1$s\"?</string>
+    <string name="profile_no_longer_exists">Profile list changed in the meantime — please try again</string>
+    <string name="tbr_type_flag_extended">E</string>
+    <string name="tbr_type_flag_suspended">S</string>
+    <string name="tbr_type_flag_emulated_suspended">ES</string>
+    <string name="tbr_type_flag_superbolus">SB</string>
+
+    <!-- ProfileHelperActivity -->
+    <string name="profile_type">Profile type</string>
+    <string name="profile_parameters">Profile Parameters</string>
+    <string name="active_profile">Active Profile</string>
+    <string name="available_profiles">Available Profiles</string>
+    <string name="profile_switches">Profile Switches</string>
+    <string name="basal_pct_from_tdd_label">% of basal</string>
+    <string name="selected_profile">Selected:</string>
+    <string name="comparation">Comparison</string>
+    <string name="profile_tab_1">Profile 1</string>
+    <string name="profile_tab_2">Profile 2</string>
+    <string name="motol_default_profile">Default profile</string>
+    <string name="current_profile">Current profile</string>
+    <string name="available_profile">Available profile</string>
+    <string name="format_with_tdd">Age: %1$d TDD: %2$.0f U</string>
+    <string name="format_with_tdd_and_pct">Age: %1$d TDD: %2$.0f U %3$d%%</string>
+    <string name="format_with_weight">Age: %1$d Weight: %2$.0f kg</string>
+    <string name="dpv_default_profile">DPV Default profile</string>
+
+    <!-- Other dialogs -->
+
+    <!--QuickWizard-->
+    <string name="overview_edit_quickwizard_button_text">Button text</string>
+    <string name="quick_wizard_mode_wizard">Wizard</string>
+    <string name="quick_wizard_mode_insulin">Insulin</string>
+    <string name="quick_wizard_mode_carbs">Carbs</string>
+    <string name="overview_edit_quickwizard_use_positive_iob_only">Positive IOB only</string>
+    <string name="overview_edit_quickwizard_superbolus">Superbolus</string>
+
+    <!--    History browser-->
+    <string name="history_now">Now</string>
+    <string name="a11y_history_previous_window">Previous window</string>
+    <string name="a11y_history_next_window">Next window</string>
+    <string name="additional_ecarbs">Add eCarbs</string>
+    <string name="calculator_options">Calculator Options</string>
+    <string name="use_bg">Use BG</string>
+    <string name="use_cob">Use COB</string>
+    <string name="use_iob">Use IOB</string>
+    <string name="use_trend">Use Trend</string>
+    <string name="trend_all">All</string>
+    <string name="trend_positive_only">Positive only</string>
+    <string name="trend_negative_only">Negative only</string>
+    <string name="use_temp_target">Use Temp Target</string>
+    <string name="use_alarm">Use Alarm</string>
+    <string name="device_selection">Device Selection</string>
+    <string name="show_on_phone">Show on Phone</string>
+    <string name="show_on_watch">Show on Watch</string>
+    <string name="ecarbs_additional">Additional Carbs</string>
+    <string name="valid_from_to">Valid Time Range</string>
+    <string name="carb_time">Carb Time</string>
+    <string name="save_changes_question">Save changes to this entry?</string>
+    <string name="wizard_no_insulin_required">No insulin required</string>
+    <string name="carbs_constraint_violation">Carbs limited by constraints</string>
+    <string name="insulin_constraint_violation">Insulin limited by constraints</string>
+    <string name="confirm_treatment">Please confirm treatment</string>
+    <string name="recalculate">Recalculate</string>
+
+    <!--    Widget-->
+    <string name="use_black_color">Use black color</string>
+    <string name="widget_configuration">Widget configuration</string>
+    <string name="until_changed">Until changed</string>
+    <!--    Permissions-->
+    <string name="permission_sheet_title">Permissions Required</string>
+    <string name="permission_sheet_subtitle">Some permissions are needed for the app to work correctly</string>
+    <string name="permission_grant">Grant</string>
+    <string name="permission_change">Change</string>
+    <string name="permission_denied_go_to_settings">Permission permanently denied. Please enable it in app settings.</string>
+    <string name="permission_open_settings">Settings</string>
+    <string name="permission_directory_picker_error">Unable to launch directory picker. Usually Android or Family Link issue.</string>
+    <string name="permission_nav_label">Permissions</string>
+
+    <!--    TDD Cycle Pattern -->
+    <string name="stats_tab_cycle" comment="Short tab label on the Statistics screen. The tab shows daily insulin totals laid over 28-day cycles (TDD Cycle Pattern).">Cycle</string>
+    <string name="cycle_offset">Cycle offset</string>
+    <string name="raw_tdd">Raw TDD</string>
+    <string name="cleaned_tdd">Cleaned TDD</string>
+    <string name="cleaned_tdd_explanation">TDD minus insulin for carbs.</string>
+    <string name="cycle_lines_legend">Individual cycles</string>
+    <string name="cycles_found">%1$d cycles (%2$d days)</string>
+    <string name="cycle_day1_date">Day 1 = %1$s</string>
+    <string name="calculation_in_progress_percent">Calculating… %1$d%%</string>
+    <string name="not_enough_data_for_cycles">Not enough data (need at least 56 days for 2 cycles)</string>
+
+    <string-array name="yes_no_positiveonly_negativeonly">
+        <item>Both</item>
+        <item>Positive only</item>
+        <item>Negative only</item>
+    </string-array>
+
+    <!-- Toolbar configuration -->
+    <string name="quick_launch_selected_actions">Selected actions</string>
+    <string name="a11y_quick_launch_add" comment="Screen-reader label of the button that adds an action to the QuickLaunch bar. %1$s=the action name. Example: Add Bolus wizard">Add %1$s</string>
+    <string name="a11y_quick_launch_remove" comment="Screen-reader label of the button that removes an action from the QuickLaunch bar. %1$s=the action name. Example: Remove Bolus wizard">Remove %1$s</string>
+    <string name="quick_launch_no_dynamic_items">No items available</string>
+    <string name="quick_launch_category_treatment">Treatment</string>
+    <string name="quick_launch_category_care">Care Portal</string>
+    <string name="quick_launch_category_profile">Profile</string>
+    <string name="quick_launch_category_temp_target">Temp Target Presets</string>
+    <string name="quick_launch_category_quick_wizard">Quick Wizard</string>
+    <string name="quick_launch_category_automation">Automation</string>
+    <string name="quick_launch_all_selected">All items selected</string>
+    <string name="quick_launch_no_quick_wizard">Add Quick Wizard entries to use them here</string>
+    <string name="quick_launch_no_automation">Create user automation actions to use them here</string>
+    <string name="quick_launch_no_tt_presets">Add Temp Target presets to use them here</string>
+    <string name="quick_launch_no_profiles">Create profiles in Local Profile to use them here</string>
+    <string name="quick_launch_edit_profile_preset">Edit profile preset</string>
+    <string name="quick_launch_profile_permanent">Permanent</string>
+    <string name="select_arrow">Select Arrow</string>
+    <string name="loop_accept_nav_label">Loop</string>
+    <string name="loop_accept_set_basal_question">Accept new temp basal:</string>
+    <string name="loop_accept_perform">Perform</string>
+
+    <!-- Widget chip labels for RM.Mode, kept terse to fit the pill -->
+    <string name="widget_rm_lgs">LGS</string>
+    <string name="widget_rm_disabled">Disabled</string>
+    <string name="widget_rm_suspended">Suspended</string>
+    <string name="widget_rm_resume">Resume</string>
+
+    <!-- Calibration preflight messages shown in the dialog before submit -->
+    <string name="cal_precheck_warmup">Sensor still in warm-up. Calibration available at %1$s.</string>
+    <string name="cal_precheck_no_session">No sensor session is active.</string>
+    <string name="cal_precheck_no_pair">No CGM reading in the last 10 minutes. Check sensor connection.</string>
+    <string name="cal_precheck_delta_too_high">Glucose is changing too fast (Δ %1$s %3$s per 5 min, limit %2$s). Wait for stability.</string>
+    <string name="cal_precheck_mark_sensor_change">Mark sensor change</string>
+    <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
+    <!-- Shared dashboard graph labels copied from the existing :plugins:main strings. -->
+    <string name="dashboard_graph_header">Graph</string>
+    <string name="dashboard_graph_blood_glucose">blood glucose</string>
+    <string name="dashboard_graph_scenario_floor">Floor</string>
+    <string name="dashboard_graph_scenario_best">Scenario</string>
+    <string name="dashboard_graph_prediction_short">PRED</string>
+    <string name="dashboard_graph_smb_legend">SMB</string>
+    <string name="dashboard_graph_tbr_legend">TBR</string>
+    <string name="dashboard_graph_scenario_near_bg_hint">Scenario near current BG (equilibrium / weak signal)</string>
+    <string name="dashboard_graph_smb_toast">SMB · %1$s</string>
+    <string name="dashboard_graph_scale_6h">6h</string>
+    <string name="dashboard_graph_scale_12h">12h</string>
+    <string name="dashboard_graph_scale_18h">18h</string>
+    <string name="dashboard_graph_scale_24h">24h</string>
+    <string name="dashboard_graph_live">Live</string>
+    <string name="dashboard_graph_following">Following</string>
+    <string name="dashboard_graph_fixed">Fixed</string>
+    <string name="dashboard_graph_no_data">No data</string>
+    <string name="dashboard_graph_refresh_unknown">Refresh status unavailable</string>
+
+    <!-- Shown after a fingerstick was saved but did not yet change the sensor value.
+         Ref ui/src/main/res/values/strings.xml L339–340 @ 6598201d. -->
+    <string name="cal_saved_need_more_entries" comment="%1$d=number of valid fingerstick entries recorded so far for the current sensor session (always less than 2 when this shows)">Calibration saved. It will take effect once you add one more fingerstick entry for this sensor (currently %1$d).</string>
+    <string name="cal_saved_unsafe_fit">Calibration saved, but the calculated correction is outside the safe range, so it was not applied. Add another entry, or check your fingerstick value.</string>
+    <string name="eversense_calibration_dialog_reconnect_hint">Not connected to the transmitter. AAPS will connect first, so this may take up to 30 seconds.</string>
+    <string name="eversense_calibration_send_failed">Could not send the calibration. Check that the transmitter is nearby and try again.</string>
+    <string name="cal_large_gap_warning" comment="%1$s=fingerstick value with unit, for example 209 mg/dl. %2$s=current sensor value with unit, for example 309 mg/dl. Shown as advice only, the user can still save the entry.">Your blood value (%1$s) is very far from the sensor value (%2$s). One calibration cannot correct a gap this big. A sensor that stays this far off is usually replaced, so you can ask the maker for a replacement. Please talk about it with your care team.</string>
+
+    <!-- AIMI dashboard home (dev_OAPSAIMI SkinMinimal) -->
+    <string name="dashboard_warmup_a11y">Sensor warm-up in progress</string>
+    <string name="dashboard_hero_a11y" comment="Screen reader text of the glucose circle. %1$s=glucose value, e.g. 120, %2$s=age of the reading, e.g. 3 min">Blood glucose %1$s, %2$s</string>
+    <string name="dashboard_warmup_ends_at" comment="%1$s=local time when the sensor warm-up ends, e.g. 14:05. Shown under the countdown.">Ends %1$s</string>
+    <string name="dashboard_sensor_end_of_life" comment="%1$d=whole hours until the sensor expires. Example: Expires in 4 h">Expires in %1$d h</string>
+    <string name="dashboard_sensor_early_life" comment="%1$d=1-based day of the sensor session, %2$d=whole hours since it started. Example: Day 1 · settling · 6 h">Day %1$d · settling · %2$d h</string>
+    <string name="dashboard_metrics_overflow_a11y">Dashboard layout options</string>
+    <string name="dashboard_metrics_mode_simple">Simple</string>
+    <string name="dashboard_metrics_mode_extended">Extended</string>
+    <string name="dashboard_compact_label_steps" comment="Short label of the step count on the dashboard">Steps</string>
+    <string name="dashboard_compact_label_iob">IOB</string>
+    <string name="dashboard_compact_label_hr" comment="Short label of the heart rate on the dashboard">HR</string>
+    <string name="dashboard_compact_label_tbr">TBR</string>
+    <string name="dashboard_hero_sensor_badge_short" comment="%1$s=sensor age, e.g. 3d4h. Example: CGM 3d4h">CGM %1$s</string>
+    <string name="dashboard_hero_sensor_dialog_title">CGM</string>
+    <string name="dashboard_hero_cgm_smoothing_chip_two" comment="%1$s=sensor badge, e.g. CGM 3d4h, %2$s=smoothing quality, e.g. OK. Example: CGM 3d4h · OK">%1$s · %2$s</string>
+    <string name="dashboard_hero_cgm_smoothing_dialog_title">Sensor &amp; smoothing</string>
+    <string name="dashboard_hero_status_sensor_line" comment="%1$s=sensor age, e.g. 3d4h">Sensor · %1$s</string>
+    <string name="dashboard_hero_status_reading_line" comment="%1$s=age of the last glucose reading, e.g. 3 min ago">Reading · %1$s</string>
+    <string name="dashboard_aimi_adaptation_label">Adaptation</string>
+    <string name="dashboard_aimi_adaptation_no_data">Waiting for AIMI adaptation status</string>
+    <string name="dashboard_aimi_adaptation_a11y" comment="%1$s=the adaptation count summary. Example: AIMI adaptation status. Active 2 · Ready 1 · Waiting/learning 5 · Attention 1">AIMI adaptation status. %1$s</string>
+    <string name="dashboard_aimi_insights_line" comment="Three AIMI values in one line. %1$s=time to stable trajectory, %2$s=trajectory type, %3$s=relevance factor">%1$s · %2$s · %3$s</string>
+    <string name="dashboard_aimi_insight_t3c" comment="%1$d=minutes until AIMI expects a stable trajectory">🎯 %1$d min</string>
+    <string name="dashboard_aimi_insight_t3c_none">🎯 --</string>
+    <string name="dashboard_aimi_insight_trajectory_none">🌀 --</string>
+    <string name="dashboard_aimi_insight_factor" comment="%1$s=relevance factor with one decimal, e.g. 0.8">⚡ x%1$s</string>
+    <string name="dashboard_aimi_pulse_line" comment="%1$s=card title, e.g. Last AIMI run · 3 min, %2$s=short summary of the last AIMI decision">%1$s · %2$s</string>
+    <string name="dashboard_aimi_pulse_title">Last AIMI run</string>
+    <string name="dashboard_aimi_pulse_title_with_age" comment="%1$s=time since the last AIMI run, e.g. 3 min">Last AIMI run · %1$s</string>
+    <string name="dashboard_aimi_pulse_summary_none">No APS output yet. Run the loop or wait for the next glucose reading.</string>
+    <string name="dashboard_aimi_pulse_fallback" comment="%1$s=SMB in units, e.g. 0.30, %2$s=basal rate in U/h, e.g. 0.85">SMB %1$s U · scheduled basal %2$s U/h</string>
+    <string name="dashboard_aimi_pulse_hypo" comment="%1$s=short summary of the last AIMI decision">Hypo risk — %1$s</string>
+    <string name="dashboard_aimi_pulse_meta" comment="%1$s=SMB in units, e.g. 0.30, %2$s=basal rate with unit or a dash, %3$s=autosens percent, e.g. 100">SMB %1$s U · demand %2$s · AutoSens %3$s%%</string>
+    <string name="dashboard_tir_stats_format" comment="%1$s=average glucose with no unit, e.g. 132, %2$s=estimated A1C in percent with one decimal, e.g. 6.4">Avg %1$s - A1C %2$s%%</string>
+    <string name="dashboard_tir_stats_placeholder">Avg -- - A1C --</string>
+    <string name="dashboard_cob_line" comment="%1$s=carbs on board with unit, e.g. 12 g">COB: %1$s</string>
+    <string name="dashboard_rate_uh" comment="%1$s=insulin rate with two decimals, e.g. 0.85">%1$s U/h</string>
+    <string name="dashboard_rate_uh_percent" comment="%1$s=insulin rate with two decimals, e.g. 0.85, %2$d=percent of the profile basal, e.g. 120">%1$s U/h (%2$d%%)</string>
+    <string name="dashboard_pump_pill_reservoir" comment="%1$s=insulin left in the pump, e.g. 120.00 U">Res. %1$s</string>
+    <string name="dashboard_pump_pill_reservoir_a11y" comment="%1$s=insulin left in the pump, e.g. 120.00 U">Reservoir %1$s</string>
+    <string name="dashboard_pump_pill_battery" comment="%1$s=pump battery, e.g. 80 percent">Batt. %1$s</string>
+    <string name="dashboard_pump_pill_battery_a11y" comment="%1$s=pump battery, e.g. 80 percent">Pump battery %1$s</string>
+    <string name="dashboard_pump_pill_site" comment="%1$s=age of the infusion site, e.g. 2d5h">Site %1$s</string>
+    <string name="dashboard_pump_pill_site_a11y" comment="%1$s=age of the infusion site, e.g. 2d5h">Infusion site age %1$s</string>
+    <string name="dashboard_pump_pill_sensor" comment="%1$s=age of the sensor, e.g. 3d4h">Sens. %1$s</string>
+    <string name="dashboard_pump_pill_sensor_a11y" comment="%1$s=age of the sensor, e.g. 3d4h">Sensor age %1$s</string>
+    <string name="dashboard_battery_percent" comment="%1$d=pump battery in percent, e.g. 80">%1$d%%</string>
+    <string name="dashboard_adjustments">Active adjustments</string>
+    <string name="dashboard_no_adjustments">No active adjustments</string>
+    <string name="dashboard_run_loop">Run loop</string>
+    <string name="dashboard_loop_run_requested">Loop run requested</string>
+    <string name="dashboard_notifications_compact_header" comment="%1$d=number of notifications, %2$s=text of the first one. Example: 3× Pump battery low">%1$d× %2$s</string>
+    <string name="dashboard_staging_title_warmup">New sensor · warming up</string>
+    <string name="dashboard_staging_warmup_countdown" comment="%1$d=whole minutes left in the new sensor warm-up. Example: Ready in 25 min">Ready in %1$d min</string>
+    <string name="dashboard_staging_title_settling" comment="%1$d=whole hours until the new sensor is stable enough to switch to. Example: New sensor · stabilising · ready in 8 h">New sensor · stabilising · ready in %1$d h</string>
+    <string name="dashboard_staging_readings" comment="%1$d=how many glucose readings the new sensor has sent so far. Example: Readings collected: 12">Readings collected: %1$d</string>
+    <string name="dashboard_staging_ready">Ready to switch</string>
+    <string name="dashboard_staging_promote_button">Switch</string>
+    <string name="dashboard_staging_promote_ok">New sensor is now active</string>
+    <string name="dashboard_staging_promote_ok_bound_failed">New sensor is now active, but older calibrations were not cleared. Check your calibrations.</string>
+    <string name="dashboard_staging_promote_ok_follow_up_failed">New sensor is now active, but a later step failed. Check the sensor screen.</string>
+    <string name="dashboard_staging_promote_rejected_absent">No new sensor to switch to</string>
+    <string name="dashboard_staging_promote_rejected_not_settled">New sensor is not stable yet</string>
+    <string name="dashboard_staging_promote_rejected_no_glucose">New sensor has no valid reading yet</string>
+    <string name="dashboard_staging_promote_rejected_no_recent_glucose">New sensor has not sent a reading in the last minutes</string>
+    <string name="dashboard_staging_promote_rejected_loop_busy">Loop is busy. Try again in a moment.</string>
+    <string name="dashboard_staging_promote_rejected_sensor_failed">New sensor has failed or its session is over</string>
+    <string name="dashboard_quick_advisor">Advisor</string>
+    <string name="dashboard_quick_advisor_a11y">Open AIMI advisor recommendations</string>
+    <string name="dashboard_quick_advisor_announced">Advisor opened</string>
+    <string name="dashboard_quick_adjust">Adjust</string>
+    <string name="dashboard_quick_adjust_a11y">Open adjustment details</string>
+    <string name="dashboard_quick_adjust_announced">Adjustments opened</string>
+    <string name="dashboard_quick_meal">Meal</string>
+    <string name="dashboard_quick_meal_a11y">Open the meal advisor</string>
+    <string name="dashboard_quick_meal_announced">Meal advisor opened</string>
+    <string name="dashboard_quick_context">AIMI Context</string>
+    <string name="dashboard_quick_context_a11y">Open AIMI context</string>
+    <string name="dashboard_quick_context_announced">AIMI context opened</string>
+    <string name="dashboard_trajectory_open_diverging">↗️ Trajectory diverging - BG not controlled</string>
+    <string name="dashboard_trajectory_slow_drift">🐌 Slow drift away from target</string>
+    <string name="dashboard_trajectory_closing_converging">🔄 Trajectory closing - returning to target</string>
+    <string name="dashboard_trajectory_tight_spiral">🌀 Trajectory compressed - over-correction risk</string>
+    <string name="dashboard_trajectory_stable_orbit">⭕ Stable orbit maintained</string>
+    <string name="dashboard_trajectory_hovering">➖ Hovering stable but off-target</string>
+    <string name="dashboard_trajectory_uncertain">❓ Trajectory unclear - need more data</string>
+    <string name="dashboard_trajectory_metrics" comment="Trajectory numbers, not words. %1$s=curvature, %2$s=energy in units, %3$s=openness, %4$s=relevance">κ=%1$s  E=%2$sU  Θ=%3$s  R=%4$s</string>
+    <!-- Adjustment details screen -->
+    <string name="dashboard_adjustments_details_title">Adjustments</string>
+    <string name="dashboard_adjustment_decision" comment="%1$s=SMB in units, e.g. 0.30, %2$s=basal rate in U/h or ---">AIMI decision: SMB %1$s U | Basal %2$s U/h</string>
+    <string name="dashboard_adjustment_decision_unavailable">AIMI decision: unavailable</string>
+    <string name="dashboard_adjustment_glycemia" comment="%1$s=glucose, %2$s=trend arrow, %3$s=glucose change, e.g. Δ +5">Glycemia: %1$s %2$s (%3$s)</string>
+    <string name="dashboard_adjustment_prediction_unavailable">Prediction: unavailable</string>
+    <string name="dashboard_adjustment_scenario_projection" comment="%1$s=predicted glucose of the best scenario, %2$s=predicted glucose of the floor scenario, %3$d=minutes ahead">Scenario %1$s · Floor %2$s (+%3$d min)</string>
+    <string name="dashboard_adjustment_iob_activity" comment="%1$s=insulin on board with unit, e.g. 1.20 U, %2$s=autosens percent, e.g. 100">IOB: %1$s | Activity: %2$s%%</string>
+    <string name="dashboard_adjustment_mode" comment="%1$s=meal or activity mode, e.g. Lunch, %2$s=time left, e.g. 45 min">Mode: %1$s (%2$s)</string>
+    <string name="dashboard_adjustment_safety" comment="%1$s=safety level, e.g. Neutral, %2$s=reasons, e.g. BG 120, stable trend">Safety: %1$s (%2$s)</string>
+    <string name="dashboard_adjustment_safety_hypo" comment="%1$s=reasons, e.g. BG 80, falling trend">Hypo risk! %1$s</string>
+    <string name="dashboard_adjustment_safety_unknown">Safety: unavailable</string>
+    <string name="dashboard_adjustment_safety_level_critical">Critical</string>
+    <string name="dashboard_adjustment_safety_level_limited">Limited</string>
+    <string name="dashboard_adjustment_safety_level_normal">Neutral</string>
+    <string name="dashboard_adjustment_reason_bg" comment="%1$s=glucose with no unit, e.g. 120">BG %1$s</string>
+    <string name="dashboard_adjustment_reason_trend" comment="%1$s=trend word, e.g. rising">%1$s trend</string>
+    <string name="dashboard_adjustment_reason_list" comment="Two safety reasons. %1$s=glucose reason, e.g. BG 120, %2$s=trend reason, e.g. stable trend">%1$s, %2$s</string>
+    <string name="dashboard_adjustment_reason_unknown">no recent data</string>
+    <string name="dashboard_adjustment_trend_rising">rising</string>
+    <string name="dashboard_adjustment_trend_falling">falling</string>
+    <string name="dashboard_adjustment_trend_stable">stable</string>
+    <string name="dashboard_adjustment_temp_basal" comment="%1$s=temp basal, e.g. 1.20 U/h 30 min">Temp basal: %1$s</string>
+    <string name="dashboard_adjustment_temp_target" comment="%1$s=target range, %2$s=time left">Temp target: %1$s %2$s</string>
+    <string name="dashboard_adjustment_extended_bolus" comment="%1$s=extended bolus description">Extended bolus: %1$s</string>
+    <string name="dashboard_adjustment_peak_label">Peak time</string>
+    <string name="dashboard_adjustment_dia_label">DIA</string>
+    <string name="dashboard_adjustment_target_label">Target</string>
+    <string name="dashboard_adjustment_smb_label">SMB</string>
+    <string name="dashboard_adjustment_basal_label">Basal</string>
+    <string name="dashboard_adjustment_minutes" comment="%1$s=minutes with no decimals, e.g. 75">%1$s min</string>
+    <string name="dashboard_adjustment_hours" comment="%1$s=hours with one decimal, e.g. 5.0">%1$s h</string>
+    <string name="dashboard_adjustment_units" comment="%1$s=insulin with two decimals, e.g. 0.30">%1$s U</string>
+    <string name="dashboard_adjustment_parameters_title">AIMI parameters</string>
+    <string name="dashboard_adjustment_reason_title">Reason</string>
+    <string name="dashboard_mode_meal">Meal</string>
+    <string name="dashboard_mode_breakfast">Breakfast</string>
+    <string name="dashboard_mode_lunch">Lunch</string>
+    <string name="dashboard_mode_dinner">Dinner</string>
+    <string name="dashboard_mode_highcarb">High carb</string>
+    <string name="dashboard_mode_lowcarb">Low carb</string>
+    <string name="dashboard_mode_snack">Snack</string>
+    <string name="dashboard_mode_sport">Sport</string>
+    <string name="dashboard_mode_sleep">Sleep</string>
+    <!-- AIMI adaptation status screen -->
+    <string name="aimi_adaptation_status_title">AIMI adaptation status</string>
+    <string name="aimi_adaptation_status_no_data">Waiting for AIMI adaptation status. Results will appear after an AIMI loop run.</string>
+    <string name="aimi_adaptation_status_counts" comment="%1$d=active modules, %2$d=ready modules, %3$d=waiting or learning modules, %4$d=blocked or stale modules. Example: Active 2 · Ready 1 · Waiting/learning 5 · Attention 1">Active %1$d · Ready %2$d · Waiting/learning %3$d · Attention %4$d</string>
+    <string name="aimi_adaptation_no_module_update">No learner update yet</string>
+    <string name="aimi_adaptation_progress_format" comment="%1$s=evidence type, %2$d=completed evidence count, %3$d=required evidence count. Example: Samples: 4 / 12">%1$s: %2$d / %3$d</string>
+    <string name="aimi_adaptation_metrics_title">Metrics</string>
+    <string name="aimi_adaptation_freshness_now">just now</string>
+    <string name="aimi_adaptation_freshness_minutes" comment="%1$d=whole minutes since the update. Example: 4 min ago">%1$d min ago</string>
+    <string name="aimi_adaptation_freshness_hours" comment="%1$d=whole hours since the update. Example: 2 h ago">%1$d h ago</string>
+    <string name="aimi_adaptation_last_update_format" comment="%1$s=date and time, %2$s=freshness. Example: Last update: 7/24/26, 23:10 · 4 min ago">Last update: %1$s · %2$s</string>
+    <string name="aimi_adaptation_module_basal_neural_governance">Basal neural governance</string>
+    <string name="aimi_adaptation_module_unified_reactivity">Unified reactivity</string>
+    <string name="aimi_adaptation_module_basal_multi_scale">Basal multi-scale learner</string>
+    <string name="aimi_adaptation_module_pkpd">Adaptive PK/PD</string>
+    <string name="aimi_adaptation_module_online_learner">Online learner</string>
+    <string name="aimi_adaptation_module_night_growth_resistance">Night growth resistance</string>
+    <string name="aimi_adaptation_module_wcycle">Cycle adaptation</string>
+    <string name="aimi_adaptation_module_peak_governor">Peak governor</string>
+    <string name="aimi_adaptation_module_dia_governor">DIA governor</string>
+    <string name="aimi_adaptation_phase_disabled">Disabled</string>
+    <string name="aimi_adaptation_phase_waiting">Waiting</string>
+    <string name="aimi_adaptation_phase_learning">Learning</string>
+    <string name="aimi_adaptation_phase_ready">Ready</string>
+    <string name="aimi_adaptation_phase_active">Active</string>
+    <string name="aimi_adaptation_phase_stale">Stale</string>
+    <string name="aimi_adaptation_phase_blocked">Blocked</string>
+    <string name="aimi_adaptation_reason_feature_disabled">Feature is disabled</string>
+    <string name="aimi_adaptation_reason_waiting_for_samples">Waiting for enough samples</string>
+    <string name="aimi_adaptation_reason_waiting_for_events">Waiting for qualifying events</string>
+    <string name="aimi_adaptation_reason_waiting_for_feedbacks">Waiting for evaluated feedback</string>
+    <string name="aimi_adaptation_reason_waiting_for_observations">Waiting for observations</string>
+    <string name="aimi_adaptation_reason_warmup">Warm-up in progress</string>
+    <string name="aimi_adaptation_reason_learning_in_progress">Learning in progress</string>
+    <string name="aimi_adaptation_reason_ready">Ready to adapt</string>
+    <string name="aimi_adaptation_reason_active">Adaptation is active</string>
+    <string name="aimi_adaptation_reason_data_stale">Adaptation data is stale</string>
+    <string name="aimi_adaptation_reason_safety_hold">Held by a safety rule</string>
+    <string name="aimi_adaptation_reason_context_blocked">Blocked by the current context</string>
+    <string name="aimi_adaptation_reason_dependency_disabled">A required dependency is disabled</string>
+    <string name="aimi_adaptation_reason_no_result">No adaptation result yet</string>
+    <string name="aimi_adaptation_evidence_samples">Samples</string>
+    <string name="aimi_adaptation_evidence_events">Events</string>
+    <string name="aimi_adaptation_evidence_feedbacks">Feedback</string>
+    <string name="aimi_adaptation_evidence_observations">Observations</string>
+    <string name="aimi_adaptation_metric_sample_count">Samples</string>
+    <string name="aimi_adaptation_metric_short_buffer_count">Short buffer</string>
+    <string name="aimi_adaptation_metric_medium_buffer_count">Medium buffer</string>
+    <string name="aimi_adaptation_metric_fasting_sample_count">Fasting samples</string>
+    <string name="aimi_adaptation_metric_short_update_count">Short updates</string>
+    <string name="aimi_adaptation_metric_medium_update_count">Medium updates</string>
+    <string name="aimi_adaptation_metric_long_update_count">Long updates</string>
+    <string name="aimi_adaptation_metric_short_analysis_count">Short analyses</string>
+    <string name="aimi_adaptation_metric_long_analysis_count">Long analyses</string>
+    <string name="aimi_adaptation_metric_pending_prediction_count">Pending predictions</string>
+    <string name="aimi_adaptation_metric_evaluated_feedback_count">Evaluated feedback</string>
+    <string name="aimi_adaptation_metric_release_count">Exercise-release corrections</string>
+    <string name="aimi_adaptation_metric_accepted_update_count">Accepted updates</string>
+    <string name="aimi_adaptation_metric_short_multiplier">Short multiplier</string>
+    <string name="aimi_adaptation_metric_medium_multiplier">Medium multiplier</string>
+    <string name="aimi_adaptation_metric_long_multiplier">Long multiplier</string>
+    <string name="aimi_adaptation_metric_combined_multiplier">Combined multiplier</string>
+    <string name="aimi_adaptation_metric_global_factor">Global factor</string>
+    <string name="aimi_adaptation_metric_short_factor">Short factor</string>
+    <string name="aimi_adaptation_metric_segment_factor">Segment factor</string>
+    <string name="aimi_adaptation_metric_sensitivity_factor">Sensitivity factor</string>
+    <string name="aimi_adaptation_metric_last_error">Last prediction error</string>
+    <string name="aimi_adaptation_metric_dia">DIA</string>
+    <string name="aimi_adaptation_metric_peak">Peak time</string>
+    <string name="aimi_adaptation_metric_tir">Time in range</string>
+    <string name="aimi_adaptation_metric_cv">Glucose variability</string>
+    <string name="aimi_adaptation_metric_confidence">Confidence</string>
+    <string name="aimi_adaptation_metric_smb_multiplier">SMB multiplier</string>
+    <string name="aimi_adaptation_metric_basal_multiplier">Basal multiplier</string>
+    <string name="aimi_adaptation_metric_extra_iob_headroom">Extra IOB headroom</string>
+    <string name="aimi_adaptation_metric_day_in_cycle">Day in cycle</string>
+    <string name="aimi_adaptation_metric_ic_multiplier">IC multiplier</string>
+    <string name="aimi_adaptation_metric_effective_value">Effective value</string>
+    <string name="aimi_adaptation_metric_prior_value">Prior value</string>
+    <string name="aimi_adaptation_metric_learned_value">Learned value</string>
+    <string name="aimi_adaptation_metric_value_hours" comment="%1$s=a duration in hours with one decimal. Example: 6.0 h">%1$s h</string>
+    <string name="aimi_adaptation_metric_value_minutes" comment="%1$s=a duration in minutes. Example: 55 min">%1$s min</string>
+    <string name="aimi_adaptation_metric_value_percent" comment="%1$s=a percentage with one decimal. Example: 82.5 percent">%1$s%%</string>
+    <string name="aimi_adaptation_metric_value_units" comment="%1$s=insulin units with two decimals. Example: 0.50 U">%1$s U</string>
+    <string name="aimi_adaptation_metric_value_mgdl" comment="%1$s=a glucose error in mg/dL with one decimal. Example: 12.5 mg/dL">%1$s mg/dL</string>
+    <!-- In-app user manual -->
+    <string name="user_manual">User manual</string>
+    <string name="manual_title">User Manual – OpenAPS AIMI</string>
+    <string name="manual_intro">AIMI is the dosing algorithm of this app. It runs on Android and on iPhone. Every few minutes it reads your glucose, the insulin on board, your meals and other signals, and it sets the basal and gives small automatic boluses.
+
+**Words used in this manual:**
+• **Basal**: the slow, steady insulin. A **temp basal (TBR)** changes it for a while.
+• **SMB**: a small automatic bolus that AIMI gives by itself.
+• **IOB**: insulin on board, the insulin that is still acting.
+• **ISF**: how much one unit lowers your glucose.
+• **Max IOB / Max SMB**: limits you set for how much insulin AIMI may give.
+
+**Important:** this manual explains how the app works. It is not medical advice. AIMI can give more insulin than a standard loop. Set and change your settings with your care team, change one thing at a time, and watch your glucose after each change.</string>
+    <string name="manual_section_1_title">1. 🚀 Getting started</string>
+    <string name="manual_section_1_content">**Turn AIMI on:**
+1. Open **Config Builder ▶ APS**.
+2. Select **AIMI 3.3**. It is only listed when your pump can run temp basals.
+3. Open the AIMI settings.
+
+**How the AIMI settings are organised:**
+• **About you**: age, weight and other facts AIMI uses for its limits.
+• **Dose limits**: the most important page. See section 3.
+• **Cards** for each family: Meals, Exercise and activity, Night, Illness and inflammation, Insulin action learning (PK/PD), Body signals (physio), Women\'s cycle, Autodrive, Safety alarms (SOS). A card that is off shows a short sentence about what it does.
+• **Expert**: the technical settings, grouped by family, with a search. Nobody checks the values you type there.
+
+Each setting has a level: **Simple**, **Advanced** or **Expert**. When the AAPS **simple mode** is on, some values you stored are not used and the loop runs on the shipped default. The **Settings audit** screen shows this.
+
+**After the first start:** let the loop run closed. Keep your profile (basal, ISF, carb ratio) and your meal entries up to date. The learners need clean data, and they need days, not hours.</string>
+    <string name="manual_section_2_title">2. ⚠️ What AIMI does by itself (on by default)</string>
+    <string name="manual_section_2_content">Some AIMI features are **on when you install the app**. Several of them can give **more insulin** than a standard loop. Know them before you close the loop.
+
+**Can give more insulin:**
+• **Autodrive** (card Autodrive, on): when glucose rises fast, AIMI can add basal and boluses by itself. It has its own **Autodrive max basal** and Autodrive prebolus.
+• **Hyper trajectory SMB release (HTR)** (on): lets larger SMBs through on a rise that AIMI judges real.
+• **Recursive belief tree authority (RBT)** (Advanced, on): a decision layer that can release the dose floor on a rise.
+• **Max IOB relief** (PK/PD pragmatic relief, on): during a meal mode, after a Meal Advisor confirmation, or on a confirmed strong rise, AIMI may let the insulin on board go **above your Max IOB**: up to 1.2 × Max IOB or Max IOB + 2 U, whichever is smaller. On a fast rise above 140 mg/dL it can go to a target of **5 to 12 U**, whatever your Max IOB is. It never goes above 25 U. The reason text shows **MAXIOB_RELIEF** or **MEAL_DEBRIDAGE_MAXIOB** when this happens.
+
+**Gives less insulin:**
+• **Transient protection (TPO)** (on): after a low, a bad night or exhaustion, it lowers correction strength for 45 minutes by changing some settings itself. You see **Temporary protection active** with a **Revert now** button. It works while Autodrive and HTR are on.
+• **Effort/activity SMB protection** (on): smaller SMBs after your steps or heart rate show effort, even if you did not declare any activity.
+
+If you do not want one of these, turn it off in its card or in Expert, and talk to your care team first.</string>
+    <string name="manual_section_3_title">3. 🧭 Dose limits</string>
+    <string name="manual_section_3_content">The **Dose limits** page holds the values that decide how much insulin AIMI can give. Each one has a short hint.
+
+• **Max SMB**: the largest automatic bolus.
+• **Max SMB in hyper**: the largest automatic bolus when glucose is high.
+• **Max basal**: the highest temp basal.
+• **Meal-mode max basal**: the highest temp basal during a meal mode.
+• **Autodrive max basal**: the highest temp basal Autodrive may set.
+• **Max multiplier** and the **low-glucose stop floor**.
+• **Manual boost strength**: how strong a Boost from the Essential home is (section 7).
+
+Your **Max IOB** is the general AAPS limit. Remember that AIMI can go above it in the cases listed in section 2.
+
+A higher limit can cause low glucose. A lower limit can cause high glucose. The app gives no recommended values for you: set them with your care team, and change one at a time.</string>
+    <string name="manual_section_4_title">4. 🍽️ Meal modes</string>
+    <string name="manual_section_4_content">A **meal mode** tells AIMI that you eat now. When the mode starts, AIMI gives a **prebolus** (a first bolus, in units), then allows larger SMBs for a while.
+
+**Start a mode, the easy way:**
+AIMI settings ▶ **Meals** ▶ **Mode Settings**. Choose Breakfast, Lunch, Dinner or High Carb, set the duration (60 minutes by default), and tap **Activate**. A dialog shows the prebolus first and asks you to confirm.
+
+**Start a mode with a note:**
+AIMI reads the **notes** in the treatments. A note whose text **contains** a mode word starts that mode for the duration of the note. Words: `bfast` or `breakfast`, `lunch`, `dinner`, `highcarb`, `snack`, `meal`, `lowcarb`, `fasting`, `sport`, `sleep`. A note with `stop` (duration more than 0) ends the active modes.
+⚠️ The word only has to be **inside** the text. A note such as \"skipped meal\" also starts the meal mode.
+
+**A button on the home screen:** create an Automation rule with the action **Careportal**, a note with the mode word and a duration, and turn on its **user action** flag.
+
+**Values of each mode** (Meals ▶ Values of each meal mode, Expert): prebolus 1 and 2 **in units**, SMB size in percent, and the SMB interval. All meal modes share one **Meal-mode max basal**.
+
+⚠️ The prebolus is real insulin. Without new sensor readings the loop does not run, so the prebolus is not sent.</string>
+    <string name="manual_section_5_title">5. 📸 Meal Advisor (photo)</string>
+    <string name="manual_section_5_content">The Meal Advisor estimates the carbs of a meal from a photo, with an AI service (section 15).
+
+**How to use it:**
+1. Open AIMI settings ▶ **Meals** ▶ **AIMI Meal Advisor**, or the Meal Advisor tool on the dashboard.
+2. Choose the AI provider at the top. ⚠️ This changes the provider for **all** AIMI AI features.
+3. Tap **Analyze meal** and take a clear photo of the whole plate.
+4. Read the result: the foods found, the reasoning, the confidence and a warning about hidden carbs. You can correct the carbs.
+5. Tap **Log … g carbs and … U dose** to accept.
+
+**What happens when you accept:**
+• A carb entry is written.
+• On the next loop run AIMI gives an **automatic bolus**. It is based on the carbs and your carb ratio, minus most of your insulin on board, but at least a quarter of the meal insulin.
+• It also sets a higher temp basal (your Meal-mode max basal) for 30 minutes.
+• The Max IOB relief of section 2 can apply.
+
+An AI estimate can be wrong. Check the carbs before you accept. DeepSeek is a text model: photo analysis may not work with it, so choose another provider for photos.</string>
+    <string name="manual_section_6_title">6. 🍴 Help for meals (off by default)</string>
+    <string name="manual_section_6_content">These options help AIMI with meals. They are **off** when you install the app, and they can give **more insulin**.
+
+• **Help a meal you have declared**: a note that contains `anticip` keeps the basal up for a meal you announced.
+• **Treat a declared meal as meal evidence**: lets a declared meal open the early release of the dose floor.
+• **Meal-confirmed early release**: on a rise that looks like a meal you did not declare, lets the loop reach Max SMB and max basal early.
+• **Undeclared-meal COB estimation**: adds estimated carbs to the forecast when a meal was not entered. It acts on the temp basal only, never on an automatic bolus.
+
+Turn these on one at a time, with your care team, and watch the hours after a meal.</string>
+    <string name="manual_section_7_title">7. ⚡ Essential home and Boost</string>
+    <string name="manual_section_7_content">In the app settings, **Home screen** lets you choose the home: New skin dashboard (default), Overview, Dashboard V2, GLASS or **Essential**.
+
+**Boost** (Essential home only): pull the glucose shape up to start a Boost. For **60 minutes** it raises Max SMB in hyper, max basal and Autodrive max basal by the **Manual boost strength** (Dose limits, 30 % by default, 10 to 100 %). The AIMI target stays at 80 mg/dL at most. Max IOB and Max SMB do not change.
+
+Boost refuses to start when glucose is falling or below target, after a low in the last 75 minutes, during rebound protection, or when the loop is not closed. It stops by itself when glucose goes low.
+
+Boost gives **more insulin**. Use it only for a high that you understand, for example a meal you forgot to declare.</string>
+    <string name="manual_section_8_title">8. 🧠 What AIMI learns</string>
+    <string name="manual_section_8_content">**Reactivity learner:** watches lows, highs and variability, and slowly changes a global factor (**globalFactor**, between 0.5 and 1.5). It runs by itself.
+
+**Basal learner:** adapts the basal scale. Its state shows in the logs as **BASAL_GOV** with WARMUP, KEEP, HOLD_CONSERVATIVE or ALLOW_GENTLE_INCREASE.
+
+**Insulin action (PK/PD)** (card Insulin action learning, **off** by default): learns how long your insulin acts and when it peaks, starting from your profile insulin. The **PK/PD setup** screen has three tabs: Simple (presets), Advanced (comfort) and Expert (raw values).
+
+**What AIMI learned** (read only): shows the learned PK/PD values, the ISF in use, the state of the learning models, any active temporary protection, and the decision engines. Only its reset buttons change something, and they ask first.
+
+**AIMI ML** (Config Builder ▶ General, **off** by default): a separate learning plugin. It first collects data, then evaluates a model in silence. A model changes a dose only after it passed its checks **and** you turned on **Use the AIMI model**. On some builds the model engine is not included and the plugin says so.
+
+A learner needs days of clean data. Do not judge it after one day.</string>
+    <string name="manual_section_9_title">9. 🏃 Activity and body signals</string>
+    <string name="manual_section_9_content">**Steps and heart rate:** the **Steps &amp; Heart Rate Data Source** setting chooses where they come from: **Auto** (Wear OS watch, then Health Connect; default), Wear OS only, Health Connect only, or Disabled. On iPhone the source is **Apple Health**.
+
+**What AIMI does with them:**
+• **Effort/activity SMB protection** (on): after recent effort, SMBs are smaller.
+• **Exercise and activity** card: smaller SMBs and a lower basal ceiling during exercise.
+
+**Body signals (physio)** (off by default): uses sleep data, heart rate variability (HRV) and an unusual night heart rate. It can make AIMI give **less or more** insulin. It needs Health Connect or Apple Health access. An Oura token is optional.
+
+**Stress ISF floor** (off): when the watch shows stress, keeps the ISF at least at the profile value.
+
+Heart rate data can be late or missing. AIMI treats missing data as unknown, not as normal.</string>
+    <string name="manual_section_10_title">10. 🌙 Night</string>
+    <string name="manual_section_10_content">**Night growth resistance** (Night card): helps children and teens whose glucose rises at night because of growth hormone, between 22:00 and 06:00. If you never set this switch, your age decides: it is on under 18. The **Night growth support now** screen tells you why it is on or off. It learns its own thresholds.
+
+**Sleep mode:** a note with `sleep` starts it. The **sleep factor** (Expert, 60 % by default) changes the SMB size only while sleep mode is on, not at every night.
+
+The Night card also sets how often AIMI may give an SMB at night.</string>
+    <string name="manual_section_11_title">11. 🤒 Illness and special conditions</string>
+    <string name="manual_section_11_content">**AIMI Context** (off by default): you declare what is going on, with a preset button or a short text (the text needs an AI provider). There are presets such as Cardio, Strength, Yoga, Walking, Sick, Stress, Meal risk, Alcohol, Travel, Slow carb and Hypo recovery. A context changes the **SMB size** (between 50 % and 110 %), the time between SMBs, and can ask AIMI to prefer the basal. Open it from the AIMI settings or the dashboard.
+
+**Illness and inflammation** card (all off by default):
+• **T3c / Brittle Diabetes Mode**: basal first, no SMB. With it come a hyper basal floor (holds max basal while glucose stays at 160 mg/dL or more for 20 minutes), a **CFRD** mode for cystic fibrosis related diabetes, and a pulmonary exacerbation option that allows more insulin during a flare.
+• **Thyroid** (Basedow) and **Verneuil** (hidradenitis) settings.
+
+**Honeymoon mode** (Essentials, off): for people who still make some insulin. It is more careful: SMBs are smaller and less frequent below 170 mg/dL, they stop when glucose falls below 170, and the faster SMB rhythm for high glucose starts only above 180 mg/dL instead of 120. Whether you are in a honeymoon phase is a question for your care team.</string>
+    <string name="manual_section_12_title">12. ♀️ Women\'s health</string>
+    <string name="manual_section_12_content">**Women\'s cycle (WCycle)** (off by default): changes the basal and SMBs a little with the phase of the cycle. You set the day of the month the cycle starts, its average length and your contraception.
+For a 28-day cycle:
+• Menstruation (days 1 to 5): basal × 0.92.
+• Follicular (days 6 to 12): about neutral.
+• Ovulation (days 13 to 16): neutral, slightly less correction.
+• Luteal (days 17 to 28): basal × 1.25, SMB × 1.12.
+All effects stay inside a limit (by default 0.8 to 1.25). Hormonal contraception makes them smaller, and recent lows bring them back toward neutral. A learner adjusts them a little over time.
+
+**Endometriosis** (off): basal first, smaller SMBs. A **pain flare** raises the basal (+30 % by default, never more than +50 %) and lowers SMBs, and ends by itself after 4 hours. The effects stop below 85 mg/dL and pause between 85 and 110 mg/dL.
+
+**Pregnancy** (Essentials, off): from your due date (format yyyy-mm-dd) AIMI knows the week. It scales the basal, the ISF and the carb ratio: a little less insulin in the first trimester, then more up to about 1.8 × at week 36, then 1.7 ×. Pregnancy needs close follow-up by your care team.
+
+Your cycle settings stay on your phone.</string>
+    <string name="manual_section_13_title">13. 🛡️ Safety layers</string>
+    <string name="manual_section_13_content">**AI Decision Auditor** (Expert, **off** by default): a second opinion on each decision. A local check runs every time; the AI service is asked only when the risk is high (at most 12 times an hour). The answer can be **CONFIRM**, **SOFTEN** (smaller SMB, more time between SMBs) or **SHIFT_TO_TBR** (move from SMB to basal). It starts in **audit only** mode: it watches and logs, but changes nothing. The option **Auditor may adjust ISF and target** (off) can change them by up to 15 % for a short time, which can mean more insulin. The auditor report is on the dashboard.
+
+**Trajectory Guard** (Expert, **off** by default): looks at the last 90 minutes of glucose and sorts the shape: OPEN_DIVERGING, SLOW_DRIFT, CLOSING_CONVERGING, TIGHT_SPIRAL, STABLE_ORBIT, HOVERING or UNCERTAIN. It scales the Max SMB (from 0.3 × to 1.4 ×), the time between SMBs and the Max IOB.
+
+**Hypo Risk alarm:** an urgent alarm with the AAPS sound when glucose drops fast.
+
+**Safety alarms (SOS)** (off): sends a text message to up to two contacts when glucose stays very low. It does not change insulin. On iPhone it cannot send a text: it shows a loud alert on the phone.</string>
+    <string name="manual_section_14_title">14. 🧰 Tools</string>
+    <string name="manual_section_14_content">**AIMI Profile Advisor** (AIMI settings): looks at the last 10 days and suggests changes to basal, ISF, carb ratio and some AIMI settings. An AI service can add coaching text. Nothing changes until you confirm each change yourself.
+
+**Report for the doctor** (AIMI settings): glucose, insulin and events over 1 week to 3 months, compared with the period before: time in range, AGP, hypo risk by hour, meals, learning, technical health. Optional sections show lifestyle and body data (from Health Connect or Apple Health), the cycle phase and inflammatory conditions; they show numbers that happened at the same time and do not prove a cause. **Export PDF** makes a file for your doctor. An **AI interpretation** is possible (off by default, see section 15).
+
+**Settings audit:** shows which settings differ from what the app ships, who changed them (you, a slider or the loop, for example TPO), and lets you reset each one.
+
+**AIMI support package:** exports a ZIP for help with a problem. It contains training data and your running profile, which is **health data**. Share it only with people you trust.</string>
+    <string name="manual_section_15_title">15. 🔑 AI services and privacy</string>
+    <string name="manual_section_15_content">Several features use an AI service: Meal Advisor, Profile Advisor coaching, AIMI Context text, Auditor, TPO confirmation, body signals text and the report interpretation.
+
+**Providers:** OpenAI (default), Gemini, DeepSeek and Claude. You choose **one provider**, and every AI feature uses it. Each provider has its **own key**.
+
+**Where to enter keys:** AIMI settings ▶ **🤖 Assistant AI**. The key fields are at the **Expert** level. The same screen lets you choose the Claude model.
+
+**What is sent:** the data of the feature you use, for example the meal photo, or the numbers of the report. The report AI is off by default and only runs when you tap **Ask the AI**. Cycle and inflammatory disease numbers are sent only if you also turn on **Include cycle and inflammatory disease data in the AI analysis**. An AI answer that gives treatment advice is hidden.
+
+You pay the AI provider for its use. An AI can be wrong: never accept a dose or a change only because an AI suggested it.</string>
+    <string name="manual_section_16_title">16. 🎨 Display and iPhone</string>
+    <string name="manual_section_16_content">**Style:** in the app settings you choose **Glass** (default, see-through cards on a soft coloured background) or **Classic**. Light or dark follows the dark mode setting. Dose and confirmation dialogs are always fully opaque.
+
+**Home screen:** see section 7.
+
+**On iPhone:**
+• Steps, heart rate and sleep come from **Apple Health** (menu **Apple Health access**). After your first answer, you change access in the Health app.
+• There is no Wear OS watch source.
+• SOS cannot send a text message.
+• In the Profile Advisor, the OREF risk scores are not available.
+• AIMI ML depends on the build.</string>
+    <string name="manual_section_17_title">17. 🔧 Troubleshooting</string>
+    <string name="manual_section_17_content">**Read the reason first.** The loop result shows why AIMI did what it did. Useful markers: **globalFactor** (reactivity), **BASAL_GOV** (basal learner), **MAXIOB_RELIEF** and **MEAL_DEBRIDAGE_MAXIOB** (insulin above your Max IOB, section 2).
+
+**No SMB is given:** check that SMB is allowed, that a mode such as T3C (basal first) is not on, that a context, TPO, effort protection or honeymoon mode is not making SMBs smaller, and that the sensor sends readings.
+
+**More insulin than you expected:** check Autodrive, HTR, an active meal mode, a Meal Advisor confirmation and a Boost. The Settings audit shows values changed by the loop.
+
+**A setting does not seem to count:** the AAPS simple mode may be on; the Settings audit says so.
+
+**AI feature does not answer:** check the provider and its key in **🤖 Assistant AI**, and your internet connection.
+
+**For help:** export the **AIMI support package** and share it only with a person you trust. Data files are in the AAPS folder, for example `oapsaimi2_records.csv` and `oapsaimi_pkpd_records.csv`.
+
+If glucose behaves in a way you do not understand, open the loop and talk to your care team.</string>
+
+    <!-- CGM warm-up and second sensor rows in the Overview status card -->
+    <string name="overview_cgm_warmup_label">Warm-up</string>
+    <string name="overview_cgm_warmup_waiting" comment="Shown in the warm-up row when the time left is not known yet">Waiting</string>
+    <string name="overview_second_sensor_label" comment="A second CGM sensor that warms up next to the one in use, before the loop switches to it">Pre-soak sensor</string>
+    <string name="overview_second_sensor_warmup">Warming up</string>
+    <string name="overview_second_sensor_ready_in" comment="%1$s=whole hours before the pre-soak sensor may be used by the loop, with its unit. Example: Ready in 8 h">Ready in %1$s</string>
+    <string name="overview_second_sensor_waiting_readings">Waiting for readings</string>
+    <string name="overview_second_sensor_ready">Ready to switch</string>
+    <string name="overview_second_sensor_readings" comment="%1$d=number of valid glucose readings the pre-soak sensor has sent so far. Example: Readings: 12">Readings: %1$d</string>
+    <string name="overview_second_sensor_switch" comment="Button: the loop uses the pre-soak sensor from now on">Switch</string>
+    <string name="overview_second_sensor_switch_confirm">Use the pre-soak sensor for the loop from now on? The loop stops using the sensor it uses now.</string>
+    <string name="overview_second_sensor_switch_ok">The loop now uses the pre-soak sensor.</string>
+    <string name="overview_second_sensor_switch_ok_calibration_failed">Calibrations you entered for the old sensor could not be removed, so they may still be used for the pre-soak sensor. Check your calibrations.</string>
+    <string name="overview_second_sensor_switch_ok_connect_failed">The loop now uses the pre-soak sensor, but the connection to it could not be started. Keep the phone near the sensor and open the sensor status screen to check that readings come in.</string>
+    <string name="overview_second_sensor_switch_ok_sensor_unknown">The switch was made, but a step after it failed and the sensor in use could not be read back. Open the sensor status screen and check which sensor is in use.</string>
+    <string name="overview_second_sensor_switch_refused_absent">There is no pre-soak sensor to switch to. Nothing was changed.</string>
+    <string name="overview_second_sensor_switch_refused_not_settled">The pre-soak sensor has not settled long enough yet. Nothing was changed.</string>
+    <string name="overview_second_sensor_switch_refused_no_readings">The pre-soak sensor has not sent enough valid readings yet. Nothing was changed.</string>
+    <string name="overview_second_sensor_switch_refused_loop_busy">The loop is busy right now. Nothing was changed. Try again in a moment.</string>
+    <string name="overview_second_sensor_switch_refused_no_recent_reading">The pre-soak sensor has not sent a reading in the last minutes. Nothing was changed. Wait for its next reading and try again.</string>
+    <string name="overview_second_sensor_switch_refused_sensor_failed">The pre-soak sensor has failed or its session is over. Nothing was changed.</string>
+    <string name="overview_second_sensor_switch_error">Something went wrong during the switch. Open the sensor status screen and check which sensor is in use.</string>
+
+    <!-- Dashboard skin Essential -->
+    <string name="essential_forecast_value" comment="%1$s = forecast glucose with its unit. Example: ≈ 175 mg/dL">≈ %1$s</string>
+    <string name="essential_forecast_label" comment="Label under the forecast value. %1$s = low end, %2$s = high end of the likely range, glucose numbers without the unit. Example: In 30 min (150–200)">In 30 min (%1$s–%2$s)</string>
+    <string name="essential_forecast_label_no_range">In 30 min</string>
+    <string name="essential_iob">IOB</string>
+    <string name="essential_basal_temp">Basal</string>
+    <string name="essential_target">Target</string>
+    <string name="essential_target_loop" comment="%1$s=target of the profile or temp target, %2$s=target the loop really uses now, both with unit. Example: 100 mg/dL (loop uses 70 mg/dL)">%1$s (loop uses %2$s)</string>
+    <string name="essential_tir" comment="%1$s=percent of time in range, already formatted. Example: 90">TIR %1$s %%</string>
+    <string name="essential_tir_delta" comment="%1$s=signed change in points against yesterday. Example: -9">%1$s vs yesterday</string>
+    <string name="essential_activity" comment="%1$s=steps today, %2$s=heart rate with unit. Example: 7632 · 71 bpm">%1$s · %2$s</string>
+    <string name="essential_no_glucose">No recent glucose</string>
+    <string name="essential_boost_pull_up">Pull the shape up to boost</string>
+    <string name="essential_boost_release_start">Release to start the boost</string>
+    <string name="essential_boost_pull_down">Pull the shape down to cancel the boost</string>
+    <string name="essential_boost_release_cancel">Release to cancel the boost</string>
+    <string name="essential_boost_active" comment="%1$d=minutes left. Example: Boost on, 42 min left">Boost on, %1$d min left</string>
+    <string name="essential_pregnancy_week" comment="Short line on the Essential home. %1$d=week of pregnancy. Example: Pregnancy · week 24">Pregnancy · week %1$d</string>
+    <string name="essential_pregnancy_not_applied">Pregnancy mode is on but not applied. See the AIMI settings.</string>
+    <string name="essential_pregnancy_title">Pregnancy</string>
+    <string name="essential_pregnancy_detail" comment="%1$d=week of pregnancy, %2$s=factor on the insulin need. Example: Week 24, insulin need ×1.35">Week %1$d, insulin need ×%2$s</string>
+    <string name="essential_pregnancy_not_applied_short">Not applied, see the AIMI settings</string>
+    <string name="essential_boost_active_target" comment="%1$d=minutes left, %2$s=target the loop uses now, with unit. Example: Boost on, 42 min left · target 80 mg/dL">Boost on, %1$d min left · target %2$s</string>
+    <string name="essential_boost_title">Boost</string>
+    <string name="essential_boost_explain" comment="%1$d=the boost strength in percent. Example: 30">For 60 minutes: raises max SMB in hyper, max basal and the Autodrive max basal by %1$d percent of your values at most, and keeps the AIMI target at 80 mg/dL at most. Your values come back by themselves. It stops early if glucose goes under 65 mg/dL.</string>
+    <string name="essential_boost_strength">Strength of the next boost</string>
+    <string name="essential_boost_percent" comment="%1$d=the boost strength in percent. Example: 30 %">%1$d %%</string>
+    <string name="essential_boost_less">Less</string>
+    <string name="essential_boost_more">More</string>
+    <string name="essential_boost_start">Start boost</string>
+    <string name="essential_boost_cancel">Cancel boost</string>
+    <string name="essential_boost_started" comment="%1$d=minutes. Example: Boost started for 60 min">Boost started for %1$d min</string>
+    <string name="essential_boost_cancelled">Boost cancelled</string>
+    <string name="essential_boost_not_started">Boost not started</string>
+    <string name="essential_boost_reason_not_aimi">Boost unavailable: AIMI is not the active algorithm.</string>
+    <string name="essential_boost_reason_loop">Boost unavailable: the loop is not closed.</string>
+    <string name="essential_boost_reason_no_tick">Boost unavailable: AIMI has not run in the last 10 minutes.</string>
+    <string name="essential_boost_reason_below_target">Boost unavailable: glucose is under the target.</string>
+    <string name="essential_boost_reason_falling">Boost unavailable: glucose is falling.</string>
+    <string name="essential_boost_reason_recent_low">Boost unavailable: there was a low in the last 75 minutes.</string>
+    <string name="essential_boost_reason_rebound">Boost unavailable: AIMI is protecting a rebound after a low.</string>
+    <string name="essential_boost_reason_already">A boost is already running.</string>
+    <string name="essential_boost_reason_at_limit">Boost unavailable: your max values are already at their limits.</string>
+    <string name="essential_readout_time">Time</string>
+    <string name="essential_readout_bg">Glucose</string>
+    <string name="essential_readout_basal">Basal</string>
+    <string name="essential_readout_smb">SMB</string>
+    <string name="essential_no_smb">no SMB</string>
+    <string name="essential_readout_description" comment="Screen reader text for the chart cursor. %1$s=time, %2$s=glucose with unit, %3$s=basal rate with unit, %4$s=SMB with unit or no SMB. Example: 14:30, glucose 112 mg/dL, basal 0.85 U/h, no SMB">%1$s, glucose %2$s, basal %3$s, %4$s</string>
+    <string name="essential_recent_decisions">Recent decisions</string>
+    <string name="essential_insulin_on_board">Insulin on board</string>
+    <string name="essential_devices">Pump and sensor</string>
+    <string name="essential_age_insulin">Insulin</string>
+    <string name="essential_age_cannula">Patch or cannula</string>
+    <string name="essential_age_sensor">Sensor</string>
+    <string name="essential_age_battery">Battery</string>
+    <string name="essential_reservoir">Reservoir</string>
+    <string name="essential_pump_battery">Pump battery</string>
+    <string name="essential_context_used" comment="Screen reader text of the small context dot by the glucose shape. %1$s=the declared context, %2$s=the time it ends. Example: Sport, used by the loop until 18:30">%1$s, used by the loop until %2$s</string>
+    <string name="essential_context_declared" comment="Screen reader text of the small context dot by the glucose shape, when the loop does not use the context. %1$s=the declared context. Example: Travel, not used by the loop now">%1$s, not used by the loop now</string>
+    <string name="essential_context_more" comment="%1$s=the main declared context, %2$d=how many other contexts are active. Example: Sport +1">%1$s +%2$d</string>
+    <string name="essential_context_hypo_recovery">Hypo recovery</string>
+    <string name="essential_context_illness">Illness</string>
+    <string name="essential_context_activity">Sport</string>
+    <string name="essential_context_alcohol">Alcohol</string>
+    <string name="essential_context_stress">Stress</string>
+    <string name="essential_context_meal_risk">Meal risk</string>
+    <string name="essential_context_slow_carb_meal">Slow carb meal</string>
+    <string name="essential_context_travel">Travel</string>
+    <string name="essential_context_cycle">Cycle</string>
+    <string name="essential_context_custom">Custom context</string>
+    <string name="essential_tools_long_press_hint">Tip: a long press on the glucose shape opens these tools too.</string>
+    <string name="essential_mood_stable">In range and stable</string>
+    <string name="essential_mood_rising">Rising</string>
+    <string name="essential_mood_falling">Falling</string>
+    <string name="essential_mood_hyper">Above range</string>
+    <string name="essential_mood_hypo">Below range, act now</string>
+    <string name="essential_mood_trajectory_hyper">Heading above range</string>
+    <string name="essential_mood_trajectory_hypo">Heading below range</string>
+    <string name="essential_mood_no_data">No recent glucose</string>
+    <string name="essential_shape_description" comment="Screen reader text. %1$s=glucose with unit, %2$s=situation. Example: Glucose 168 mg/dL, Rising">Glucose %1$s, %2$s</string>
+    <string name="essential_previous_step">Earlier</string>
+    <string name="essential_next_step">Later</string>
+    <string name="essential_delta_per_5min" comment="%1$s=glucose change with its sign, average per 5 minutes. Example: +1 in 5 min">%1$s in 5 min</string>
+    <string name="essential_chart_title" comment="Title of the chart card. %1$d=number of hours shown. Example: Last 3 h">Last %1$d h</string>
+    <string name="essential_gauge_title" comment="Label of the gauge under the glucose shape, which fills while the user pulls the shape">Pull the shape</string>
+    <string name="essential_gauge_boost" comment="Short label: pulling the shape up starts the boost">↑ Boost</string>
+    <string name="essential_gauge_cancel" comment="Short label: pulling the shape down cancels the running boost">↓ Cancel boost</string>
+    <string name="essential_hint_going_down">Glucose is low or going down: no boost.</string>
+    <string name="essential_hint_boost_later">A boost is offered when glucose heads high.</string>
+    <string name="essential_activity_title">Activity</string>
+    <string name="essential_maintenance_label" comment="Shown when the user taps the small maintenance dot by the glucose shape. %1$s=what is due (Sensor, Patch or cannula, Insulin, Reservoir, Battery), %2$s=its age, or what is left (insulin in the reservoir, battery charge), as the status lights show it. Examples: Sensor: 9d 18h, Reservoir: 12 U">%1$s: %2$s</string>
+    <string name="configuration_more_plugins" comment="Small button in Configuration, after the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
+
+</resources>
