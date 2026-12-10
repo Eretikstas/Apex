@@ -41,9 +41,12 @@ enum class DoseStepSize(private val entries: Array<DoseStepSizeEntry>) {
             DoseStepSizeEntry(15.0, 40.0, 0.5)
         )
     ),
+    // Apex v4 driver (russoturisto2026-create/aaps-apex-driver): the same steps as ATC3.
     Apex(
         arrayOf(
-            DoseStepSizeEntry(0.0, Double.MAX_VALUE, 0.05)
+            DoseStepSizeEntry(0.0, 1.0, 0.025),
+            DoseStepSizeEntry(1.0, 2.0, 0.05),
+            DoseStepSizeEntry(2.0, Double.MAX_VALUE, 0.1)
         )
     ),
     // ATC3: what the pump can deliver whole, for a bolus and a basal rate alike: 0.025 U below

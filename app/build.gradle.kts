@@ -224,10 +224,9 @@ dependencies {
     // app.aaps.pump.medtrum.extension.BoolExtensionKt... is defined multiple times". It is gone -
     // :pump:medtrum is multiplatform itself now and holds the one copy in commonMain, which is
     // also what the iOS driver links. Nothing to exclude any more.
-    //  - :pump:apex is fork WIP (in settings.gradle but was never wired into app dependencies). The
-    //    driver compiles, but it has never been tested with a real pump, so it stays out of the app
-    //    and no user can select it - the same as on dev_OAPSAIMI.
-    val pumpExclusions = setOf(":pump:virtual", ":pump:apex", ":pump:atc3-emulator")
+    //  - :pump:apex is the Apex v4 driver (russoturisto2026-create, vendored, see pump/apex/UPSTREAM.md).
+    //    It replaces our ATC3 driver in the app (user 21.11); :pump:atc3 stays only for its tests.
+    val pumpExclusions = setOf(":pump:virtual", ":pump:atc3-emulator", ":pump:atc3")
     rootProject.subprojects
         .filter { it.path.startsWith(":pump:") && it.path !in pumpExclusions && it.buildFile.exists() }
         .forEach { pump ->

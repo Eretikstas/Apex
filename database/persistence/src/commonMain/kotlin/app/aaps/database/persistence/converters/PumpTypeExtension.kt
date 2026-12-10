@@ -45,7 +45,7 @@ fun InterfaceIDs.PumpType.fromDb(): PumpType =
         InterfaceIDs.PumpType.CACHE                       -> PumpType.CACHE
         InterfaceIDs.PumpType.EQUIL                       -> PumpType.EQUIL
         InterfaceIDs.PumpType.CARELEVO                    -> PumpType.CAREMEDI_CARELEVO
-        InterfaceIDs.PumpType.APEX                        -> PumpType.APEX_TRUCARE_III
+        InterfaceIDs.PumpType.APEX                        -> PumpType.APEX
         InterfaceIDs.PumpType.ATC3                        -> PumpType.ATC3
     }
 
@@ -91,7 +91,7 @@ fun PumpType.toDb(): InterfaceIDs.PumpType =
         PumpType.CACHE                     -> InterfaceIDs.PumpType.CACHE
         PumpType.EQUIL                     -> InterfaceIDs.PumpType.EQUIL
         PumpType.CAREMEDI_CARELEVO         -> InterfaceIDs.PumpType.CARELEVO
-        PumpType.APEX_TRUCARE_III          -> InterfaceIDs.PumpType.APEX
+        PumpType.APEX                      -> InterfaceIDs.PumpType.APEX
         PumpType.ATC3                      -> InterfaceIDs.PumpType.ATC3
 
     }
