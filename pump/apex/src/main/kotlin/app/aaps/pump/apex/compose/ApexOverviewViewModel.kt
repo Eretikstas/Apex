@@ -1,5 +1,6 @@
 package app.aaps.pump.apex.compose
 
+import app.aaps.core.data.time.SystemTimeZone
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.runtime.Immutable
@@ -155,7 +156,7 @@ class ApexOverviewViewModel(
     /** The AAPS rows up to the moment of [point], against the pump's count read at it. */
     private suspend fun countDay(point: ApexPumpState.ReconcilePoint) {
         if (_dayTable.value?.atMs == point.atMs) return
-        val fromMs = point.fromMs ?: MidnightTime.calc(point.atMs)
+        val fromMs = point.fromMs ?: MidnightTime.before(point.atMs, SystemTimeZone.current())
         val aaps = aapsToday.count(point.atMs, fromMs) ?: return
         _dayTable.value = DayTable(
             atMs = point.atMs,

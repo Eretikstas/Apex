@@ -1,5 +1,6 @@
 package app.aaps.pump.apex.pulse
 
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpSync
@@ -150,7 +151,7 @@ class HeartbeatTick(
         } else {
             DayWindow.Count.ofTotal(picture.heartbeatAtMs, picture.status.status.clockSeconds, offsetMs, counter)
         }
-        return pumpState.dayWindow.move(count, store.clock(serial)?.writtenAtMs, MidnightTime.calc(picture.heartbeatAtMs))
+        return pumpState.dayWindow.move(count, store.clock(serial)?.writtenAtMs, MidnightTime.before(picture.heartbeatAtMs, SystemTimeZone.current()))
     }
 
     /** The newest bolus record: of the journal read at this heartbeat, or of the copy kept when it was not read. */
