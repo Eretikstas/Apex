@@ -1,22 +1,29 @@
-# App CI run 48834860727
+# App CI run 48835768092
 
-- Link: https://github.com/Eretikstas/Apex/actions/runs/48834860727
-- Branch `autoisf-atc3-401`, commit `0fc9aeec`, event `workflow_dispatch`, started 2026-12-11T17:18:59Z
+- Link: https://github.com/Eretikstas/Apex/actions/runs/48835768092
+- Branch `autoisf-atc3-401`, commit `f02f0bb3`, event `workflow_dispatch`, started 2026-12-11T17:23:48Z
 - Result: **FAILURE: driver**
 
 ## Job `driver`: failure
-- Failed steps: Apex v4 driver (the driver of the app now) and its tests, Compile the driver, Core change tests (temporary basal safeguard), Native Sibionics source tests (and the new SourceSensor entry), Ring overview tests (and the preference key list), Build the app, Bench APK (own package info.nightscout.androidaps.bench, installs next to AAPS)
+- Failed steps: Apex v4 driver (the driver of the app now) and its tests, Compile the driver, Native Sibionics source tests (and the new SourceSensor entry), Ring overview tests (and the preference key list), Build the app, Bench APK (own package info.nightscout.androidaps.bench, installs next to AAPS)
 
 ```text
-e: file:///home/runner/work/Apex/Apex/pump/atc3/build.gradle.kts:27:45: Unresolved reference 'tooling' on receiver of type 'LibrariesForLibs.AndroidxComposeUiLibraryAccessors'.
-e: file:///home/runner/work/Apex/Apex/pump/atc3/build.gradle.kts:28:50: Unresolved reference 'tooling' on receiver of type 'LibrariesForLibs.AndroidxComposeUiLibraryAccessors'.
+> Task :core:interfaces:packageAndroidMainResources FAILED
+> Task :core:keys:packageAndroidMainResources FAILED
+> Task :implementation:packageAndroidMainResources FAILED
+> Task :core:ui:packageAndroidMainResources FAILED
+> Task :plugins:aps:packageAndroidMainResources FAILED
 * What went wrong:
-BUILD FAILED in 2m 28s
-BUILD FAILED in 4s
-BUILD FAILED in 3s
+BUILD FAILED in 4m 6s
+BUILD FAILED in 6s
+BUILD FAILED in 15s
+> Task :plugins:sync:packageAndroidMainResources FAILED
+> Task :ui:packageAndroidMainResources FAILED
+BUILD FAILED in 10s
+BUILD FAILED in 20s
 ```
 
 ## Job `emulator`: skipped
 
 ## Artifacts (download from the run page)
-- `autoisf-atc3-test-reports` (5 KB)
+- `autoisf-atc3-test-reports` (14 KB)
