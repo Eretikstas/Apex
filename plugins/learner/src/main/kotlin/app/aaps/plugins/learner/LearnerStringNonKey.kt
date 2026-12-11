@@ -16,4 +16,7 @@ enum class LearnerStringNonKey(
 
     /** The state of the live AIMI basal learner (`AimiBasalLearner.state`). Not exportable, as [State]. */
     AimiBasalState("learner_aimi_basal_state", ""),
+
+    /** "1" once the learner was put on the quick launch toolbar (`LearnerQuickLaunch`), so it is done only once. */
+    QuickLaunchAdded("learner_quick_launch_added", ""),
 }

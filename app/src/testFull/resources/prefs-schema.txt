@@ -308,6 +308,7 @@ learner_aimi_basal_multiplier|DoubleNonKey|true
 learner_aimi_basal_state|LearnerStringNonKey|false
 learner_aimi_basal|BooleanKey|true
 learner_aimi_peak_dia|BooleanKey|true
+learner_quick_launch_added|LearnerStringNonKey|false
 learner_state|LearnerStringNonKey|false
 lgsThreshold|UnitDoubleKey|true
 local_profile_data|StringNonKey|true

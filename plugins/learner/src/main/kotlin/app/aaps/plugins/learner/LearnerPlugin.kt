@@ -20,6 +20,7 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.DoubleKey
+import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.icons.IcStats
@@ -118,9 +119,17 @@ class LearnerPlugin(
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
 
+    /** Our addition (user 11.12): the learner on the main screen toolbar, once per phone. */
+    private fun addToQuickLaunchOnce() {
+        if (prefs.get(LearnerStringNonKey.QuickLaunchAdded).isNotEmpty()) return
+        LearnerQuickLaunch.withLearner(prefs.get(StringNonKey.QuickLaunchActions))?.let { prefs.put(StringNonKey.QuickLaunchActions, it) }
+        prefs.put(LearnerStringNonKey.QuickLaunchAdded, "1")
+    }
+
     override suspend fun onStart() {
         super.onStart()
         refresh()
+        runCatching { addToQuickLaunchOnce() }.onFailure { aapsLogger.error(LTag.APS, "Learner: quick launch entry failed", it) }
         ticker?.cancel()
         ticker = scope.launch {
             while (isActive) {
