@@ -7,4 +7,6 @@ enum class DoubleNonKey(
     override val defaultValue: Double,
 ) : DoubleNonPreferenceKey {
 
+    /** Our addition (docs/OUR_CHANGES.md): the last multiplier of the live AIMI basal learner, read by AutoISF. */
+    LearnerAimiBasalMultiplier("learner_aimi_basal_multiplier", 1.0),
 }

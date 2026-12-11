@@ -46,6 +46,7 @@ import app.aaps.core.data.model.SC
 import app.aaps.core.interfaces.automation.AutomationStateInterface
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.DoubleKey
+import app.aaps.core.keys.DoubleNonKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.KeysStrings
 import app.aaps.core.keys.LongNonKey
@@ -155,6 +156,19 @@ open class OpenAPSAutoISFPlugin(
     private val exerciseMode; get() = SMBDefaults.exercise_mode
     private val highTemptargetRaisesSensitivity; get() = preferences.get(BooleanKey.ApsAutoIsfHighTtRaisesSens)
     /** The steps the phone counted, in the form the activity monitor uses. */
+    /**
+     * Our addition (docs/OUR_CHANGES.md): the multiplier of the live AIMI basal learner (written by the learner every
+     * 5 minutes). 1.0 when the switch is off or the value is older than 15 minutes (the learner stopped). Kept between
+     * 0.70 (the AIMI floor) and the user's highest multiplier.
+     */
+    private fun aimiBasalMultiplier(): Double {
+        if (!preferences.get(BooleanKey.LearnerAimiBasal)) return 1.0
+        if (dateUtil.now() - preferences.get(LongNonKey.LearnerAimiBasalAt) > AIMI_BASAL_MAX_AGE_MS) return 1.0
+        val value = preferences.get(DoubleNonKey.LearnerAimiBasalMultiplier)
+        if (!value.isFinite()) return 1.0
+        return value.coerceIn(AIMI_BASAL_FLOOR, preferences.get(DoubleKey.LearnerAimiBasalMax).coerceAtLeast(1.0))
+    }
+
     private fun phoneSteps() = MonitorSteps(
         last5 = StepService.getRecentStepCount5Min(),
         before5 = StepService.getRecentStepCount10Min(),
@@ -359,7 +373,8 @@ open class OpenAPSAutoISFPlugin(
             smb_max_range_extension = smbMaxRangeExtension,
             enableSMB_EvenOn_OddOff_always = enableSMB_EvenOn_OddOff_always,
             iob_threshold_percent = iobThresholdPercent,
-            profile_percentage = profile_percentage
+            profile_percentage = profile_percentage,
+            aimi_basal_multiplier = aimiBasalMultiplier()
         )
 
         // Refuse to run the algorithm with degenerate ISF inputs — division by these would produce NaN/Infinity in
@@ -1135,3 +1150,9 @@ open class OpenAPSAutoISFPlugin(
     )
 
 }
+
+/** The live AIMI basal learner: its value is used only when it is newer than this. */
+private const val AIMI_BASAL_MAX_AGE_MS = 15 * 60_000L
+
+/** The lowest AIMI basal multiplier (the AIMI floor). */
+private const val AIMI_BASAL_FLOOR = 0.70

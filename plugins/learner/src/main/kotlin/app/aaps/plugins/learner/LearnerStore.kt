@@ -101,6 +101,25 @@ class LearnerStore(private val preferences: Preferences) {
         }
         set(value) = edit { if (value == null) remove(KEY_LAST_DURA) else put(KEY_LAST_DURA, "${value.first}|${value.second}") }
 
+    /** The last peak / DIA card (report only), for the screen. */
+    var lastPeakDia: PeakDiaResult?
+        get() = read().optJSONObject(KEY_LAST_PEAK_DIA)?.let { o ->
+            runCatching {
+                PeakDiaResult(
+                    o.getDouble("peak"), o.getDouble("dia"), o.getDouble("profilePeak"), o.getDouble("profileDia"),
+                    o.getLong("accepted"), o.getInt("clean"), o.getInt("total")
+                )
+            }.getOrNull()
+        }
+        set(value) = edit {
+            if (value == null) remove(KEY_LAST_PEAK_DIA)
+            else put(
+                KEY_LAST_PEAK_DIA,
+                JSONObject().put("peak", value.peakMin).put("dia", value.diaH).put("profilePeak", value.profilePeakMin)
+                    .put("profileDia", value.profileDiaH).put("accepted", value.accepted).put("clean", value.cleanSteps).put("total", value.totalSteps)
+            )
+        }
+
     /** The hours of the last card, for the screen: "need|source|windows" per hour. */
     var lastHours: List<HourResult>
         get() = read().optString(KEY_HOURS).ifEmpty { null }?.split(';')?.mapNotNull { row ->
@@ -151,6 +170,7 @@ class LearnerStore(private val preferences: Preferences) {
         const val KEY_LAST_APPLIED = "last_applied_at"
         const val KEY_DURA = "dura_proposal"
         const val KEY_LAST_DURA = "last_dura"
+        const val KEY_LAST_PEAK_DIA = "last_peak_dia"
         const val KEY_PCT = "pct_proposal"
         const val KEY_LAST_PCT = "last_pct"
         const val KEY_PCT_DAY = "pct_day"

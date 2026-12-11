@@ -56,4 +56,19 @@
     <string name="learner_pct_applied">Applied: the profile runs with the new percentage.</string>
     <string name="learner_pct_changed">The percentage was changed after the check. The proposal is dropped.</string>
     <string name="learner_switch_note_pct">Learner: profile percentage</string>
+    <string name="learner_peak_dia_title">Insulin peak and DIA (report only)</string>
+    <string name="learner_peak_dia_peak" comment="%1$.0f=learned peak in minutes, %2$.0f=peak in the profile in minutes. Example: 42 min (profile 35 min)">Peak: %1$.0f min (profile %2$.0f min)</string>
+    <string name="learner_peak_dia_dia" comment="%1$.1f=learned DIA in hours, %2$.1f=DIA in the profile in hours. Example: 5.3 h (profile 5.0 h)">DIA: %1$.1f h (profile %2$.1f h)</string>
+    <string name="learner_peak_dia_steps" comment="%1$d=learning steps taken, %2$d=clean 5 minute steps, %3$d=all 5 minute steps">Learning steps: %1$d, clean 5 min steps: %2$d of %3$d</string>
+    <string name="learner_peak_dia_look">The learned curve is far from the profile. Worth a look; the learner changes nothing itself.</string>
+    <string name="learner_peak_dia_none">No card yet: it runs with the basal card.</string>
+    <string name="learner_peak_dia_rule">The AIMI peak and DIA learner, run over the last 14 days. It learns only in clean windows: no meal in the last 3 h (4 h after a big one), no rise, glucose not rising, insulin on board at least 0.3 U. It starts from the profile and is pulled back to it.</string>
+    <string name="learner_aimi_basal_title">AIMI basal learner (live)</string>
+    <string name="learner_aimi_basal_used" comment="%1$.2f=basal multiplier AutoISF uses now. Example: 0.95">AutoISF basal now ×%1$.2f</string>
+    <string name="learner_aimi_basal_scales" comment="%1$.2f=short term, %2$.2f=medium term, %3$.2f=long term, %4$.2f=combined multiplier">30 min ×%1$.2f, 6 h ×%2$.2f, 24 h ×%3$.2f, together ×%4$.2f</string>
+    <string name="learner_aimi_basal_at" comment="%1$s=date and time">Last update: %1$s</string>
+    <string name="learner_aimi_basal_max" comment="%1$.1f=highest multiplier. Example: 1.2">Highest multiplier: ×%1$.1f</string>
+    <string name="learner_aimi_basal_rule">AIMI rules, unchanged: every 30 min from the glucose trend of 2 h, every 6 h from the level of 24 h, once a day from the TDD of 7/30 days and the night glucose. A low cuts it by 10 % and the next 3 h do not teach it; an hour over 10 mmol/L raises it by 10 %. Never under ×0.70. AutoISF uses it like autosens; the max basal and max IOB limits stay.</string>
+    <string name="learner_aimi_basal_confirm" comment="%1$.1f=highest multiplier. Example: 1.2">AutoISF will change the basal by the AIMI basal learner by itself, up to ×%1$.1f. More insulin is possible. Test on the bench first. Turn on?</string>
+    <string name="learner_aimi_basal_turn_on">Turn on</string>
 </resources>

@@ -20,6 +20,9 @@ enum class LongNonKey(
      * history, or accept a stretch that belongs to a different one.
      */
     ActivePumpChangeTimestamp("active_pump_change_timestamp", 0L, exportable = false),
+
+    /** Our addition (docs/OUR_CHANGES.md): when the live AIMI basal learner last wrote its multiplier. AutoISF ignores an old one. */
+    LearnerAimiBasalAt("learner_aimi_basal_at", 0L, exportable = false),
     AppStart("app_start_time", 0L),
     LastCleanupRun("last_cleanup_run", 0L),
     /**

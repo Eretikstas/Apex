@@ -449,4 +449,7 @@
     <string name="pref_title_ring_dark_to">Ring screen dark until (hour)</string>
     <string name="pref_title_ring_show_graphs">Graphs under the ring</string>
     <string name="pref_summary_ring_show_graphs">Off: the ring screen shows only the ring, the prediction tile and why, no big graphs below. The prediction tile works the same.</string>
+    <string name="pref_title_learner_aimi_basal">AIMI basal learner (live)</string>
+    <string name="pref_summary_learner_aimi_basal">AutoISF multiplies the basal by the AIMI basal learner (30 min, 6 h and 24 h steps), between 0.70 and the highest multiplier. More insulin is possible: bench first.</string>
+    <string name="pref_title_learner_aimi_basal_max">AIMI basal learner: highest multiplier</string>
 </resources>

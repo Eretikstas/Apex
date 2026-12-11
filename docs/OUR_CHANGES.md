@@ -66,6 +66,11 @@ the tests named next to it.
 | `.github/workflows/*` | blaqone workflows removed on this branch | - |
 | `plugins/sync/.../nsclientV3/NSClientV3Plugin.kt`, `.../ws/WorkManagerNsLoadExecutor.kt` | taken from official AAPS dev 7797fc9 (queued upload runs again in every start) and c55936a (a 410 answer no longer blocks the upload: boluses stuck until a restart, seen 09-10.12); drop when blaqone has them | `NSClientV3PluginTest`, `WorkManagerNsLoadExecutor` tests |
 | `lab-signing/debug.keystore.enc` + CI step | a fixed debug key (encrypted with AIMI_REPLAY_KEY), so a new test APK installs over the old one | - |
+| `core/keys/.../BooleanKey.kt`, `DoubleKey.kt`, `DoubleNonKey.kt`, `LongNonKey.kt` | `LearnerAimiBasal` (switch, off), `LearnerAimiBasalMax` (1.2), `LearnerAimiBasalMultiplier`, `LearnerAimiBasalAt`: the live AIMI basal learner | `prefs-schema.txt` |
+| `core/interfaces/.../aps/OapsProfileAutoIsf.kt` | `aimi_basal_multiplier` (default 1.0) | AutoISF tests |
+| `plugins/aps/.../openAPSAutoISF/OpenAPSAutoISFPlugin.kt`, `DetermineBasalAutoISF.kt` | AutoISF multiplies its basal by the AIMI basal learner like autosens (only when the switch is on and the value is under 15 min old; 0.70..max; never above 1.0 in exercise mode) | `AimiBasalLearnerTest` (rules) |
+| `plugins/learner/.../aimi/AimiBasalLearner.kt` (new) | AIMI `learning/BasalLearner.kt` (447262b05), rules unchanged | `AimiBasalLearnerTest` |
+| `plugins/learner/.../pkpd/*` (new) | AIMI `pkpd/AdaptivePkPdEstimator.kt`, `PkPdCore.kt`, `PkpdLearningWindowGate.kt`, `CleanPostBolusWindow.kt` (447262b05); estimator takes the ISF from its config instead of a global | `PeakDiaCardEngineTest` |
 
 ## Rules
 - New features (learner, Sibionics source, ring, translation) go into new modules. A change in a blaqone

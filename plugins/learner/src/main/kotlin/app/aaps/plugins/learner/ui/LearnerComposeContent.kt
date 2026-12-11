@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +39,7 @@ import app.aaps.plugins.learner.LearnerPlugin.Status
 import app.aaps.plugins.learner.HourSource
 import app.aaps.plugins.learner.LearnerPlugin
 import app.aaps.plugins.learner.R
+import app.aaps.plugins.learner.aimi.AimiBasalStatus
 
 /** The learner's screen: the basal proposal with "Внести" / "Отказаться", and what it measured per hour. */
 class LearnerComposeContent(private val plugin: LearnerPlugin) : ComposablePluginContent {
@@ -61,8 +63,13 @@ class LearnerComposeContent(private val plugin: LearnerPlugin) : ComposablePlugi
 @Composable
 private fun LearnerScreen(plugin: LearnerPlugin) {
     val status by plugin.status.collectAsStateWithLifecycle()
+    val aimi by plugin.aimiBasal.status.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { plugin.aimiBasal.refresh() }
     LearnerScreenContent(
         status = status,
+        aimi = aimi,
+        onAimiSwitch = plugin.aimiBasal::setEnabled,
+        onAimiMax = plugin::changeAimiBasalMax,
         onAccept = { plugin.accept() },
         onRefuse = plugin::refuse,
         onAcceptDura = plugin::acceptDura,
@@ -81,7 +88,10 @@ internal fun LearnerScreenContent(
     onAcceptDura: () -> Unit,
     onRefuseDura: () -> Unit,
     onAcceptPct: () -> Unit = {},
-    onRefusePct: () -> Unit = {}
+    onRefusePct: () -> Unit = {},
+    aimi: AimiBasalStatus = AimiBasalStatus(),
+    onAimiSwitch: (Boolean) -> Unit = {},
+    onAimiMax: (Double) -> Unit = {}
 ) {
     val dateUtil = LocalDateUtil.current
     var confirm by remember { mutableStateOf(false) }
@@ -133,6 +143,8 @@ internal fun LearnerScreenContent(
 
         PctSection(status, onAcceptPct, onRefusePct)
         DuraSection(status, onAcceptDura, onRefuseDura)
+        PeakDiaSection(status)
+        AimiBasalSection(aimi, onAimiSwitch, onAimiMax)
 
         if (status.hours.isNotEmpty()) {
             Text(stringResource(R.string.learner_hours_title), style = MaterialTheme.typography.titleMedium)
@@ -191,6 +203,59 @@ private fun DuraSection(status: Status, onAccept: () -> Unit, onRefuse: () -> Un
                     dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.learner_cancel)) } }
                 )
             }
+        }
+    }
+}
+
+/** The live AIMI basal learner: the switch (turning it on asks first), its multipliers and the highest one. */
+@Composable
+private fun AimiBasalSection(aimi: AimiBasalStatus, onSwitch: (Boolean) -> Unit, onMax: (Double) -> Unit) {
+    val dateUtil = LocalDateUtil.current
+    var confirm by remember { mutableStateOf(false) }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(stringResource(R.string.learner_aimi_basal_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Switch(checked = aimi.enabled, onCheckedChange = { on -> if (on) confirm = true else onSwitch(false) })
+            }
+            Text(stringResource(R.string.learner_aimi_basal_used, aimi.used), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.learner_aimi_basal_scales, aimi.shortTerm, aimi.mediumTerm, aimi.longTerm, aimi.combined), style = MaterialTheme.typography.bodyMedium)
+            if (aimi.at > 0) Text(stringResource(R.string.learner_aimi_basal_at, dateUtil.dateAndTimeString(aimi.at)), style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium)) {
+                Text(stringResource(R.string.learner_aimi_basal_max, aimi.max), modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = { onMax(-0.1) }) { Text("−") }
+                OutlinedButton(onClick = { onMax(0.1) }) { Text("+") }
+            }
+            Text(stringResource(R.string.learner_aimi_basal_rule), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text(stringResource(R.string.learner_aimi_basal_title)) },
+        text = { Text(stringResource(R.string.learner_aimi_basal_confirm, aimi.max)) },
+        confirmButton = {
+            TextButton(onClick = {
+                confirm = false
+                onSwitch(true)
+            }) { Text(stringResource(R.string.learner_aimi_basal_turn_on)) }
+        },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.learner_cancel)) } }
+    )
+}
+
+/** The peak / DIA card (AIMI estimator): what it learned next to the profile. Report only, no buttons. */
+@Composable
+private fun PeakDiaSection(status: Status) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_peak_dia_title), style = MaterialTheme.typography.titleMedium)
+            status.lastPeakDia?.let { r ->
+                Text(stringResource(R.string.learner_peak_dia_peak, r.peakMin, r.profilePeakMin), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.learner_peak_dia_dia, r.diaH, r.profileDiaH), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.learner_peak_dia_steps, r.accepted, r.cleanSteps, r.totalSteps), style = MaterialTheme.typography.bodySmall)
+                if (r.worthALook) Text(stringResource(R.string.learner_peak_dia_look), fontWeight = FontWeight.SemiBold)
+            } ?: Text(stringResource(R.string.learner_peak_dia_none), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.learner_peak_dia_rule), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

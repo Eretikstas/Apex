@@ -13,4 +13,7 @@ enum class LearnerStringNonKey(
      * waiting for an answer and the hours of the last card. Not exportable: it belongs to this phone's history.
      */
     State("learner_state", ""),
+
+    /** The state of the live AIMI basal learner (`AimiBasalLearner.state`). Not exportable, as [State]. */
+    AimiBasalState("learner_aimi_basal_state", ""),
 }

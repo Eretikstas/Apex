@@ -318,6 +318,9 @@ enum class BooleanKey(
     SiteRotationManagePump("site_rotation_manage_pump", defaultValue = false, title = KeysStrings.pref_title_site_rotation_manage_pump, sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)),
     SiteRotationManageCgm("site_rotation_manage_cgm", defaultValue = false, title = KeysStrings.pref_title_site_rotation_manage_cgm, sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)),
 
+    // Our addition (docs/OUR_CHANGES.md): the AIMI basal learner, live. Off by default; when on, AutoISF multiplies its basal by it.
+    LearnerAimiBasal("learner_aimi_basal", defaultValue = false, title = KeysStrings.pref_title_learner_aimi_basal, summary = KeysStrings.pref_summary_learner_aimi_basal),
+
     ;
 
 }

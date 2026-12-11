@@ -420,6 +420,8 @@ enum class DoubleKey(
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
 
+    // Our addition (docs/OUR_CHANGES.md): the highest multiplier of the live AIMI basal learner (AIMI allows 1.0-2.5, default 1.6).
+    LearnerAimiBasalMax(key = "learner_aimi_basal_max", defaultValue = 1.2, min = 1.0, max = 2.5, title = KeysStrings.pref_title_learner_aimi_basal_max, unitType = UnitType.DOUBLE),
     ;
 
 }

@@ -60,4 +60,7 @@
     <string name="inactivity_idle_end_title">Конец часов без контроля бездействия</string>
     <string name="inactivity_idle_end_summary">Час конца сна, когда контроль бездействия снова включается\nПо умолчанию: 6</string>
     <string name="autotune_peak">Пик</string>
+    <string name="pref_title_learner_aimi_basal">Ученик базала AIMI (живой)</string>
+    <string name="pref_summary_learner_aimi_basal">AutoISF умножает базал на множитель ученика базала AIMI (шаги 30 мин, 6 ч и 24 ч), от 0,70 до верхнего предела. Возможна прибавка инсулина: сначала стенд.</string>
+    <string name="pref_title_learner_aimi_basal_max">Ученик базала AIMI: верхний предел множителя</string>
 </resources>

@@ -56,4 +56,19 @@
     <string name="learner_pct_applied">Внесено: профиль работает с новым процентом.</string>
     <string name="learner_pct_changed">Процент меняли после проверки. Предложение снято.</string>
     <string name="learner_switch_note_pct">Ученик: процент профиля</string>
+    <string name="learner_peak_dia_title">Пик и DIA инсулина (только отчёт)</string>
+    <string name="learner_peak_dia_peak">Пик: %1$.0f мин (в профиле %2$.0f мин)</string>
+    <string name="learner_peak_dia_dia">DIA: %1$.1f ч (в профиле %2$.1f ч)</string>
+    <string name="learner_peak_dia_steps">Шагов учёбы: %1$d, чистых 5-минуток: %2$d из %3$d</string>
+    <string name="learner_peak_dia_look">Выученная кривая заметно отличается от профиля. Стоит посмотреть; сам ученик ничего не меняет.</string>
+    <string name="learner_peak_dia_none">Карточки ещё нет: она считается вместе с карточкой базала.</string>
+    <string name="learner_peak_dia_rule">Ученик пика и DIA из AIMI на последних 14 днях. Учится только в чистых окнах: нет еды последние 3 ч (4 ч после большой), нет подъёма, глюкоза не растёт, активного инсулина не меньше 0,3 ед. Начинает с профиля и тянется к нему.</string>
+    <string name="learner_aimi_basal_title">Ученик базала AIMI (живой)</string>
+    <string name="learner_aimi_basal_used">Базал AutoISF сейчас ×%1$.2f</string>
+    <string name="learner_aimi_basal_scales">30 мин ×%1$.2f, 6 ч ×%2$.2f, 24 ч ×%3$.2f, вместе ×%4$.2f</string>
+    <string name="learner_aimi_basal_at">Обновлён: %1$s</string>
+    <string name="learner_aimi_basal_max">Верхний предел: ×%1$.1f</string>
+    <string name="learner_aimi_basal_rule">Правила AIMI без изменений: каждые 30 мин по ходу глюкозы за 2 ч, каждые 6 ч по уровню за 24 ч, раз в сутки по TDD 7/30 дней и ночной глюкозе. Гипо снижает его на 10 %, и следующие 3 ч его не учат; час выше 10 ммоль/л поднимает на 10 %. Не ниже ×0,70. AutoISF применяет его как autosens; пределы макс. базала и макс. IOB остаются.</string>
+    <string name="learner_aimi_basal_confirm">AutoISF будет сам менять базал по ученику базала AIMI, до ×%1$.1f. Возможна прибавка инсулина. Сначала проверьте на стенде. Включить?</string>
+    <string name="learner_aimi_basal_turn_on">Включить</string>
 </resources>

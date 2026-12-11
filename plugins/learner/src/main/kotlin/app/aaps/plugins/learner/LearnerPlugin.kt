@@ -22,6 +22,7 @@ import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.icons.IcStats
+import app.aaps.plugins.learner.aimi.AimiBasalRunner
 import app.aaps.plugins.learner.ui.LearnerComposeContent
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -66,6 +67,8 @@ class LearnerPlugin(
     private val profileRepository: ProfileRepository,
     private val dateUtil: DateUtil,
     private val loopNotes: LoopNotes,
+    /** The live AIMI basal learner (off unless the user turns it on). */
+    val aimiBasal: AimiBasalRunner,
 ) : PluginBaseWithPreferences(
     PluginDescription()
         .mainType(PluginType.GENERAL)
@@ -91,11 +94,14 @@ class LearnerPlugin(
         val pctProposal: PctProposal? = null,
         /** The last percentage card: highs, lows (percent), hint to try more than 100 %. */
         val lastPct: Triple<Double, Double, Boolean>? = null,
+        /** The last peak / DIA card (report only). */
+        val lastPeakDia: PeakDiaResult? = null,
     )
 
     private val store = LearnerStore(prefs)
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var ticker: Job? = null
+    private var aimiTicker: Job? = null
     private val applying = AtomicBoolean(false)
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
@@ -111,11 +117,20 @@ class LearnerPlugin(
                 delay(TICK_MS)
             }
         }
+        aimiTicker?.cancel()
+        aimiTicker = scope.launch {
+            while (isActive) {
+                runCatching { aimiBasal.tick() }.onFailure { aapsLogger.error(LTag.APS, "Learner: AIMI basal failed", it) }
+                delay(AimiBasalRunner.TICK_MS)
+            }
+        }
     }
 
     override suspend fun onStop() {
         ticker?.cancel()
         ticker = null
+        aimiTicker?.cancel()
+        aimiTicker = null
         super.onStop()
     }
 
@@ -154,6 +169,16 @@ class LearnerPlugin(
         val duraCard = DuraCardEngine.card(steps.takeLast(DuraCardEngine.DAYS * STEPS_PER_DAY), dura)
         store.lastDura = Pair(duraCard.flatHighPct, duraCard.lowPct)
         aapsLogger.debug(LTag.APS, "Learner: dura card $duraCard")
+        // The peak / DIA card (AIMI estimator) only reports: it never makes a proposal.
+        val peakDia = runCatching {
+            PeakDiaCardEngine.card(
+                // IOB counts insulin above the running basal: the basal of the profile at the percentage that runs now.
+                steps = steps.takeLast(PeakDiaCardEngine.DAYS * STEPS_PER_DAY), profileBasal = DoubleArray(24) { profileBasal[it] * pct }, isfMgdl = profile.getIsfMgdl("Learner") * pct,
+                profilePeakMin = profile.iCfg.insulinPeakTime / 60_000.0, profileDiaH = profile.iCfg.insulinEndTime / 3_600_000.0,
+            )
+        }.onFailure { aapsLogger.error(LTag.APS, "Learner: peak / DIA card failed", it) }.getOrNull()
+        if (peakDia != null) store.lastPeakDia = peakDia
+        aapsLogger.debug(LTag.APS, "Learner: peak / DIA card $peakDia")
         // One change at a time: the basal first; nothing new while the last applied change is still judged.
         val judging = store.lastAppliedAt > 0 && now - store.lastAppliedAt < CARD_EVERY_MS - 2 * 3_600_000L
         when {
@@ -231,6 +256,14 @@ class LearnerPlugin(
         note(rh.gs(R.string.learner_why_applied, proposal.changes.size), now, NOTE_LONG_MS)
         aapsLogger.debug(LTag.APS, "Learner: basal proposal applied to ${proposal.profileName} at $percentage %, switch=${switch != null}")
         finish(rh.gs(if (switch != null) R.string.learner_applied else R.string.learner_saved_no_switch))
+    }
+
+    /** The screen's +/- for the highest AIMI basal multiplier: 0.1 a step, inside the key's 1.0-2.5. */
+    fun changeAimiBasalMax(step: Double) {
+        val key = DoubleKey.LearnerAimiBasalMax
+        val value = Math.round((prefs.get(key) + step).coerceIn(key.min, key.max) * 10) / 10.0
+        prefs.put(key, value)
+        aimiBasal.refresh()
     }
 
     /** "Внести" for dura: the AutoISF weight gets the proposed value, if nobody changed it since the card. */
@@ -376,6 +409,7 @@ class LearnerPlugin(
             lastDura = store.lastDura,
             pctProposal = store.pctProposal,
             lastPct = store.lastPct,
+            lastPeakDia = store.lastPeakDia,
             dura = prefs.get(DoubleKey.ApsAutoIsfDuraWeight),
             hours = store.lastHours,
             message = message,

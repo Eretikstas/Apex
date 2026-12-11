@@ -74,5 +74,7 @@ data class OapsProfileAutoIsf(
     var smb_max_range_extension: Double,
     var enableSMB_EvenOn_OddOff_always: Boolean,
     var iob_threshold_percent: Int,
-    var profile_percentage: Int
+    var profile_percentage: Int,
+    /** Our addition (docs/OUR_CHANGES.md): the multiplier of the live AIMI basal learner, 1.0 when it is off. */
+    var aimi_basal_multiplier: Double = 1.0
 )

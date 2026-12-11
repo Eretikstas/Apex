@@ -331,6 +331,13 @@ class DetermineBasalAutoISF(
             iobTH_reduction_ratio = profile_percentage / 100.0 * sensitivityRatio   // exercise_ratio * activityRatio
         }
         basal = profile.current_basal * sensitivityRatio
+        // Our addition (docs/OUR_CHANGES.md): the live AIMI basal learner scales the basal like autosens does. Never up
+        // while a high temp target asks for less (exercise).
+        val aimiBasalMultiplier = if (exerciseModeActive) min(1.0, profile.aimi_basal_multiplier) else profile.aimi_basal_multiplier
+        if (aimiBasalMultiplier != 1.0) {
+            basal *= aimiBasalMultiplier
+            consoleError.add("AIMI basal learner x${round(aimiBasalMultiplier, 2)}; ")
+        }
         basal = round_basal(basal)
         if (basal != profile_current_basal)
             consoleError.add("Adjusting basal from $profile_current_basal to $basal;")
