@@ -9,6 +9,8 @@ import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.compose.icons.IcAcceWeight
+import app.aaps.core.ui.compose.icons.IcIobTh
 import app.aaps.core.ui.compose.icons.IcAs
 import app.aaps.core.utils.lenientDoubleOrNull
 import app.aaps.core.utils.lenientIntOrNull
@@ -19,14 +21,10 @@ import kotlinx.serialization.json.put
 // AutoISF fork: the four AutoISF actions of AutoISF 3.2.1 (AAPS 3.4.2.6). The class names and the JSON
 // fields are the same as there, so automations exported from that version can be read here.
 
-/** Limits of the AutoISF settings, the same as in the preferences and in AutoISF 3.2.1. */
+/** Step sizes of the AutoISF editors. The min and max limits are only in the preference keys. */
 internal object AutoIsfAutomationLimits {
 
-    const val ACCE_WEIGHT_MIN = 0.0
-    const val ACCE_WEIGHT_MAX = 1.0
     const val ACCE_WEIGHT_STEP = 0.05
-    const val IOB_TH_MIN = 10
-    const val IOB_TH_MAX = 100
     const val IOB_TH_STEP = 5
 }
 
@@ -94,11 +92,11 @@ class ActionSetAcceWeight(
 
     override fun friendlyName(): TextRef = AutomationStrings.autoisf_set_acce_weight
     override fun shortDescription(): String = rh.gs(AutomationStrings.autoisf_set_acce_weight_to, weight)
-    override fun composeIcon() = IcAs
+    override fun composeIcon() = IcAcceWeight
     override fun elementType() = ElementType.INSULIN
 
     override suspend fun doAction(): PumpEnactResult {
-        val newWeight = weight.coerceIn(AutoIsfAutomationLimits.ACCE_WEIGHT_MIN, AutoIsfAutomationLimits.ACCE_WEIGHT_MAX)
+        val newWeight = weight.coerceIn(DoubleKey.ApsAutoIsfBgAccelWeight.min, DoubleKey.ApsAutoIsfBgAccelWeight.max)
         if (preferences.get(DoubleKey.ApsAutoIsfBgAccelWeight) == newWeight)
             return pumpEnactResultProvider().success(false).comment(AutomationStrings.autoisf_value_unchanged)
         preferences.put(DoubleKey.ApsAutoIsfBgAccelWeight, newWeight)
@@ -117,11 +115,11 @@ class ActionSetAcceWeight(
 
     override fun fromJSON(data: String): Action {
         weight = (jsonOf(data).lenientDoubleOrNull("weight") ?: 0.0)
-            .coerceIn(AutoIsfAutomationLimits.ACCE_WEIGHT_MIN, AutoIsfAutomationLimits.ACCE_WEIGHT_MAX)
+            .coerceIn(DoubleKey.ApsAutoIsfBgAccelWeight.min, DoubleKey.ApsAutoIsfBgAccelWeight.max)
         return this
     }
 
-    override fun isValid(): Boolean = weight in AutoIsfAutomationLimits.ACCE_WEIGHT_MIN..AutoIsfAutomationLimits.ACCE_WEIGHT_MAX
+    override fun isValid(): Boolean = weight in DoubleKey.ApsAutoIsfBgAccelWeight.min..DoubleKey.ApsAutoIsfBgAccelWeight.max
 }
 
 /** Sets the AutoISF iobTH, in percent of max IOB (10 to 100). */
@@ -136,11 +134,11 @@ class ActionSetIobTH(
 
     override fun friendlyName(): TextRef = AutomationStrings.autoisf_set_iobth
     override fun shortDescription(): String = rh.gs(AutomationStrings.autoisf_set_iobth_to, percent)
-    override fun composeIcon() = IcAs
+    override fun composeIcon() = IcIobTh
     override fun elementType() = ElementType.INSULIN
 
     override suspend fun doAction(): PumpEnactResult {
-        val newPercent = percent.coerceIn(AutoIsfAutomationLimits.IOB_TH_MIN, AutoIsfAutomationLimits.IOB_TH_MAX)
+        val newPercent = percent.coerceIn(IntKey.ApsAutoIsfIobThPercent.min, IntKey.ApsAutoIsfIobThPercent.max)
         if (preferences.get(IntKey.ApsAutoIsfIobThPercent) == newPercent)
             return pumpEnactResultProvider().success(false).comment(AutomationStrings.autoisf_value_unchanged)
         preferences.put(IntKey.ApsAutoIsfIobThPercent, newPercent)
@@ -159,9 +157,9 @@ class ActionSetIobTH(
 
     override fun fromJSON(data: String): Action {
         percent = (jsonOf(data).lenientIntOrNull("percentage") ?: 100)
-            .coerceIn(AutoIsfAutomationLimits.IOB_TH_MIN, AutoIsfAutomationLimits.IOB_TH_MAX)
+            .coerceIn(IntKey.ApsAutoIsfIobThPercent.min, IntKey.ApsAutoIsfIobThPercent.max)
         return this
     }
 
-    override fun isValid(): Boolean = percent in AutoIsfAutomationLimits.IOB_TH_MIN..AutoIsfAutomationLimits.IOB_TH_MAX
+    override fun isValid(): Boolean = percent in IntKey.ApsAutoIsfIobThPercent.min..IntKey.ApsAutoIsfIobThPercent.max
 }

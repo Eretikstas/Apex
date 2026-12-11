@@ -1,9 +1,36 @@
-# Changelog: AAPS 4.0.0 + AutoISF 3.2.1
+# Changelog: AAPS 4 + AutoISF 3.2.1
 
 Testversion. Nur mit virtueller Pumpe oder im Open Loop testen.
 ⚠ = diese Änderung kann die Dosierung beeinflussen.
 
 ---
+
+## 2026-12-04 (45) – Basis AAPS 4.0.1, Rückmeldungen von Gerhard ⚠
+
+- ⚠ **Basis jetzt AAPS 4.0.1** (vorher 4.0.0). Darin sind viele Fehlerkorrekturen von AAPS, u. a. für den
+  Loop, Nightscout, Pumpen und Einstellungen. Version: `4.0.1-aisf3.2.1`.
+- **Neue Übersicht von 4.0.1:** Basal und Behandlungen stehen jetzt im BZ-Graph. Den IOB-Graph gibt es
+  nicht mehr fest, man wählt ihn wie COB selbst aus. Wer bisher den IOB-Graph hatte, bekommt ihn
+  automatisch als ersten Graph unter dem BZ. **iobTH** kann man in diesem IOB-Graph einschalten; wer iobTH
+  schon an hatte, bekommt IOB + iobTH. Die Linien der unteren Graphen sind etwas blasser (wie in 4.0.1).
+- **TBR-Chip:** neues Aussehen von 4.0.1 (Schatten für die abgelaufene Zeit), dazu wie bisher die
+  **Basalrate in IE/h**, bei einer TBR mit Prozent.
+- **AutoISF-Chip, SMB-Dreieck, Parabel und Szenen** sitzen im neuen Aufbau wie bisher.
+- **Kalibrierung (CGM-Korrektur):** die Einstellungen heißen wieder wie in AutoISF 3.2.1. Steigung und
+  Offset aus 3.x werden beim Update übernommen.
+- **Update von 3.x:** die AutoISF-Werte der alten Version (Tabelle AIV) werden in die Loop-Ergebnisse
+  übernommen, der AutoISF-Graph zeigt also auch die Zeit vor dem Update.
+- **Wartung:** wie viele Tage „Datenbank bereinigen“ behält, ist wieder einstellbar (7 bis 93 Tage, wie in
+  3.2.1). Der Wert aus 3.x wird übernommen.
+- **CGM-Korrektur:** der Offset geht in **Schritten von 0,5**, mit Schieberegler und +/−, auch negativ.
+- ⚠ **CGM-Korrektur ändern:** wenn man Steigung oder Offset ändert, werden die BZ-Werte der **letzten
+  45 Minuten** (nicht vor dem letzten Sensorwechsel) neu berechnet. So gibt es keinen Sprung, den AutoISF,
+  Parabel und UKF als schnellen Anstieg oder Abfall sehen würden. Nur mit der xDrip-Quelle.
+- **Automation:** iobTH und acce weight haben eigene Symbole.
+- **IOB-Graph:** in der Legende steht iobTH oben, IOB darunter.
+- **Schritte:** Schritte vom Handy werden nur gespeichert, wenn der Aktivitätsmonitor sie nutzt. Der
+  doppelte Schalter „Schritte vom Smartphone“ fällt weg, es gibt nur noch „Schritte von“.
+- Intern: die Grenzen von acce weight und iobTH stehen nur noch an einer Stelle.
 
 ## 2026-11-17 (42) – duISF-Linie in Blau
 

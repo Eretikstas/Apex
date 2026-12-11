@@ -246,7 +246,7 @@ class RingScreenshotTest {
             runningMode = RM.Mode.CLOSED_LOOP, runningModeText = "Замкнутый цикл",
             runningModeRemaining = "", runningModeProgress = 0f,
             tbrState = if (dark) TbrState.HIGH else TbrState.NONE, tbrRate = if (dark) 0.54 else 0.45,
-            tbrPercent = if (dark) 120 else null, smbEnabled = true, isSimpleMode = false, calcProgress = 100,
+            tbrText = if (dark) "120%" else "", smbEnabled = true, isSimpleMode = false, calcProgress = 100,
             graphViewModel = viewModels.graphViewModel, chipsViewModel = viewModels.chipsViewModel,
             manageViewModel = viewModels.manageViewModel, statusViewModel = viewModels.awaitStatusItems(),
             statusLightsDef = PreferenceSubScreenDef(key = "statuslights", titleResId = CoreUiR.string.statuslights),

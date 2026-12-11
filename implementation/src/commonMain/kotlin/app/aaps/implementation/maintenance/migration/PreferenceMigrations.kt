@@ -17,6 +17,7 @@ import app.aaps.core.interfaces.tempTargets.toJson
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanComposedKey
 import app.aaps.core.keys.BooleanKey
+import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.ProfileComposedBooleanKey
 import app.aaps.core.keys.ProfileComposedStringKey
@@ -117,6 +118,29 @@ class PreferenceMigrations(
         apsMode(sp)
         tempTargetPresets(sp)
         activityMonitorRetired(sp)
+        smsCommunicatorType(sp)
+        cgmCorrectionKeys(sp)
+    }
+
+    /**
+     * AutoISF fork: the CGM correction keys got the names of AutoISF 3.2.1 (`fslCal_Slope`, `fslCal_Offset`).
+     *
+     * Early dev builds of this fork stored them as `bgsource_correction_slope` and `_offset`. A value is
+     * copied to the new name only when the new name is empty, so a value the user set later is never
+     * overwritten. The old name is removed after the copy. A value that is not a number is left in place.
+     */
+    private fun cgmCorrectionKeys(sp: KeyValueStore) {
+        mapOf(
+            "bgsource_correction_slope" to DoubleKey.BgSourceCorrectionSlope.key,
+            "bgsource_correction_offset" to DoubleKey.BgSourceCorrectionOffset.key
+        ).forEach { (oldName, newName) ->
+            val stored = sp.getAll()[oldName] ?: return@forEach
+            if (sp.contains(newName)) return@forEach
+            val value = LegacyPreferenceValue.asDouble(stored)
+                ?: return@forEach skip(oldName, "expected a number, found ${LegacyPreferenceValue.describeType(stored)}")
+            sp.putDouble(newName, value)
+            sp.remove(oldName)
+        }
     }
 
     /**
@@ -141,6 +165,8 @@ class PreferenceMigrations(
             sp.remove("ConfigBuilder_INSULIN_${plugin}_Enabled")
             sp.remove("ConfigBuilder_INSULIN_${plugin}_Visible")
             sp.remove("ConfigBuilder_Enabled_INSULIN_$plugin")
+            // The renamed visibility row too, or an import lists all four as names it does not know
+            sp.remove("ConfigBuilder_Visible_INSULIN_$plugin")
         }
         sp.remove("insulin_oref_peak")
     }
@@ -442,6 +468,35 @@ class PreferenceMigrations(
             }
             .forEach(sp::remove)
         if (sp.contains("stats_activity_expanded")) sp.remove("stats_activity_expanded")
+    }
+
+    /**
+     * SMS Communicator moved from `PluginType.GENERAL` to `PluginType.SYNC`, so the row that says it
+     * is enabled sits under a name this build never reads.
+     *
+     * The flag is stored as `ConfigBuilder_Enabled_<TYPE>_<Class>`, and `ConfigBuilderImpl.savePref`
+     * only ever writes the type the plugin has now. An install coming from 3.x therefore carries
+     * `ConfigBuilder_Enabled_GENERAL_SmsCommunicatorPlugin`, 4.0 asks for the `SYNC_` name, finds
+     * nothing and falls back to the default - off. SMS commands stop working after the upgrade,
+     * without a word, which for a caregiver is the whole remote control gone.
+     *
+     * This runs after [configBuilder]. That one turns the 3.x name,
+     * `ConfigBuilder_GENERAL_SmsCommunicatorPlugin_Enabled`, into the composed name above, so by the
+     * time this looks the row is in the shape 4.0 writes.
+     *
+     * The value is carried over ONLY when the `SYNC_` name is absent. Once that name exists it is
+     * what this build stored for the user - `storeSettings` writes every plugin whenever one of them
+     * is switched - and a migration must not turn a remote control channel back on over it. The
+     * `GENERAL_` name is removed either way: with the `SYNC_` name present it can never be read again.
+     */
+    private fun smsCommunicatorType(sp: KeyValueStore) {
+        val legacyName = BooleanComposedKey.ConfigBuilderEnabled.composeKey("GENERAL_SmsCommunicatorPlugin")
+        val currentName = BooleanComposedKey.ConfigBuilderEnabled.composeKey("SYNC_SmsCommunicatorPlugin")
+        val stored = sp.getAll()[legacyName] ?: return
+        val enabled = LegacyPreferenceValue.asBoolean(stored)
+            ?: return skip(legacyName, "expected true or false, found ${LegacyPreferenceValue.describeType(stored)}")
+        if (!sp.contains(currentName)) sp.putBoolean(currentName, enabled)
+        sp.remove(legacyName)
     }
 
     /** Moves a legacy name holding a whole number to [destinationPrefix] + [argument]. */

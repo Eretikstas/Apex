@@ -465,6 +465,17 @@ enum class IntKey(
         key = "overview_ring_dark_to", defaultValue = 7, min = 0, max = 23, title = KeysStrings.pref_title_ring_dark_to,
         dependency = BooleanKey.OverviewRingLayout, unitType = UnitType.HOURS
     ),
+    // AutoISF fork: same key as in AutoISF 3.2.1, so an old value is taken over. No sync: the cleanup runs on this device only.
+    MaintenanceCleanupDays(
+        key = "maintenance_cleanup_days",
+        defaultValue = 93,
+        min = 7,
+        max = 93,
+        title = KeysStrings.pref_title_cleanup_days,
+        summary = KeysStrings.pref_summary_cleanup_days,
+        defaultedBySM = true,
+        unitType = UnitType.DAYS
+    ),
     MaintenanceLogsAmount(key = "maintenance_logs_amount", defaultValue = 2, min = 1, max = 10, title = KeysStrings.pref_title_logs_amount, defaultedBySM = true),
     AlertsStaleDataThreshold(
         key = "missed_bg_readings_threshold",

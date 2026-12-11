@@ -46,8 +46,9 @@ fun OverviewChipsColumn(
     tempTargetReason: TT.Reason?,
     tempTargetSceneManaged: Boolean = false,
     tbrState: TbrState,
+    tbrText: String = "",
+    tbrProgress: Float = 0f,
     tbrRate: Double = 0.0,
-    tbrPercent: Int? = null,
     iobUiState: IobUiState,
     cobUiState: CobUiState,
     sensitivityUiState: SensitivityUiState,
@@ -83,8 +84,9 @@ fun OverviewChipsColumn(
             tempTargetReason = tempTargetReason,
             tempTargetSceneManaged = tempTargetSceneManaged,
             tbrState = tbrState,
+            tbrText = tbrText,
+            tbrProgress = tbrProgress,
             tbrRate = tbrRate,
-            tbrPercent = tbrPercent,
             onNavigate = onNavigate,
             onTbrChipClick = onTbrChipClick,
             commandsAllowed = commandsAllowed
@@ -120,8 +122,9 @@ private fun NarrowChips(
     tempTargetReason: TT.Reason?,
     tempTargetSceneManaged: Boolean,
     tbrState: TbrState,
+    tbrText: String = "",
+    tbrProgress: Float = 0f,
     tbrRate: Double = 0.0,
-    tbrPercent: Int? = null,
     onNavigate: (NavigationRequest) -> Unit,
     onTbrChipClick: () -> Unit,
     commandsAllowed: Boolean
@@ -172,8 +175,9 @@ private fun NarrowChips(
         }
         TbrChip(
             state = tbrState,
+            text = tbrText,
+            progress = tbrProgress,
             rate = tbrRate,
-            percent = tbrPercent,
             onClick = onTbrChipClick
         )
     }

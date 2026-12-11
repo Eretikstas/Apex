@@ -32,6 +32,8 @@ import app.aaps.core.interfaces.sync.DataSyncSelectorXdrip
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
+import app.aaps.core.keys.IntKey
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import dev.zacsweers.metro.AppScope
@@ -81,7 +83,8 @@ class MaintenanceViewModel(
     private val overviewData: OverviewData,
     private val overviewDataCache: OverviewDataCache,
     private val nsClient: NsClient,
-    private val dateUtil: DateUtil
+    private val dateUtil: DateUtil,
+    private val preferences: Preferences
 ) : ViewModel() {
 
     private val _events = MutableSharedFlow<MaintenanceEvent>()
@@ -230,10 +233,14 @@ class MaintenanceViewModel(
         uel.log(Action.RESET_APS_RESULTS, Sources.Maintenance)
     }
 
+    /** AutoISF fork: days of data the "Cleanup databases" action keeps (setting, 7 to 93). */
+    fun cleanupDays(): Int = preferences.get(IntKey.MaintenanceCleanupDays)
+
     fun cleanupDatabases() {
+        val days = cleanupDays()
         maintenanceAction("cleaning up databases") {
             val result = withContext(aapsIoDispatcher) {
-                persistenceLayer.cleanupDatabase(dateUtil.now() - T.days(93).msecs(), deleteTrackedChanges = true)
+                persistenceLayer.cleanupDatabase(dateUtil.now() - T.days(days.toLong()).msecs(), deleteTrackedChanges = true)
             }
             if (result.isNotEmpty()) {
                 _events.emit(MaintenanceEvent.CleanupResult(result))

@@ -117,8 +117,6 @@ autotune_default_tune_days|IntKey|true
 autotune_tune_insulin_curve|BooleanKey|true
 bgAccel_ISF_weight|DoubleKey|true
 bgBrake_ISF_weight|DoubleKey|true
-bgsource_correction_offset|DoubleKey|true
-bgsource_correction_slope|DoubleKey|true
 bolus_amount_to_be_delivered|MedtrumDoubleNonKey|true
 bolus_password|StringKey|true
 bolus_pin|StringKey|true
@@ -164,6 +162,7 @@ current_sequence_number|MedtrumIntNonKey|true
 daily_max_insulin|MedtrumIntKey|true
 dana_ble5_pairingkey%s|DanaStringComposedKey|true
 dana_rs_bt_selector|DanaIntentKey|false
+danar_bolus_in_progress|DanaStringNonKey|false
 danar_bt_name|DanaStringNonKey|true
 danar_password|DanaIntNonKey|true
 danar_useextended|DanaBooleanKey|true
@@ -220,6 +219,8 @@ export_settings_local_enabled|BooleanNonKey|true
 fill_button1|DoubleKey|true
 fill_button2|DoubleKey|true
 fill_button3|DoubleKey|true
+fslCal_Offset|DoubleKey|true
+fslCal_Slope|DoubleKey|true
 g8_bolusspeed|DiaconnIntKey|true
 garmin_aaps_key|GarminStringKey|true
 garmin_http_last_steps_time|GarminLongNonKey|false
@@ -306,6 +307,7 @@ loop_openmode_min_change|IntKey|true
 low_mark|UnitDoubleKey|true
 low_temptarget_lowers_sensitivity|BooleanKey|true
 lower_ISFrange_weight|DoubleKey|true
+maintenance_cleanup_days|IntKey|true
 maintenance_logs_amount|IntKey|true
 maintenance_logs_email|StringKey|true
 master_password|StringKey|true
@@ -461,6 +463,7 @@ rs_logcanulachange|DanaBooleanKey|true
 rs_loginsulinchange|DanaBooleanKey|true
 scan_on_connection_error|MedtrumBooleanKey|true
 scene_definitions|StringNonKey|true
+search_history|StringNonKey|false
 sensitivity_raises_target|BooleanKey|true
 set_neutral_temps|MedtronicBooleanPreferenceKey|true
 settings_password|StringKey|true
@@ -508,7 +511,6 @@ statuslights_sage_warning|IntKey|true
 statuslights_sbat_critical|IntKey|true
 statuslights_sbat_warning|IntKey|true
 steps_activity_detected|BooleanKey|true
-steps_graph_from_smartphone|BooleanKey|true
 steps_inactivity_detected|BooleanKey|true
 sw_version|MedtrumStringNonKey|true
 synced_pref_modified_%s|LongComposedKey|false
@@ -573,6 +575,8 @@ xdrip_extended_bolus_last_synced_id|XdripLongKey|false
 xdrip_food_last_sync|XdripLongKey|false
 xdrip_glucose_value_last_sync|XdripLongKey|false
 xdrip_info|XdripIntentKey|false
+xdrip_last_correction_offset|XdripDoubleNonKey|false
+xdrip_last_correction_slope|XdripDoubleNonKey|false
 xdrip_profile_store_last_synced_timestamp|XdripLongKey|false
 xdrip_running_mode_last_synced_id|XdripLongKey|false
 xdrip_send_status|BooleanKey|true

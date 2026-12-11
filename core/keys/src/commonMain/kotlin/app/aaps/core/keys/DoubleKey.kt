@@ -22,7 +22,8 @@ enum class DoubleKey(
     override val hideParentScreenIfHidden: Boolean = false,
     override val unitType: UnitType = UnitType.NONE,
     override val sync: SyncSpec? = null,
-    override val visibility: ElementVisibility = ElementVisibility.ALWAYS
+    override val visibility: ElementVisibility = ElementVisibility.ALWAYS,
+    override val step: Double? = null
 ) : DoublePreferenceKey {
 
     OverviewInsulinButtonIncrement1(
@@ -74,7 +75,16 @@ enum class DoubleKey(
         key = "fill_button3", defaultValue = 0.0, min = 0.0, max = 20.0, title = KeysStrings.pref_title_fill_button_3, defaultedBySM = true,
         unitType = UnitType.INSULIN, visibility = ElementVisibility.REFILLING_CAPABLE
     ),
-    SafetyMaxBolus(key = "treatmentssafety_maxbolus", defaultValue = 3.0, min = 0.1, max = 60.0, title = KeysStrings.pref_title_max_bolus, unitType = UnitType.INSULIN, sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)),
+    SafetyMaxBolus(
+        key = "treatmentssafety_maxbolus",
+        defaultValue = 3.0,
+        min = 0.1,
+        max = 60.0,
+        title = KeysStrings.pref_title_max_bolus,
+        summary = KeysStrings.treatmentssafety_maxbolus_summary,
+        unitType = UnitType.INSULIN,
+        sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
+    ),
     ApsMaxBasal(
         key = "openapsma_max_basal",
         defaultValue = 1.0,
@@ -231,8 +241,9 @@ enum class DoubleKey(
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
     // AutoISF fork: fixed correction of xDrip CGM values, value x slope + offset. Only slope and offset, no smoothing.
+    // The key strings are the same as in AutoISF 3.2.1, so the values of an update are kept.
     BgSourceCorrectionSlope(
-        key = "bgsource_correction_slope",
+        key = "fslCal_Slope",
         defaultValue = 1.0,
         min = 0.5,
         max = 1.5,
@@ -242,14 +253,16 @@ enum class DoubleKey(
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
     BgSourceCorrectionOffset(
-        key = "bgsource_correction_offset",
+        key = "fslCal_Offset",
         defaultValue = 0.0,
         min = -50.0,
         max = 50.0,
         title = KeysStrings.pref_title_bg_correction_offset,
         summary = KeysStrings.pref_summary_bg_correction_offset,
         unitType = UnitType.DOUBLE,
-        sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
+        sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional),
+        // 0.5 gives 200 steps, so the slider with +/- is shown and a negative offset can be set
+        step = 0.5
     ),
     ApsAutoIsfBgAccelWeight(
         key = "bgAccel_ISF_weight",
@@ -299,11 +312,12 @@ enum class DoubleKey(
         key = "openapsama_smb_delivery_ratio_bg_range",
         defaultValue = 0.0,
         min = 0.0,
-        max = 100.0,
+        max = 180.0,
         title = KeysStrings.pref_title_smb_delivery_ratio_bg_range,
         summary = KeysStrings.openapsama_smb_delivery_ratio_bg_range_summary,
         defaultedBySM = true,
-        unitType = UnitType.DOUBLE,
+        // min and max are mg/dL; the stored number is below 10 for mmol/L (see UnitType.GLUCOSE_RANGE)
+        unitType = UnitType.GLUCOSE_RANGE,
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
     ApsAutoIsfPpWeight(
