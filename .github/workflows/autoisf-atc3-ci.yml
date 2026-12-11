@@ -123,7 +123,29 @@ jobs:
 
       - name: Build the app
         if: ${{ !cancelled() && (github.event_name == 'push' || inputs.app) }}
-        run: ./gradlew --console=plain :app:assembleFullDebug --stacktrace
+        run: |
+          ./gradlew --console=plain :app:assembleFullDebug --stacktrace
+          mkdir -p app-apk
+          cp app/build/outputs/apk/full/debug/app-full-debug.apk app-apk/aaps-autoisf-debug.apk
+      - name: Main APK as release (package info.nightscout.androidaps, replaces AAPS), signed with the fixed debug key
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.app }}
+        run: |
+          ./gradlew --console=plain :app:assembleFullRelease --stacktrace
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          IN=$(ls app/build/outputs/apk/full/release/*.apk | head -1)
+          "$BT/zipalign" -f -p 16 "$IN" aligned-app.apk
+          "$BT/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
+            --ks-key-alias androiddebugkey --out app-apk/aaps-autoisf-release.apk aligned-app.apk
+          "$BT/apksigner" verify --print-certs app-apk/aaps-autoisf-release.apk | head -3
+          rm -f aligned-app.apk
+          ls -la app-apk
+      - name: Upload main APK
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.app }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: autoisf-atc3-app-apk
+          path: app-apk/*.apk
+          retention-days: 30
       - name: Bench APK (own package info.nightscout.androidaps.bench, installs next to AAPS)
         if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.bench }}
         run: |

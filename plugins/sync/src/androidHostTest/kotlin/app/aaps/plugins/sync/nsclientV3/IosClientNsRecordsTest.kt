@@ -73,7 +73,7 @@ class IosClientNsRecordsTest : TestBaseWithProfile() {
             aapsLogger = aapsLogger, nsClientSource = nsClientSource, preferences = preferences, dateUtil = dateUtil,
             nsClient = nsClient, profileFunction = profileFunction, profileRepository = profileRepository,
             storeDataForDb = storeDataForDb, config = config, profileStoreProvider = { profileStoreProvider() },
-            notificationManager = notificationManager, nsClientRepository = nsClientRepository
+            notificationManager = notificationManager, nsClientRepository = nsClientRepository, rh = baseText
         )
     }
 
