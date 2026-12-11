@@ -44,6 +44,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
@@ -100,6 +101,10 @@ class LearnerPlugin(
         /** The live peak / DIA learner: on or off, and its state. */
         val peakDiaLiveOn: Boolean = false,
         val peakDiaLive: PeakDiaLive? = null,
+        /** The lows of the last 7 days with their cause, the day scores and the journal of changes. */
+        val hypos: List<HypoEvent> = emptyList(),
+        val dayScores: List<DayScore> = emptyList(),
+        val journal: List<JournalEntry> = emptyList(),
     )
 
     private val store = LearnerStore(prefs)
@@ -107,6 +112,9 @@ class LearnerPlugin(
     private var ticker: Job? = null
     private var aimiTicker: Job? = null
     private val applying = AtomicBoolean(false)
+    @Volatile private var reportsAt = 0L
+    @Volatile private var hypos: List<HypoEvent> = emptyList()
+    @Volatile private var dayScores: List<DayScore> = emptyList()
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
 
@@ -119,6 +127,7 @@ class LearnerPlugin(
                 runCatching { maybeRunCard() }.onFailure { aapsLogger.error(LTag.APS, "Learner: card failed", it) }
                 runCatching { maybeRunPctCard() }.onFailure { aapsLogger.error(LTag.APS, "Learner: percentage card failed", it) }
                 runCatching { maybeRunPeakDiaLive() }.onFailure { aapsLogger.error(LTag.APS, "Learner: live peak / DIA failed", it) }
+                runCatching { maybeRunReports() }.onFailure { aapsLogger.error(LTag.APS, "Learner: reports failed", it) }
                 delay(TICK_MS)
             }
         }
@@ -258,6 +267,12 @@ class LearnerPlugin(
         ) else null
         store.proposal = null
         store.lastAppliedAt = now
+        store.addJournal(
+            JournalEntry(
+                now, JournalKind.BASAL, proposal.changes.joinToString(";") { "${it.hour}=${it.from}" },
+                proposal.changes.joinToString(";") { "${it.hour}=${it.to}" }, proposal.profileName
+            )
+        )
         note(rh.gs(R.string.learner_why_applied, proposal.changes.size), now, NOTE_LONG_MS)
         aapsLogger.debug(LTag.APS, "Learner: basal proposal applied to ${proposal.profileName} at $percentage %, switch=${switch != null}")
         finish(rh.gs(if (switch != null) R.string.learner_applied else R.string.learner_saved_no_switch))
@@ -301,6 +316,7 @@ class LearnerPlugin(
             val whyNot = profileFunction.insulinSwitchRefusal(newCfg)
             if (whyNot == null && profileFunction.createProfileSwitchWithNewInsulin(newCfg, Sources.Aaps)) {
                 state = state.copy(profilePeakMin = newCfg.insulinPeakTime / 60_000.0, profileDiaH = newCfg.insulinEndTime / 3_600_000.0, appliedAt = now)
+                store.addJournal(JournalEntry(now, JournalKind.PEAK_DIA, peakDiaText(curPeak, curDia), peakDiaText(state.profilePeakMin, state.profileDiaH)))
                 note(rh.gs(R.string.learner_why_peak_dia_applied, curPeak, state.profilePeakMin, curDia, state.profileDiaH), now, NOTE_LONG_MS)
                 aapsLogger.debug(LTag.APS, "Learner: live peak / DIA written: peak $curPeak -> ${state.profilePeakMin}, DIA $curDia -> ${state.profileDiaH}")
             } else {
@@ -313,10 +329,126 @@ class LearnerPlugin(
 
     /** The screen's switch for the live peak / DIA learner. Turning it on starts again from the curve of the profile. */
     fun setPeakDiaLive(on: Boolean) {
+        if (prefs.get(BooleanKey.LearnerAimiPeakDia) != on) store.addJournal(JournalEntry(dateUtil.now(), JournalKind.PEAK_DIA_SWITCH, onOff(!on), onOff(on)))
         prefs.put(BooleanKey.LearnerAimiPeakDia, on)
         if (on) store.peakDiaLive = null
         refresh()
         if (on) scope.launch { runCatching { maybeRunPeakDiaLive() }.onFailure { aapsLogger.error(LTag.APS, "Learner: live peak / DIA failed", it) } }
+    }
+
+    /** The screen's switch for the live AIMI basal learner, with a journal entry. */
+    fun setAimiBasal(on: Boolean) {
+        if (prefs.get(BooleanKey.LearnerAimiBasal) != on) store.addJournal(JournalEntry(dateUtil.now(), JournalKind.AIMI_BASAL_SWITCH, onOff(!on), onOff(on)))
+        aimiBasal.setEnabled(on)
+        refresh()
+    }
+
+    private fun onOff(on: Boolean) = if (on) "on" else "off"
+
+    /** "peak|DIA" for the journal: peak in minutes with 1 decimal, DIA in hours with 2 (dot, any language). */
+    private fun peakDiaText(peakMin: Double, diaH: Double) = String.format(Locale.US, "%.1f|%.2f", peakMin, diaH)
+
+    /**
+     * "Откатить" in the journal: puts back the value before [entry], only for the newest entry of its kind that is not
+     * undone yet, and only when the value now is still the one the entry wrote (else the user changed it since). Basal,
+     * percentage and dura go back through the same path as "Внести" (with the same checks), and that is a new entry. The
+     * peak / DIA goes back as the insulin of the profile, and the live learner is switched off, or it would write it again.
+     */
+    fun undo(entry: JournalEntry) {
+        val list = store.journal
+        val newest = list.lastOrNull { it.kind == entry.kind && !it.undone }
+        if (newest != entry) return refresh(rh.gs(R.string.learner_undo_not_newest))
+        scope.launch {
+            try {
+                val now = dateUtil.now()
+                val done: Boolean = when (entry.kind) {
+                    JournalKind.BASAL             -> {
+                        val back = entry.to.split(';').zip(entry.from.split(';')).mapNotNull { (t, f) ->
+                            val h = t.substringBefore('=').toIntOrNull() ?: return@mapNotNull null
+                            val to = t.substringAfter('=').toDoubleOrNull() ?: return@mapNotNull null
+                            val from = f.substringAfter('=').toDoubleOrNull() ?: return@mapNotNull null
+                            BasalChange(h, to, from)
+                        }
+                        store.proposal = BasalProposal(entry.profileName, now, back)
+                        applyProposal()
+                        // "Внести" writes a new BASAL entry only when it really changed the profile.
+                        store.journal.lastOrNull()?.let { it.kind == JournalKind.BASAL && it.at >= now } == true
+                    }
+
+                    JournalKind.PCT               -> {
+                        if ((profileFunction.getRequestedProfile()?.percentage ?: 100).toString() != entry.to) {
+                            finish(rh.gs(R.string.learner_undo_changed))
+                            false
+                        } else {
+                            store.pctProposal = PctProposal(entry.to.toInt(), entry.from.toInt(), now, 0.0, 0.0)
+                            acceptPct()
+                            true
+                        }
+                    }
+
+                    JournalKind.DURA              -> {
+                        if (abs(prefs.get(DoubleKey.ApsAutoIsfDuraWeight) - entry.to.toDouble()) > 0.001) {
+                            finish(rh.gs(R.string.learner_undo_changed))
+                            false
+                        } else {
+                            store.duraProposal = DuraProposal(entry.to.toDouble(), entry.from.toDouble(), now, 0.0, 0.0)
+                            acceptDura()
+                            true
+                        }
+                    }
+
+                    JournalKind.PEAK_DIA          -> {
+                        val iCfg = profileFunction.getProfile()?.iCfg
+                        val (toPeak, toDia) = entry.to.split('|').map { it.toDouble() }
+                        val (fromPeak, fromDia) = entry.from.split('|').map { it.toDouble() }
+                        if (iCfg == null || abs(iCfg.insulinPeakTime / 60_000.0 - toPeak) > 0.05 || abs(iCfg.insulinEndTime / 3_600_000.0 - toDia) > 0.005) {
+                            finish(rh.gs(R.string.learner_undo_changed))
+                            false
+                        } else {
+                            prefs.put(BooleanKey.LearnerAimiPeakDia, false)
+                            val back = iCfg.copy(insulinPeakTime = Math.round(fromPeak * 60.0) * 1000L, insulinEndTime = Math.round(fromDia * 3600.0) * 1000L)
+                            profileFunction.insulinSwitchRefusal(back) == null && profileFunction.createProfileSwitchWithNewInsulin(back, Sources.Aaps)
+                        }
+                    }
+
+                    JournalKind.AIMI_BASAL_SWITCH -> {
+                        aimiBasal.setEnabled(entry.from == "on")
+                        true
+                    }
+
+                    JournalKind.PEAK_DIA_SWITCH   -> {
+                        prefs.put(BooleanKey.LearnerAimiPeakDia, entry.from == "on")
+                        true
+                    }
+                }
+                if (done) {
+                    store.journal = store.journal.map { if (it == entry) it.copy(undone = true) else it }
+                    aapsLogger.debug(LTag.APS, "Learner: undone $entry")
+                    refresh(rh.gs(R.string.learner_undo_done))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                aapsLogger.error(LTag.APS, "Learner: undo failed", e)
+                finish(rh.gs(R.string.learner_profile_invalid, e.message.orEmpty()))
+            }
+        }
+    }
+
+    /**
+     * The reports of the last days (only shown, nothing changes): the cause of each low and the day scores. At most once
+     * an hour, from the ticker.
+     */
+    private suspend fun maybeRunReports(force: Boolean = false) {
+        val now = dateUtil.now()
+        if (!force && now - reportsAt < REPORT_EVERY_MS) return
+        reportsAt = now
+        val steps = history.steps(now, DayScoreEngine.DAYS)
+        val zone = ZoneId.systemDefault()
+        val days = steps.map { Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate().toEpochDay() }
+        hypos = HypoCauseEngine.events(steps)
+        dayScores = DayScoreEngine.scores(steps, days)
+        refresh()
     }
 
     /** The screen's +/- for the highest AIMI basal multiplier: 0.1 a step, inside the key's 1.0-2.5. */
@@ -337,6 +469,7 @@ class LearnerPlugin(
         }
         prefs.put(DoubleKey.ApsAutoIsfDuraWeight, p.to)
         store.lastAppliedAt = dateUtil.now()
+        store.addJournal(JournalEntry(dateUtil.now(), JournalKind.DURA, p.from.toString(), p.to.toString()))
         note(rh.gs(R.string.learner_why_dura_applied, p.from, p.to), dateUtil.now(), NOTE_LONG_MS)
         aapsLogger.debug(LTag.APS, "Learner: dura ${p.from} -> ${p.to} applied")
         refresh(rh.gs(R.string.learner_dura_applied))
@@ -406,6 +539,7 @@ class LearnerPlugin(
                 store.pctProposal = null
                 if (switch != null) {
                     store.lastPctAppliedAt = now
+                    store.addJournal(JournalEntry(now, JournalKind.PCT, p.from.toString(), p.to.toString(), name))
                     note(rh.gs(R.string.learner_why_pct_applied, p.from, p.to), now, NOTE_LONG_MS)
                 }
                 aapsLogger.debug(LTag.APS, "Learner: percentage ${p.from} -> ${p.to}, switch=${switch != null}")
@@ -473,6 +607,9 @@ class LearnerPlugin(
             lastPeakDia = store.lastPeakDia,
             peakDiaLiveOn = prefs.get(BooleanKey.LearnerAimiPeakDia),
             peakDiaLive = store.peakDiaLive,
+            hypos = hypos,
+            dayScores = dayScores,
+            journal = store.journal,
             dura = prefs.get(DoubleKey.ApsAutoIsfDuraWeight),
             hours = store.lastHours,
             message = message,
@@ -516,6 +653,7 @@ class LearnerPlugin(
         const val PROPOSAL_NOTE_MS = 7 * 86_400_000L
         const val PROPOSAL_MAX_AGE_MS = CARD_EVERY_MS
         const val PCT_GAP_MS = 2 * 86_400_000L
+        const val REPORT_EVERY_MS = 3_600_000L
         const val LIVE_PEAK_STEP_MIN = 1.0
         const val LIVE_DIA_STEP_H = 0.1
         const val PCT_MAX_AGE_MS = 2 * 86_400_000L

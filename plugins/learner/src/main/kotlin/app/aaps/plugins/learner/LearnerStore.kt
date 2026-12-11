@@ -13,6 +13,22 @@ data class PctProposal(val from: Int, val to: Int, val madeAt: Long, val highPct
 /** A proposal for the AutoISF weight dura: the weight now, the weight proposed, and what the card saw. */
 data class DuraProposal(val from: Double, val to: Double, val madeAt: Long, val flatHighPct: Double, val lowPct: Double)
 
+/** What a journal entry changed. */
+enum class JournalKind { BASAL, PCT, DURA, PEAK_DIA, AIMI_BASAL_SWITCH, PEAK_DIA_SWITCH }
+
+/**
+ * One change the learner made (or a switch the user moved on its screen), with the values before and after, so it can be
+ * undone. [from] / [to]: BASAL "hour=U/h;...", PCT "%", DURA weight, PEAK_DIA "peak min|DIA h", switches "on" / "off".
+ */
+data class JournalEntry(
+    val at: Long,
+    val kind: JournalKind,
+    val from: String,
+    val to: String,
+    val profileName: String = "",
+    val undone: Boolean = false,
+)
+
 /**
  * The learner's memory: the state of the basal card, when the last card ran, and a proposal waiting for an answer. One
  * document under [LearnerStringNonKey.State].
@@ -124,6 +140,26 @@ class LearnerStore(private val preferences: Preferences) {
             )
         }
 
+    /** The journal of changes, newest last, at most [JOURNAL_MAX] entries. */
+    var journal: List<JournalEntry>
+        get() = read().optJSONArray(KEY_JOURNAL)?.let { a ->
+            (0 until a.length()).mapNotNull { i ->
+                runCatching {
+                    val o = a.getJSONObject(i)
+                    JournalEntry(o.getLong("at"), JournalKind.valueOf(o.getString("kind")), o.getString("from"), o.getString("to"), o.optString("profile", ""), o.optBoolean("undone", false))
+                }.getOrNull()
+            }
+        } ?: emptyList()
+        set(value) = edit {
+            val a = JSONArray()
+            value.takeLast(JOURNAL_MAX).forEach { e ->
+                a.put(JSONObject().put("at", e.at).put("kind", e.kind.name).put("from", e.from).put("to", e.to).put("profile", e.profileName).put("undone", e.undone))
+            }
+            put(KEY_JOURNAL, a)
+        }
+
+    fun addJournal(entry: JournalEntry) = synchronized(lock) { journal = journal + entry }
+
     /** The last peak / DIA card (report only), for the screen. */
     var lastPeakDia: PeakDiaResult?
         get() = read().optJSONObject(KEY_LAST_PEAK_DIA)?.let { o ->
@@ -195,6 +231,8 @@ class LearnerStore(private val preferences: Preferences) {
         const val KEY_LAST_DURA = "last_dura"
         const val KEY_LAST_PEAK_DIA = "last_peak_dia"
         const val KEY_PEAK_DIA_LIVE = "peak_dia_live"
+        const val KEY_JOURNAL = "journal"
+        const val JOURNAL_MAX = 40
         const val KEY_PCT = "pct_proposal"
         const val KEY_LAST_PCT = "last_pct"
         const val KEY_PCT_DAY = "pct_day"

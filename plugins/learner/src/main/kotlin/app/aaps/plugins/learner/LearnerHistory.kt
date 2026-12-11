@@ -45,7 +45,13 @@ class LearnerHistory(
             if (bgs.isNotEmpty() && bgs[bi].timestamp <= t && t - bgs[bi].timestamp <= 600_000L) bgAt[k] = bgs[bi].value
         }
         val bolusU = DoubleArray(n)
-        boluses.forEach { b -> ((b.timestamp - start) / step).toInt().takeIf { it in 0 until n }?.let { bolusU[it] += b.amount } }
+        val smbOnly = DoubleArray(n)
+        boluses.forEach { b ->
+            ((b.timestamp - start) / step).toInt().takeIf { it in 0 until n }?.let {
+                bolusU[it] += b.amount
+                if (b.type == BS.Type.SMB) smbOnly[it] += b.amount
+            }
+        }
         val mealG = DoubleArray(n)
         val hypoG = DoubleArray(n)
         carbs.forEach { c ->
@@ -74,7 +80,8 @@ class LearnerHistory(
                 bgMgdl = bgAt[k].takeIf { !it.isNaN() },
                 insulinU = rate * 5.0 / 60.0 + bolusU[k],
                 mealG = mealG[k], hypoG = hypoG[k],
-                cannulaAgeH = lastChange?.let { (t - it) / 3_600_000.0 }
+                cannulaAgeH = lastChange?.let { (t - it) / 3_600_000.0 },
+                smbU = smbOnly[k], bolusU = bolusU[k] - smbOnly[k]
             )
         }
         return out

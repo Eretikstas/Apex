@@ -66,5 +66,5 @@
     <string name="pref_title_learner_aimi_peak_dia">Ученик пика и DIA AIMI (живой)</string>
     <string name="pref_summary_learner_aimi_peak_dia">Выученные пик и DIA инсулина сами записываются в профиль, не чаще раза в сутки, когда сдвинулись на 1 мин (пик) или 0,1 ч (DIA).</string>
     <string name="pref_title_autoisf_soft_max_delta">Резкий рост: урезать SMB вместо запрета</string>
-    <string name="pref_summary_autoisf_soft_max_delta">Когда глюкоза растёт больше чем на 20 % за 5 мин, SMB не запрещается: ниже 5,0 ммоль/л идёт половиной, от 5,0 — полностью. Запрет по прогнозу гипо остаётся.</string>
+    <string name="pref_summary_autoisf_soft_max_delta" formatted="false">Когда глюкоза растёт больше чем на 20 % за 5 мин, SMB не запрещается: ниже 5,0 ммоль/л идёт половиной, от 5,0 — полностью. Запрет по прогнозу гипо остаётся.</string>
 </resources>

@@ -35,6 +35,13 @@ import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.plugins.learner.BasalChange
+import java.time.format.DateTimeFormatter
+import java.time.LocalDate
+import app.aaps.plugins.learner.JournalKind
+import app.aaps.plugins.learner.JournalEntry
+import app.aaps.plugins.learner.HypoEvent
+import app.aaps.plugins.learner.HypoCause
+import app.aaps.plugins.learner.DayScore
 import app.aaps.plugins.learner.LearnerPlugin.Status
 import app.aaps.plugins.learner.HourSource
 import app.aaps.plugins.learner.LearnerPlugin
@@ -68,7 +75,8 @@ private fun LearnerScreen(plugin: LearnerPlugin) {
     LearnerScreenContent(
         status = status,
         aimi = aimi,
-        onAimiSwitch = plugin.aimiBasal::setEnabled,
+        onAimiSwitch = plugin::setAimiBasal,
+        onUndo = plugin::undo,
         onAimiMax = plugin::changeAimiBasalMax,
         onPeakDiaLive = plugin::setPeakDiaLive,
         onAccept = { plugin.accept() },
@@ -93,7 +101,8 @@ internal fun LearnerScreenContent(
     aimi: AimiBasalStatus = AimiBasalStatus(),
     onAimiSwitch: (Boolean) -> Unit = {},
     onAimiMax: (Double) -> Unit = {},
-    onPeakDiaLive: (Boolean) -> Unit = {}
+    onPeakDiaLive: (Boolean) -> Unit = {},
+    onUndo: (JournalEntry) -> Unit = {}
 ) {
     val dateUtil = LocalDateUtil.current
     var confirm by remember { mutableStateOf(false) }
@@ -147,6 +156,9 @@ internal fun LearnerScreenContent(
         DuraSection(status, onAcceptDura, onRefuseDura)
         PeakDiaSection(status, onPeakDiaLive)
         AimiBasalSection(aimi, onAimiSwitch, onAimiMax)
+        HyposSection(status.hypos)
+        DayScoreSection(status.dayScores)
+        JournalSection(status.journal, status.busy, onUndo)
 
         if (status.hours.isNotEmpty()) {
             Text(stringResource(R.string.learner_hours_title), style = MaterialTheme.typography.titleMedium)
@@ -207,6 +219,110 @@ private fun DuraSection(status: Status, onAccept: () -> Unit, onRefuse: () -> Un
             }
         }
     }
+}
+
+private const val MGDL_PER_MMOL = 18.016
+
+/** The lows of the last 7 days: how many of each cause, then the newest first. Report only. */
+@Composable
+private fun HyposSection(hypos: List<HypoEvent>) {
+    val dateUtil = LocalDateUtil.current
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_hypos_title, hypos.size), style = MaterialTheme.typography.titleMedium)
+            if (hypos.isEmpty()) Text(stringResource(R.string.learner_hypos_none), style = MaterialTheme.typography.bodyMedium)
+            hypos.groupingBy { it.cause }.eachCount().entries.sortedByDescending { it.value }.forEach { (cause, count) ->
+                Text(stringResource(R.string.learner_hypos_count, stringResource(causeName(cause)), count), fontWeight = FontWeight.SemiBold)
+            }
+            hypos.asReversed().take(HYPOS_SHOWN).forEach { h ->
+                Text(
+                    stringResource(R.string.learner_hypo_row, dateUtil.dateAndTimeString(h.start), h.minMgdl / MGDL_PER_MMOL, h.minutes, stringResource(causeName(h.cause))),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Text(stringResource(R.string.learner_hypos_rule), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private const val HYPOS_SHOWN = 15
+
+private fun causeName(cause: HypoCause): Int = when (cause) {
+    HypoCause.SENSOR     -> R.string.learner_cause_sensor
+    HypoCause.REBOUND    -> R.string.learner_cause_rebound
+    HypoCause.MEAL_BOLUS -> R.string.learner_cause_meal_bolus
+    HypoCause.SMB        -> R.string.learner_cause_smb
+    HypoCause.CANNULA    -> R.string.learner_cause_cannula
+    HypoCause.FASTING    -> R.string.learner_cause_fasting
+    HypoCause.OTHER      -> R.string.learner_cause_other
+}
+
+/** The day score of the last days, newest first. */
+@Composable
+private fun DayScoreSection(scores: List<DayScore>) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_day_title), style = MaterialTheme.typography.titleMedium)
+            if (scores.isEmpty()) Text(stringResource(R.string.learner_day_none), style = MaterialTheme.typography.bodyMedium)
+            scores.asReversed().forEach { d ->
+                Text(
+                    stringResource(
+                        R.string.learner_day_row, LocalDate.ofEpochDay(d.day).format(DateTimeFormatter.ofPattern("dd.MM")),
+                        d.inRangePct, d.lowPct, d.highPct, d.cvPct, d.meanMgdl / MGDL_PER_MMOL, d.lows, d.swings
+                    ),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Text(stringResource(R.string.learner_day_rule), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** The journal: what the learner changed (and the switches), newest first, with "Откатить" for the newest of each kind. */
+@Composable
+private fun JournalSection(journal: List<JournalEntry>, busy: Boolean, onUndo: (JournalEntry) -> Unit) {
+    val dateUtil = LocalDateUtil.current
+    var confirm by remember { mutableStateOf<JournalEntry?>(null) }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_journal_title), style = MaterialTheme.typography.titleMedium)
+            if (journal.isEmpty()) Text(stringResource(R.string.learner_journal_none), style = MaterialTheme.typography.bodyMedium)
+            val newestOfKind = journal.filter { !it.undone }.groupBy { it.kind }.mapValues { it.value.last() }.values.toSet()
+            journal.asReversed().forEach { e ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+                    Text(
+                        stringResource(if (e.undone) R.string.learner_journal_row_undone else R.string.learner_journal_row, dateUtil.dateAndTimeString(e.at), journalText(e)),
+                        modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall
+                    )
+                    if (e in newestOfKind) OutlinedButton(onClick = { confirm = e }, enabled = !busy) { Text(stringResource(R.string.learner_undo)) }
+                }
+            }
+        }
+    }
+    confirm?.let { e ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(stringResource(R.string.learner_undo)) },
+            text = { Text(stringResource(R.string.learner_undo_confirm, journalText(e))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = null
+                    onUndo(e)
+                }) { Text(stringResource(R.string.learner_undo)) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.learner_cancel)) } }
+        )
+    }
+}
+
+@Composable
+private fun journalText(e: JournalEntry): String = when (e.kind) {
+    JournalKind.BASAL             -> stringResource(R.string.learner_journal_basal, e.profileName, e.from.replace(";", ", "), e.to.replace(";", ", "))
+    JournalKind.PCT               -> stringResource(R.string.learner_journal_pct, e.from, e.to)
+    JournalKind.DURA              -> stringResource(R.string.learner_journal_dura, e.from, e.to)
+    JournalKind.PEAK_DIA          -> stringResource(R.string.learner_journal_peak_dia, e.from.replace("|", " / "), e.to.replace("|", " / "))
+    JournalKind.AIMI_BASAL_SWITCH -> stringResource(if (e.to == "on") R.string.learner_journal_aimi_on else R.string.learner_journal_aimi_off)
+    JournalKind.PEAK_DIA_SWITCH   -> stringResource(if (e.to == "on") R.string.learner_journal_peak_dia_on else R.string.learner_journal_peak_dia_off)
 }
 
 /** The live AIMI basal learner: the switch (turning it on asks first), its multipliers and the highest one. */

@@ -68,7 +68,7 @@
     <string name="learner_aimi_basal_scales" comment="%1$.2f=short term, %2$.2f=medium term, %3$.2f=long term, %4$.2f=combined multiplier">30 min ×%1$.2f, 6 h ×%2$.2f, 24 h ×%3$.2f, together ×%4$.2f</string>
     <string name="learner_aimi_basal_at" comment="%1$s=date and time">Last update: %1$s</string>
     <string name="learner_aimi_basal_max" comment="%1$.1f=highest multiplier. Example: 1.2">Highest multiplier: ×%1$.1f</string>
-    <string name="learner_aimi_basal_rule">AIMI rules, unchanged: every 30 min from the glucose trend of 2 h, every 6 h from the level of 24 h, once a day from the TDD of 7/30 days and the night glucose. A low cuts it by 10 % and the next 3 h do not teach it; an hour over 10 mmol/L raises it by 10 %. Never under ×0.70. AutoISF uses it like autosens; the max basal and max IOB limits stay.</string>
+    <string name="learner_aimi_basal_rule" formatted="false">AIMI rules, unchanged: every 30 min from the glucose trend of 2 h, every 6 h from the level of 24 h, once a day from the TDD of 7/30 days and the night glucose. A low cuts it by 10 % and the next 3 h do not teach it; an hour over 10 mmol/L raises it by 10 %. Never under ×0.70. AutoISF uses it like autosens; the max basal and max IOB limits stay.</string>
     <string name="learner_aimi_basal_confirm" comment="%1$.1f=highest multiplier. Example: 1.2">AutoISF will change the basal by the AIMI basal learner by itself, up to ×%1$.1f. More insulin is possible. Test on the bench first. Turn on?</string>
     <string name="learner_aimi_basal_turn_on">Turn on</string>
     <string name="learner_peak_dia_live">Write into the profile by itself (as AIMI)</string>
@@ -76,4 +76,37 @@
     <string name="learner_peak_dia_live_applied" comment="%1$s=date and time">Last written into the profile: %1$s</string>
     <string name="learner_peak_dia_live_confirm">Once a day from 06:00 the learner learns from the last day and writes the insulin peak and DIA into the profile by itself when they moved 1 min or 0.1 h (peak 35-120 min, DIA 5-8 h). This changes the IOB the loop sees, and so the doses. Test on the bench first. Turn on?</string>
     <string name="learner_why_peak_dia_applied" comment="%1$.1f=old peak min, %2$.1f=new peak min, %3$.2f=old DIA h, %4$.2f=new DIA h">Learner: insulin peak %1$.1f → %2$.1f min, DIA %3$.2f → %4$.2f h.</string>
+    <string name="learner_undo">Undo</string>
+    <string name="learner_undo_confirm" comment="%1$s=the change, as in the journal">Undo: %1$s?</string>
+    <string name="learner_undo_not_newest">Only the newest change of each kind can be undone.</string>
+    <string name="learner_undo_changed">The value was changed since. Nothing undone.</string>
+    <string name="learner_undo_done">Undone.</string>
+    <string name="learner_hypos_title" comment="%1$d=number of lows in 7 days">Lows in 7 days: %1$d</string>
+    <string name="learner_hypos_none">No lows in 7 days (or no data yet).</string>
+    <string name="learner_hypos_count" comment="%1$s=cause, %2$d=count">%1$s: %2$d</string>
+    <string name="learner_hypo_row" comment="%1$s=date and time, %2$.1f=lowest glucose mmol/L, %3$d=minutes, %4$s=cause">%1$s: down to %2$.1f, %3$d min, %4$s</string>
+    <string name="learner_hypos_rule">Low = under 3.9. Cause, the first rule that fits: sensor (fell 2.2 in 5 min and back within 15 min), rebound (hypo carbs in the 3 h before), meal bolus (in the 2.5 h before), SMB (0.3 U or more in 2 h), cannula (changed under 3 h before), fasting (nothing in 3 h), other.</string>
+    <string name="learner_cause_sensor">sensor</string>
+    <string name="learner_cause_rebound">rebound after hypo carbs</string>
+    <string name="learner_cause_meal_bolus">meal bolus</string>
+    <string name="learner_cause_smb">SMB</string>
+    <string name="learner_cause_cannula">new cannula</string>
+    <string name="learner_cause_fasting">fasting (basal)</string>
+    <string name="learner_cause_other">other</string>
+    <string name="learner_day_title">Day score</string>
+    <string name="learner_day_none">No full day of data yet.</string>
+    <string name="learner_day_row" comment="%1$s=date dd.MM, %2$.0f=in range %, %3$.1f=under 3.9 %, %4$.1f=over 10 %, %5$.0f=CV %, %6$.1f=mean mmol/L, %7$d=lows, %8$d=swings">%1$s: in range %2$.0f %%, under 3.9 %3$.1f %%, over 10 %4$.1f %%, CV %5$.0f %%, mean %6$.1f, lows %7$d, swings %8$d</string>
+    <string name="learner_day_rule" formatted="false">In range = 3.9-10. Swing = glucose turned after moving 2.8 or more. Goal: CV about 30 %, in range 80-90 %, under 3.9 1-2 %.</string>
+    <string name="learner_journal_title">Journal of changes</string>
+    <string name="learner_journal_none">No changes yet.</string>
+    <string name="learner_journal_row" comment="%1$s=date and time, %2$s=the change">%1$s: %2$s</string>
+    <string name="learner_journal_row_undone" comment="%1$s=date and time, %2$s=the change">%1$s: %2$s (undone)</string>
+    <string name="learner_journal_basal" comment="%1$s=profile, %2$s=hour=old U/h list, %3$s=hour=new U/h list">basal of %1$s: %2$s → %3$s</string>
+    <string name="learner_journal_pct" comment="%1$s=old %, %2$s=new %">profile %1$s %% → %2$s %%</string>
+    <string name="learner_journal_dura" comment="%1$s=old weight, %2$s=new weight">dura %1$s → %2$s</string>
+    <string name="learner_journal_peak_dia" comment="%1$s=old peak min / DIA h, %2$s=new">insulin peak / DIA %1$s → %2$s</string>
+    <string name="learner_journal_aimi_on">AIMI basal learner on</string>
+    <string name="learner_journal_aimi_off">AIMI basal learner off</string>
+    <string name="learner_journal_peak_dia_on">live peak / DIA on</string>
+    <string name="learner_journal_peak_dia_off">live peak / DIA off</string>
 </resources>

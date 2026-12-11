@@ -18,6 +18,10 @@ data class LearnerStep(
     val hypoG: Double,
     /** Cannula age at this step, hours, null when not known. */
     val cannulaAgeH: Double?,
+    /** Of [insulinU]: SMB given in these 5 minutes, units. */
+    val smbU: Double = 0.0,
+    /** Of [insulinU]: normal (meal or correction) boluses given in these 5 minutes, units. */
+    val bolusU: Double = 0.0,
 )
 
 /** How an hour's basal was found. */
