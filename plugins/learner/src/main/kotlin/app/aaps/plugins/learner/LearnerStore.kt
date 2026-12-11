@@ -101,6 +101,29 @@ class LearnerStore(private val preferences: Preferences) {
         }
         set(value) = edit { if (value == null) remove(KEY_LAST_DURA) else put(KEY_LAST_DURA, "${value.first}|${value.second}") }
 
+    /**
+     * The live peak / DIA learner (AIMI mode): where the estimator stopped ([peakMin], [diaH]), its anchor (the curve
+     * when live mode started), the curve the profile had after its last write ([profilePeakMin], [profileDiaH]: when the
+     * profile differs, the user changed the insulin and everything starts again from it), and the day it last ran.
+     */
+    var peakDiaLive: PeakDiaLive?
+        get() = read().optJSONObject(KEY_PEAK_DIA_LIVE)?.let { o ->
+            runCatching {
+                PeakDiaLive(
+                    o.getDouble("peak"), o.getDouble("dia"), o.getDouble("anchorPeak"), o.getDouble("anchorDia"),
+                    o.getDouble("profilePeak"), o.getDouble("profileDia"), o.getLong("day"), o.optLong("appliedAt", 0L)
+                )
+            }.getOrNull()
+        }
+        set(value) = edit {
+            if (value == null) remove(KEY_PEAK_DIA_LIVE)
+            else put(
+                KEY_PEAK_DIA_LIVE,
+                JSONObject().put("peak", value.peakMin).put("dia", value.diaH).put("anchorPeak", value.anchorPeakMin).put("anchorDia", value.anchorDiaH)
+                    .put("profilePeak", value.profilePeakMin).put("profileDia", value.profileDiaH).put("day", value.day).put("appliedAt", value.appliedAt)
+            )
+        }
+
     /** The last peak / DIA card (report only), for the screen. */
     var lastPeakDia: PeakDiaResult?
         get() = read().optJSONObject(KEY_LAST_PEAK_DIA)?.let { o ->
@@ -171,6 +194,7 @@ class LearnerStore(private val preferences: Preferences) {
         const val KEY_DURA = "dura_proposal"
         const val KEY_LAST_DURA = "last_dura"
         const val KEY_LAST_PEAK_DIA = "last_peak_dia"
+        const val KEY_PEAK_DIA_LIVE = "peak_dia_live"
         const val KEY_PCT = "pct_proposal"
         const val KEY_LAST_PCT = "last_pct"
         const val KEY_PCT_DAY = "pct_day"

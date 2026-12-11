@@ -18,6 +18,7 @@ import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -96,6 +97,9 @@ class LearnerPlugin(
         val lastPct: Triple<Double, Double, Boolean>? = null,
         /** The last peak / DIA card (report only). */
         val lastPeakDia: PeakDiaResult? = null,
+        /** The live peak / DIA learner: on or off, and its state. */
+        val peakDiaLiveOn: Boolean = false,
+        val peakDiaLive: PeakDiaLive? = null,
     )
 
     private val store = LearnerStore(prefs)
@@ -114,6 +118,7 @@ class LearnerPlugin(
             while (isActive) {
                 runCatching { maybeRunCard() }.onFailure { aapsLogger.error(LTag.APS, "Learner: card failed", it) }
                 runCatching { maybeRunPctCard() }.onFailure { aapsLogger.error(LTag.APS, "Learner: percentage card failed", it) }
+                runCatching { maybeRunPeakDiaLive() }.onFailure { aapsLogger.error(LTag.APS, "Learner: live peak / DIA failed", it) }
                 delay(TICK_MS)
             }
         }
@@ -256,6 +261,62 @@ class LearnerPlugin(
         note(rh.gs(R.string.learner_why_applied, proposal.changes.size), now, NOTE_LONG_MS)
         aapsLogger.debug(LTag.APS, "Learner: basal proposal applied to ${proposal.profileName} at $percentage %, switch=${switch != null}")
         finish(rh.gs(if (switch != null) R.string.learner_applied else R.string.learner_saved_no_switch))
+    }
+
+    /**
+     * The live peak / DIA learner (AIMI mode, switch `BooleanKey.LearnerAimiPeakDia`): once a day from 06:00 the AIMI
+     * estimator learns from the last day, starting where it stopped the day before and pulled to its anchor (the curve
+     * when live mode started). When the learned curve is 1 min (peak) or 0.1 h (DIA) away from the profile, it is written
+     * as the insulin of the profile in force (`createProfileSwitchWithNewInsulin`: also a running temporary switch gets
+     * it). Each bolus keeps the curve it was given with, so only new insulin uses the new curve. When the user changed
+     * the insulin, it starts again from the new one.
+     */
+    private suspend fun maybeRunPeakDiaLive() {
+        if (!prefs.get(BooleanKey.LearnerAimiPeakDia)) return
+        val now = dateUtil.now()
+        val local = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
+        if (local.hour < CARD_HOUR) return
+        val today = local.toLocalDate().toEpochDay()
+        val old = store.peakDiaLive
+        if (old != null && old.day == today) return
+        val profile = profileFunction.getProfile() ?: return
+        val name = profileFunction.getOriginalProfileName()
+        val single = profileRepository.profiles.value.firstOrNull { it.name == name } ?: return
+        val iCfg = profile.iCfg
+        val curPeak = iCfg.insulinPeakTime / 60_000.0
+        val curDia = iCfg.insulinEndTime / 3_600_000.0
+        val userChanged = old == null || abs(old.profilePeakMin - curPeak) > 0.01 || abs(old.profileDiaH - curDia) > 0.001
+        val start = if (userChanged) PeakDiaLive(curPeak, curDia, curPeak, curDia, curPeak, curDia, today) else old
+        val pct = (profileFunction.getRequestedProfile()?.percentage ?: 100).coerceAtLeast(1) / 100.0
+        val basal = hourly(single.basal)
+        val result = PeakDiaCardEngine.card(
+            steps = history.steps(now, 1), profileBasal = DoubleArray(24) { basal[it] * pct }, isfMgdl = profile.getIsfMgdl("Learner") * pct,
+            profilePeakMin = curPeak, profileDiaH = curDia, startPeakMin = start.peakMin, startDiaH = start.diaH,
+            anchorPeakMin = start.anchorPeakMin, anchorDiaH = start.anchorDiaH,
+        )
+        var state = start.copy(peakMin = result.peakMin, diaH = result.diaH, day = today)
+        aapsLogger.debug(LTag.APS, "Learner: live peak / DIA $state, ${result.accepted} steps")
+        if (abs(state.peakMin - curPeak) >= LIVE_PEAK_STEP_MIN || abs(state.diaH - curDia) >= LIVE_DIA_STEP_H) {
+            val newCfg = iCfg.copy(insulinPeakTime = Math.round(state.peakMin * 60.0) * 1000L, insulinEndTime = Math.round(state.diaH * 3600.0) * 1000L)
+            val whyNot = profileFunction.insulinSwitchRefusal(newCfg)
+            if (whyNot == null && profileFunction.createProfileSwitchWithNewInsulin(newCfg, Sources.Aaps)) {
+                state = state.copy(profilePeakMin = newCfg.insulinPeakTime / 60_000.0, profileDiaH = newCfg.insulinEndTime / 3_600_000.0, appliedAt = now)
+                note(rh.gs(R.string.learner_why_peak_dia_applied, curPeak, state.profilePeakMin, curDia, state.profileDiaH), now, NOTE_LONG_MS)
+                aapsLogger.debug(LTag.APS, "Learner: live peak / DIA written: peak $curPeak -> ${state.profilePeakMin}, DIA $curDia -> ${state.profileDiaH}")
+            } else {
+                aapsLogger.warn(LTag.APS, "Learner: live peak / DIA not written: $whyNot")
+            }
+        }
+        store.peakDiaLive = state
+        refresh()
+    }
+
+    /** The screen's switch for the live peak / DIA learner. Turning it on starts again from the curve of the profile. */
+    fun setPeakDiaLive(on: Boolean) {
+        prefs.put(BooleanKey.LearnerAimiPeakDia, on)
+        if (on) store.peakDiaLive = null
+        refresh()
+        if (on) scope.launch { runCatching { maybeRunPeakDiaLive() }.onFailure { aapsLogger.error(LTag.APS, "Learner: live peak / DIA failed", it) } }
     }
 
     /** The screen's +/- for the highest AIMI basal multiplier: 0.1 a step, inside the key's 1.0-2.5. */
@@ -410,6 +471,8 @@ class LearnerPlugin(
             pctProposal = store.pctProposal,
             lastPct = store.lastPct,
             lastPeakDia = store.lastPeakDia,
+            peakDiaLiveOn = prefs.get(BooleanKey.LearnerAimiPeakDia),
+            peakDiaLive = store.peakDiaLive,
             dura = prefs.get(DoubleKey.ApsAutoIsfDuraWeight),
             hours = store.lastHours,
             message = message,
@@ -453,6 +516,8 @@ class LearnerPlugin(
         const val PROPOSAL_NOTE_MS = 7 * 86_400_000L
         const val PROPOSAL_MAX_AGE_MS = CARD_EVERY_MS
         const val PCT_GAP_MS = 2 * 86_400_000L
+        const val LIVE_PEAK_STEP_MIN = 1.0
+        const val LIVE_DIA_STEP_H = 0.1
         const val PCT_MAX_AGE_MS = 2 * 86_400_000L
     }
 }

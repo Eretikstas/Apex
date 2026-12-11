@@ -320,6 +320,8 @@ enum class BooleanKey(
 
     // Our addition (docs/OUR_CHANGES.md): the AIMI basal learner, live. Off by default; when on, AutoISF multiplies its basal by it.
     LearnerAimiBasal("learner_aimi_basal", defaultValue = false, title = KeysStrings.pref_title_learner_aimi_basal, summary = KeysStrings.pref_summary_learner_aimi_basal),
+    // Our addition (docs/OUR_CHANGES.md): the AIMI peak / DIA learner writes the learned insulin curve into the profile. Off by default.
+    LearnerAimiPeakDia("learner_aimi_peak_dia", defaultValue = false, title = KeysStrings.pref_title_learner_aimi_peak_dia, summary = KeysStrings.pref_summary_learner_aimi_peak_dia),
 
     ;
 

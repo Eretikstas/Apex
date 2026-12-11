@@ -9,6 +9,20 @@ import app.aaps.plugins.learner.pkpd.PkpdLearningWindowGate
 import kotlin.math.abs
 import kotlin.math.max
 
+/** The state of the live peak / DIA learner, see `LearnerStore.peakDiaLive`. */
+data class PeakDiaLive(
+    val peakMin: Double,
+    val diaH: Double,
+    val anchorPeakMin: Double,
+    val anchorDiaH: Double,
+    val profilePeakMin: Double,
+    val profileDiaH: Double,
+    /** Local epoch day of the last run. */
+    val day: Long,
+    /** When it last wrote the curve into the profile, 0 = never. */
+    val appliedAt: Long = 0L,
+)
+
 /** What the peak / DIA card learned, next to the values of the profile. Report only: it never changes anything. */
 data class PeakDiaResult(
     val peakMin: Double,
@@ -52,6 +66,12 @@ object PeakDiaCardEngine {
 
     const val DAYS = 14
 
+    /** AIMI bounds (DIA 3-8 h, peak 30-180 min) inside the AAPS free peak insulin limits (DIA from 5 h, peak 35-120 min). */
+    const val DIA_MIN_H = 5.0
+    const val DIA_MAX_H = 8.0
+    const val PEAK_MIN_MIN = 35.0
+    const val PEAK_MAX_MIN = 120.0
+
     /** The insulin above the profile basal in one step that counts as a bolus or SMB. */
     private const val BOLUS_MIN_U = 0.05
     private const val MEAL_ABSORB_MIN = 180.0
@@ -65,11 +85,17 @@ object PeakDiaCardEngine {
         isfMgdl: Double,
         profilePeakMin: Double,
         profileDiaH: Double,
+        startPeakMin: Double = profilePeakMin,
+        startDiaH: Double = profileDiaH,
+        anchorPeakMin: Double = profilePeakMin,
+        anchorDiaH: Double = profileDiaH,
     ): PeakDiaResult {
+        // The IOB is counted with the curve of the profile (what AAPS counts); the estimator starts where it stopped
+        // last time (live mode) and is pulled to its anchor (the curve the user had when live mode was turned on).
         val profile = PkPdParams(diaHrs = profileDiaH, peakMin = profilePeakMin)
-        val bounds = PkPdBounds(maxDiaChangePerDayH = 2.0, maxPeakChangePerDayMin = 20.0).normalized()
-        val cfg = PkPdLearningConfig(bounds = bounds, anchorDiaHrs = profileDiaH, anchorPeakMin = profilePeakMin, isfMgdlPerU = isfMgdl)
-        val estimator = AdaptivePkPdEstimator(ExponentialKernel(), cfg, profile)
+        val bounds = PkPdBounds(diaMinH = DIA_MIN_H, diaMaxH = DIA_MAX_H, peakMinMin = PEAK_MIN_MIN, peakMinMax = PEAK_MAX_MIN, maxDiaChangePerDayH = 2.0, maxPeakChangePerDayMin = 20.0).normalized()
+        val cfg = PkPdLearningConfig(bounds = bounds, anchorDiaHrs = anchorDiaH, anchorPeakMin = anchorPeakMin, isfMgdlPerU = isfMgdl)
+        val estimator = AdaptivePkPdEstimator(ExponentialKernel(), cfg, PkPdParams(diaHrs = startDiaH, peakMin = startPeakMin))
         val gate = PkpdLearningWindowGate()
         val kernel = ExponentialKernel()
         val n = steps.size
@@ -117,8 +143,8 @@ object PeakDiaCardEngine {
         }
         val learned = estimator.params()
         return PeakDiaResult(
-            peakMin = learned.peakMin,
-            diaH = learned.diaHrs,
+            peakMin = learned.peakMin.coerceIn(PEAK_MIN_MIN, PEAK_MAX_MIN),
+            diaH = learned.diaHrs.coerceIn(DIA_MIN_H, DIA_MAX_H),
             profilePeakMin = profilePeakMin,
             profileDiaH = profileDiaH,
             accepted = estimator.statusSnapshot().acceptedUpdateCount,

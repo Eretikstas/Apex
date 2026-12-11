@@ -56,7 +56,7 @@
     <string name="learner_pct_applied">Внесено: профиль работает с новым процентом.</string>
     <string name="learner_pct_changed">Процент меняли после проверки. Предложение снято.</string>
     <string name="learner_switch_note_pct">Ученик: процент профиля</string>
-    <string name="learner_peak_dia_title">Пик и DIA инсулина (только отчёт)</string>
+    <string name="learner_peak_dia_title">Пик и DIA инсулина (AIMI)</string>
     <string name="learner_peak_dia_peak">Пик: %1$.0f мин (в профиле %2$.0f мин)</string>
     <string name="learner_peak_dia_dia">DIA: %1$.1f ч (в профиле %2$.1f ч)</string>
     <string name="learner_peak_dia_steps">Шагов учёбы: %1$d, чистых 5-минуток: %2$d из %3$d</string>
@@ -71,4 +71,9 @@
     <string name="learner_aimi_basal_rule">Правила AIMI без изменений: каждые 30 мин по ходу глюкозы за 2 ч, каждые 6 ч по уровню за 24 ч, раз в сутки по TDD 7/30 дней и ночной глюкозе. Гипо снижает его на 10 %, и следующие 3 ч его не учат; час выше 10 ммоль/л поднимает на 10 %. Не ниже ×0,70. AutoISF применяет его как autosens; пределы макс. базала и макс. IOB остаются.</string>
     <string name="learner_aimi_basal_confirm">AutoISF будет сам менять базал по ученику базала AIMI, до ×%1$.1f. Возможна прибавка инсулина. Сначала проверьте на стенде. Включить?</string>
     <string name="learner_aimi_basal_turn_on">Включить</string>
+    <string name="learner_peak_dia_live">Сам записывать в профиль (как в AIMI)</string>
+    <string name="learner_peak_dia_live_state">Выучено: пик %1$.1f мин, DIA %2$.2f ч. В профиле: %3$.1f мин, %4$.2f ч.</string>
+    <string name="learner_peak_dia_live_applied">Последний раз записано в профиль: %1$s</string>
+    <string name="learner_peak_dia_live_confirm">Раз в сутки с 06:00 ученик учится по последним суткам и сам записывает пик и DIA инсулина в профиль, когда они сдвинулись на 1 мин или 0,1 ч (пик 35–120 мин, DIA 5–8 ч). Это меняет IOB, который видит цикл, а значит и дозы. Сначала проверьте на стенде. Включить?</string>
+    <string name="learner_why_peak_dia_applied">Ученик: пик инсулина %1$.1f → %2$.1f мин, DIA %3$.2f → %4$.2f ч.</string>
 </resources>

@@ -56,7 +56,7 @@
     <string name="learner_pct_applied">Applied: the profile runs with the new percentage.</string>
     <string name="learner_pct_changed">The percentage was changed after the check. The proposal is dropped.</string>
     <string name="learner_switch_note_pct">Learner: profile percentage</string>
-    <string name="learner_peak_dia_title">Insulin peak and DIA (report only)</string>
+    <string name="learner_peak_dia_title">Insulin peak and DIA (AIMI)</string>
     <string name="learner_peak_dia_peak" comment="%1$.0f=learned peak in minutes, %2$.0f=peak in the profile in minutes. Example: 42 min (profile 35 min)">Peak: %1$.0f min (profile %2$.0f min)</string>
     <string name="learner_peak_dia_dia" comment="%1$.1f=learned DIA in hours, %2$.1f=DIA in the profile in hours. Example: 5.3 h (profile 5.0 h)">DIA: %1$.1f h (profile %2$.1f h)</string>
     <string name="learner_peak_dia_steps" comment="%1$d=learning steps taken, %2$d=clean 5 minute steps, %3$d=all 5 minute steps">Learning steps: %1$d, clean 5 min steps: %2$d of %3$d</string>
@@ -71,4 +71,9 @@
     <string name="learner_aimi_basal_rule">AIMI rules, unchanged: every 30 min from the glucose trend of 2 h, every 6 h from the level of 24 h, once a day from the TDD of 7/30 days and the night glucose. A low cuts it by 10 % and the next 3 h do not teach it; an hour over 10 mmol/L raises it by 10 %. Never under ×0.70. AutoISF uses it like autosens; the max basal and max IOB limits stay.</string>
     <string name="learner_aimi_basal_confirm" comment="%1$.1f=highest multiplier. Example: 1.2">AutoISF will change the basal by the AIMI basal learner by itself, up to ×%1$.1f. More insulin is possible. Test on the bench first. Turn on?</string>
     <string name="learner_aimi_basal_turn_on">Turn on</string>
+    <string name="learner_peak_dia_live">Write into the profile by itself (as AIMI)</string>
+    <string name="learner_peak_dia_live_state" comment="%1$.1f=learned peak min, %2$.2f=learned DIA h, %3$.1f=peak in the profile min, %4$.2f=DIA in the profile h">Learned: peak %1$.1f min, DIA %2$.2f h. In the profile: %3$.1f min, %4$.2f h.</string>
+    <string name="learner_peak_dia_live_applied" comment="%1$s=date and time">Last written into the profile: %1$s</string>
+    <string name="learner_peak_dia_live_confirm">Once a day from 06:00 the learner learns from the last day and writes the insulin peak and DIA into the profile by itself when they moved 1 min or 0.1 h (peak 35-120 min, DIA 5-8 h). This changes the IOB the loop sees, and so the doses. Test on the bench first. Turn on?</string>
+    <string name="learner_why_peak_dia_applied" comment="%1$.1f=old peak min, %2$.1f=new peak min, %3$.2f=old DIA h, %4$.2f=new DIA h">Learner: insulin peak %1$.1f → %2$.1f min, DIA %3$.2f → %4$.2f h.</string>
 </resources>

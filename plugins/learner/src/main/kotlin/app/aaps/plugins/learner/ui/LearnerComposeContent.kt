@@ -70,6 +70,7 @@ private fun LearnerScreen(plugin: LearnerPlugin) {
         aimi = aimi,
         onAimiSwitch = plugin.aimiBasal::setEnabled,
         onAimiMax = plugin::changeAimiBasalMax,
+        onPeakDiaLive = plugin::setPeakDiaLive,
         onAccept = { plugin.accept() },
         onRefuse = plugin::refuse,
         onAcceptDura = plugin::acceptDura,
@@ -91,7 +92,8 @@ internal fun LearnerScreenContent(
     onRefusePct: () -> Unit = {},
     aimi: AimiBasalStatus = AimiBasalStatus(),
     onAimiSwitch: (Boolean) -> Unit = {},
-    onAimiMax: (Double) -> Unit = {}
+    onAimiMax: (Double) -> Unit = {},
+    onPeakDiaLive: (Boolean) -> Unit = {}
 ) {
     val dateUtil = LocalDateUtil.current
     var confirm by remember { mutableStateOf(false) }
@@ -143,7 +145,7 @@ internal fun LearnerScreenContent(
 
         PctSection(status, onAcceptPct, onRefusePct)
         DuraSection(status, onAcceptDura, onRefuseDura)
-        PeakDiaSection(status)
+        PeakDiaSection(status, onPeakDiaLive)
         AimiBasalSection(aimi, onAimiSwitch, onAimiMax)
 
         if (status.hours.isNotEmpty()) {
@@ -245,10 +247,20 @@ private fun AimiBasalSection(aimi: AimiBasalStatus, onSwitch: (Boolean) -> Unit,
 
 /** The peak / DIA card (AIMI estimator): what it learned next to the profile. Report only, no buttons. */
 @Composable
-private fun PeakDiaSection(status: Status) {
+private fun PeakDiaSection(status: Status, onLive: (Boolean) -> Unit) {
+    val dateUtil = LocalDateUtil.current
+    var confirm by remember { mutableStateOf(false) }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
             Text(stringResource(R.string.learner_peak_dia_title), style = MaterialTheme.typography.titleMedium)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(stringResource(R.string.learner_peak_dia_live), modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Switch(checked = status.peakDiaLiveOn, onCheckedChange = { on -> if (on) confirm = true else onLive(false) })
+            }
+            if (status.peakDiaLiveOn) status.peakDiaLive?.let { l ->
+                Text(stringResource(R.string.learner_peak_dia_live_state, l.peakMin, l.diaH, l.profilePeakMin, l.profileDiaH), style = MaterialTheme.typography.bodyMedium)
+                if (l.appliedAt > 0) Text(stringResource(R.string.learner_peak_dia_live_applied, dateUtil.dateAndTimeString(l.appliedAt)), style = MaterialTheme.typography.bodySmall)
+            }
             status.lastPeakDia?.let { r ->
                 Text(stringResource(R.string.learner_peak_dia_peak, r.peakMin, r.profilePeakMin), style = MaterialTheme.typography.bodyMedium)
                 Text(stringResource(R.string.learner_peak_dia_dia, r.diaH, r.profileDiaH), style = MaterialTheme.typography.bodyMedium)
@@ -258,6 +270,18 @@ private fun PeakDiaSection(status: Status) {
             Text(stringResource(R.string.learner_peak_dia_rule), style = MaterialTheme.typography.bodySmall)
         }
     }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text(stringResource(R.string.learner_peak_dia_live)) },
+        text = { Text(stringResource(R.string.learner_peak_dia_live_confirm)) },
+        confirmButton = {
+            TextButton(onClick = {
+                confirm = false
+                onLive(true)
+            }) { Text(stringResource(R.string.learner_aimi_basal_turn_on)) }
+        },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.learner_cancel)) } }
+    )
 }
 
 /** The percentage card (safety): what it saw, its rule, a proposal with "Внести" / "Отказаться", or the hint. */
