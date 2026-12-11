@@ -140,4 +140,48 @@
     <string name="learner_high_cause_sensor">сенсор</string>
     <string name="learner_high_cause_unknown">не ясно</string>
     <string name="learner_highs_rule">Высокая = 10,0 и выше 15 мин. Каждая причина получает вес по тому, что было до неё (идея карты причин AIMI): углеводы за 90 мин до подъёма (с болюсом рядом или без), быстрый подъём днём без углеводов, углеводы за 1,5–5 ч и медленный подъём, медленный подъём в 03–09 ч, низкая за 3 ч до, высокая 3 ч и дольше, которую инсулин не сбивает, катетер старше 60 ч, скачок или пропуски сенсора. Главной становится самая сильная. Только отчёт, ничего не меняется.</string>
+    <string name="learner_notice_cr">Ученик: готово предложение по CR (углеводный коэффициент). Откройте «Ученик».</string>
+    <string name="learner_why_cr_proposal">Ученик: предложение по CR ждёт вашего ответа.</string>
+    <string name="learner_why_cr_applied">Ученик: новый CR внесён. Смотрите низкие и высокие после еды 3–4 дня.</string>
+    <string name="learner_switch_note_cr">Ученик: CR</string>
+    <string name="learner_journal_cr">CR %1$s: %2$s → %3$s</string>
+    <string name="learner_cr_title">CR по времени суток (настоящая еда)</string>
+    <string name="learner_cr_none">Карточки CR ещё нет.</string>
+    <string name="learner_cr_slot_morning">Утро 06–11</string>
+    <string name="learner_cr_slot_day">День 11–17</string>
+    <string name="learner_cr_slot_evening">Вечер 17–22</string>
+    <string name="learner_cr_row">%1$s: настоящий CR %2$.1f, в работе %3$.1f (%4$d приёмов, %5$d кончились низкой)</string>
+    <string name="learner_cr_row_few">%1$s: всего %2$d чистых приёмов, в работе %3$.1f</string>
+    <string name="learner_cr_used">Взято приёмов: %1$d.</string>
+    <string name="learner_cr_used_skipped">Взято приёмов: %1$d. Не взято: %2$s.</string>
+    <string name="learner_cr_skip_item">%1$s %2$d</string>
+    <string name="learner_cr_skip_small">меньше 10 г</string>
+    <string name="learner_cr_skip_no_bolus">без болюса</string>
+    <string name="learner_cr_skip_overlap">рядом другая еда</string>
+    <string name="learner_cr_skip_after_low">после гипо</string>
+    <string name="learner_cr_skip_gaps">пропуски сенсора</string>
+    <string name="learner_cr_skip_cannula">старый или новый катетер</string>
+    <string name="learner_cr_skip_no_measure">мало инсулина для замера</string>
+    <string name="learner_cr_rule" formatted="false">Настоящий CR = углеводы / нужный инсулин за 4 ч после еды (инсулин сверх базала плюс то, что просит глюкоза в конце). Углеводы на гипо после еды считаются съеденными, поэтому еда, кончившаяся низкой, говорит «инсулина было много». Не берётся: другая еда за 3 ч до или во время, гипо за 2 ч до, пропуски, катетер. Шаг 10 %, от 4 приёмов и разницы от 10 %. Меньший CR (больше инсулина) не предлагается, если 20 % приёмов и больше кончились низкой.</string>
+    <string name="learner_cr_change">Предложение на %1$s: настоящий CR %2$.1f против %3$.1f (%4$d приёмов)</string>
+    <string name="learner_cr_hour">%1$02d:00  CR %2$.1f → %3$.1f</string>
+    <string name="learner_guards_title">Защиты AIMI за 7 дней</string>
+    <string name="learner_guards_none">Ни одна защита не срабатывала (или все выключены: настройки AutoISF, «Защиты AIMI»).</string>
+    <string name="learner_guards_row">%1$s: %2$d раз, гипо после %3$d</string>
+    <string name="learner_guards_rule">Раз = подряд идущие циклы петли (перерыв меньше 30 мин), когда защита правда изменила дозу. «Гипо после» = глюкоза ниже 3,9 в течение 3 ч. Показывает, вовремя ли защита, но не доказывает, что она помогла. Только отчёт.</string>
+    <string name="learner_guard_calm_low">Покой после гипо</string>
+    <string name="learner_guard_calm_meal">Покой после еды</string>
+    <string name="learner_guard_stacking">Тормоз накопления IOB</string>
+    <string name="learner_guard_basal_stop">Стоп базала при большом IOB</string>
+    <string name="learner_learned_title">Что выучено</string>
+    <string name="learner_learned_basal_on">Живой базал (AIMI): включён, сейчас базал x%1$.2f</string>
+    <string name="learner_learned_basal_off">Живой базал (AIMI): выключен, взял бы x%1$.2f</string>
+    <string name="learner_learned_peak_dia_live">Пик / DIA (живые): %1$.0f мин / %2$.1f ч, в профиле %3$.0f / %4$.1f</string>
+    <string name="learner_learned_peak_dia">Пик / DIA (оценка): %1$.0f мин / %2$.1f ч, в профиле %3$.0f / %4$.1f</string>
+    <string name="learner_learned_peak_dia_none">Пик / DIA: оценки ещё нет</string>
+    <string name="learner_learned_isf">Настоящий ISF: %1$.1f, в профиле %2$.1f</string>
+    <string name="learner_learned_isf_none">Настоящий ISF: пока мало чистых падений</string>
+    <string name="learner_learned_cr">Настоящий CR %1$s: %2$.1f, в работе %3$.1f</string>
+    <string name="learner_learned_cr_none">Настоящий CR: пока мало чистых приёмов</string>
+    <string name="learner_learned_rule">Оценки рядом с тем, что сейчас в работе. Только просмотр: здесь ничего не меняется. Изменения приходят только предложениями с «Внести».</string>
 </resources>

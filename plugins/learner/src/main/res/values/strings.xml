@@ -140,4 +140,48 @@
     <string name="learner_high_cause_sensor">sensor</string>
     <string name="learner_high_cause_unknown">not clear</string>
     <string name="learner_highs_rule">High = 10.0 or more for 15 min. Each cause gets a weight from what came before (the AIMI causal map idea): carbs in the 90 min before the rise (with or without a bolus near them), a fast rise by day without carbs, carbs 1.5-5 h before and a slow rise, a slow rise at 03-09 h, a low in the 3 h before, a high of 3 h or more that insulin does not bring down, a cannula older than 60 h, a sensor jump or gaps. The strongest wins. Report only, nothing changes.</string>
+    <string name="learner_notice_cr">Learner: a proposal for the CR (carb ratio) is ready. Open the Learner to see it.</string>
+    <string name="learner_why_cr_proposal">Learner: a CR proposal waits for your answer.</string>
+    <string name="learner_why_cr_applied">Learner: new CR applied. Watch the lows and highs after meals for 3-4 days.</string>
+    <string name="learner_switch_note_cr">Learner: CR</string>
+    <string name="learner_journal_cr" comment="%1$s=profile name, %2$s=old CR by hour, %3$s=new CR by hour. Example: 6=20.0 -> 6=22.0">CR %1$s: %2$s → %3$s</string>
+    <string name="learner_cr_title">CR by part of the day (real meals)</string>
+    <string name="learner_cr_none">No CR card yet.</string>
+    <string name="learner_cr_slot_morning">Morning 06-11</string>
+    <string name="learner_cr_slot_day">Day 11-17</string>
+    <string name="learner_cr_slot_evening">Evening 17-22</string>
+    <string name="learner_cr_row" comment="%1$s=part of the day, %2$.1f=real CR g/U, %3$.1f=CR the loop used g/U, %4$d=clean meals, %5$d=meals that ended in a low">%1$s: real CR %2$.1f, used %3$.1f (%4$d meals, %5$d ended low)</string>
+    <string name="learner_cr_row_few" comment="%1$s=part of the day, %2$d=clean meals, %3$.1f=CR used g/U">%1$s: only %2$d clean meals, used %3$.1f</string>
+    <string name="learner_cr_used" comment="%1$d=meals used">%1$d meals used.</string>
+    <string name="learner_cr_used_skipped" comment="%1$d=meals used, %2$s=list of reasons with counts">%1$d meals used. Not used: %2$s.</string>
+    <string name="learner_cr_skip_item" comment="%1$s=reason, %2$d=count. Example: another meal near 3">%1$s %2$d</string>
+    <string name="learner_cr_skip_small">under 10 g</string>
+    <string name="learner_cr_skip_no_bolus">no bolus</string>
+    <string name="learner_cr_skip_overlap">another meal near</string>
+    <string name="learner_cr_skip_after_low">after a low</string>
+    <string name="learner_cr_skip_gaps">sensor gaps</string>
+    <string name="learner_cr_skip_cannula">old or new cannula</string>
+    <string name="learner_cr_skip_no_measure">too little insulin to measure</string>
+    <string name="learner_cr_rule" formatted="false">Real CR = carbs / insulin needed in the 4 h after the meal (insulin above the basal, plus what the glucose at the end asks for). Hypo carbs eaten after count, so a meal that ended low says "too much insulin". Not used: another meal 3 h before or during, a low in the 2 h before, gaps, cannula. A change of 10 % at a time, from 4 meals and a difference of 10 %. A smaller CR (more insulin) is never proposed when 20 % or more of the meals ended low.</string>
+    <string name="learner_cr_change" comment="%1$s=part of the day, %2$.1f=real CR, %3$.1f=used CR, %4$d=meals">Proposal for %1$s: real CR %2$.1f against %3$.1f (%4$d meals)</string>
+    <string name="learner_cr_hour" comment="%1$d=hour, %2$.1f=old CR, %3$.1f=new CR. Example: 07:00 20.0 -> 22.0">%1$02d:00  CR %2$.1f → %3$.1f</string>
+    <string name="learner_guards_title">AIMI protections in 7 days</string>
+    <string name="learner_guards_none">No protection acted (or all are off: AutoISF settings, AIMI protections).</string>
+    <string name="learner_guards_row" comment="%1$s=protection, %2$d=times it acted, %3$d=times a low followed within 3 h">%1$s: %2$d times, low after %3$d</string>
+    <string name="learner_guards_rule">A time = loop runs in a row (gaps under 30 min) when the protection really changed the dose. "Low after" = glucose under 3.9 within 3 h. It shows if a protection is in time; it does not prove it helped. Report only.</string>
+    <string name="learner_guard_calm_low">Calm after a low</string>
+    <string name="learner_guard_calm_meal">Calm after a meal</string>
+    <string name="learner_guard_stacking">Stacking brake</string>
+    <string name="learner_guard_basal_stop">Basal stop at a large IOB</string>
+    <string name="learner_learned_title">What was learned</string>
+    <string name="learner_learned_basal_on" comment="%1$.2f=multiplier used now">Live basal (AIMI): on, basal x%1$.2f now</string>
+    <string name="learner_learned_basal_off" comment="%1$.2f=multiplier it would use">Live basal (AIMI): off, it would use x%1$.2f</string>
+    <string name="learner_learned_peak_dia_live" comment="%1$.0f=peak min, %2$.1f=DIA h, %3$.0f=profile peak, %4$.1f=profile DIA">Peak / DIA (live): %1$.0f min / %2$.1f h, profile %3$.0f / %4$.1f</string>
+    <string name="learner_learned_peak_dia" comment="%1$.0f=peak min, %2$.1f=DIA h, %3$.0f=profile peak, %4$.1f=profile DIA">Peak / DIA (estimate): %1$.0f min / %2$.1f h, profile %3$.0f / %4$.1f</string>
+    <string name="learner_learned_peak_dia_none">Peak / DIA: no estimate yet</string>
+    <string name="learner_learned_isf" comment="%1$.1f=real ISF mmol/L per U, %2$.1f=profile ISF">Real ISF: %1$.1f, profile %2$.1f</string>
+    <string name="learner_learned_isf_none">Real ISF: not enough clean falls yet</string>
+    <string name="learner_learned_cr" comment="%1$s=part of the day, %2$.1f=real CR, %3$.1f=used CR">Real CR %1$s: %2$.1f, used %3$.1f</string>
+    <string name="learner_learned_cr_none">Real CR: not enough clean meals yet</string>
+    <string name="learner_learned_rule">Estimates next to what is in force. View only: nothing changes here. Changes come only as proposals with «Внести».</string>
 </resources>

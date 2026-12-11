@@ -47,6 +47,11 @@ import app.aaps.plugins.learner.LearnerHint
 import app.aaps.plugins.learner.LearnerHintKind
 import app.aaps.plugins.learner.LearnerPlugin
 import app.aaps.plugins.learner.LearnerPlugin.Status
+import app.aaps.plugins.learner.CrCard
+import app.aaps.plugins.learner.CrSkip
+import app.aaps.plugins.learner.CrSlot
+import app.aaps.plugins.learner.GuardKind
+import app.aaps.plugins.learner.GuardStat
 import app.aaps.plugins.learner.ObservedIsf
 import app.aaps.plugins.learner.R
 import app.aaps.plugins.learner.aimi.AimiBasalStatus
@@ -90,7 +95,9 @@ private fun LearnerScreen(plugin: LearnerPlugin) {
         onAcceptDura = plugin::acceptDura,
         onRefuseDura = plugin::refuseDura,
         onAcceptPct = plugin::acceptPct,
-        onRefusePct = plugin::refusePct
+        onRefusePct = plugin::refusePct,
+        onAcceptCr = plugin::acceptCr,
+        onRefuseCr = plugin::refuseCr
     )
 }
 
@@ -108,7 +115,9 @@ internal fun LearnerScreenContent(
     onAimiSwitch: (Boolean) -> Unit = {},
     onAimiMax: (Double) -> Unit = {},
     onPeakDiaLive: (Boolean) -> Unit = {},
-    onUndo: (JournalEntry) -> Unit = {}
+    onUndo: (JournalEntry) -> Unit = {},
+    onAcceptCr: () -> Unit = {},
+    onRefuseCr: () -> Unit = {}
 ) {
     val dateUtil = LocalDateUtil.current
     var confirm by remember { mutableStateOf(false) }
@@ -158,13 +167,16 @@ internal fun LearnerScreenContent(
             )
         } ?: Text(stringResource(R.string.learner_no_proposal), style = MaterialTheme.typography.bodyMedium)
 
+        LearnedSection(status, aimi)
         PctSection(status, onAcceptPct, onRefusePct)
+        CrSection(status, onAcceptCr, onRefuseCr)
         DuraSection(status, onAcceptDura, onRefuseDura)
         PeakDiaSection(status, onPeakDiaLive)
         AimiBasalSection(aimi, onAimiSwitch, onAimiMax)
         HintsSection(status.hints)
         HyposSection(status.hypos)
         HighsSection(status.highs)
+        GuardsSection(status.guards)
         ObservedIsfSection(status.observedIsf)
         DayScoreSection(status.dayScores)
         JournalSection(status.journal, status.busy, onUndo)
@@ -439,6 +451,128 @@ private fun journalText(e: JournalEntry): String = when (e.kind) {
     JournalKind.PEAK_DIA          -> stringResource(R.string.learner_journal_peak_dia, e.from.replace("|", " / "), e.to.replace("|", " / "))
     JournalKind.AIMI_BASAL_SWITCH -> stringResource(if (e.to == "on") R.string.learner_journal_aimi_on else R.string.learner_journal_aimi_off)
     JournalKind.PEAK_DIA_SWITCH   -> stringResource(if (e.to == "on") R.string.learner_journal_peak_dia_on else R.string.learner_journal_peak_dia_off)
+    JournalKind.CR                -> stringResource(R.string.learner_journal_cr, e.profileName, e.from.replace(";", ", "), e.to.replace(";", ", "))
+}
+
+private fun crSlotName(slot: CrSlot): Int = when (slot) {
+    CrSlot.MORNING -> R.string.learner_cr_slot_morning
+    CrSlot.DAY     -> R.string.learner_cr_slot_day
+    CrSlot.EVENING -> R.string.learner_cr_slot_evening
+}
+
+private fun crSkipName(skip: CrSkip): Int = when (skip) {
+    CrSkip.SMALL      -> R.string.learner_cr_skip_small
+    CrSkip.NO_BOLUS   -> R.string.learner_cr_skip_no_bolus
+    CrSkip.OVERLAP    -> R.string.learner_cr_skip_overlap
+    CrSkip.AFTER_LOW  -> R.string.learner_cr_skip_after_low
+    CrSkip.GAPS       -> R.string.learner_cr_skip_gaps
+    CrSkip.CANNULA    -> R.string.learner_cr_skip_cannula
+    CrSkip.NO_MEASURE -> R.string.learner_cr_skip_no_measure
+}
+
+private fun guardName(kind: GuardKind): Int = when (kind) {
+    GuardKind.CALM_AFTER_LOW  -> R.string.learner_guard_calm_low
+    GuardKind.CALM_AFTER_MEAL -> R.string.learner_guard_calm_meal
+    GuardKind.STACKING_BRAKE  -> R.string.learner_guard_stacking
+    GuardKind.BASAL_STOP      -> R.string.learner_guard_basal_stop
+}
+
+/**
+ * The CR card: the real CR of clean meals by part of the day next to the CR the loop used, what the quality filter
+ * dropped and why, and a proposal with "Внести" / "Отказаться" when there is one.
+ */
+@Composable
+private fun CrSection(status: Status, onAccept: () -> Unit, onRefuse: () -> Unit) {
+    var confirm by remember { mutableStateOf(false) }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_cr_title), style = MaterialTheme.typography.titleMedium)
+            val card = status.cr
+            if (card == null) Text(stringResource(R.string.learner_cr_none), style = MaterialTheme.typography.bodyMedium)
+            else {
+                card.groups.forEach { g ->
+                    val real = g.realCr
+                    if (real == null || g.meals < 4) Text(stringResource(R.string.learner_cr_row_few, stringResource(crSlotName(g.slot)), g.meals, g.usedCr), style = MaterialTheme.typography.bodyMedium)
+                    else Text(stringResource(R.string.learner_cr_row, stringResource(crSlotName(g.slot)), real, g.usedCr, g.meals, g.lowMeals), style = MaterialTheme.typography.bodyMedium)
+                }
+                Text(crSkippedText(card), style = MaterialTheme.typography.bodySmall)
+            }
+            Text(stringResource(R.string.learner_cr_rule), style = MaterialTheme.typography.bodySmall)
+            status.crProposal?.let { p ->
+                Text(stringResource(R.string.learner_cr_change, stringResource(crSlotName(p.slot)), p.realCr, p.usedCr, p.meals), fontWeight = FontWeight.SemiBold)
+                p.changes.forEach { Text(stringResource(R.string.learner_cr_hour, it.hour, it.from, it.to), style = MaterialTheme.typography.bodyMedium) }
+                Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium)) {
+                    Button(onClick = { confirm = true }, enabled = !status.busy) { Text(stringResource(R.string.learner_accept)) }
+                    OutlinedButton(onClick = onRefuse, enabled = !status.busy) { Text(stringResource(R.string.learner_refuse)) }
+                }
+                if (confirm) AlertDialog(
+                    onDismissRequest = { confirm = false },
+                    title = { Text(stringResource(R.string.learner_cr_title)) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+                            p.changes.forEach { Text(stringResource(R.string.learner_cr_hour, it.hour, it.from, it.to), fontWeight = FontWeight.SemiBold) }
+                            Text(stringResource(R.string.learner_confirm_text))
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            confirm = false
+                            onAccept()
+                        }) { Text(stringResource(R.string.learner_accept)) }
+                    },
+                    dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.learner_cancel)) } }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun crSkippedText(card: CrCard): String {
+    val parts = CrSkip.entries.mapNotNull { s -> card.skipped[s]?.takeIf { it > 0 }?.let { stringResource(R.string.learner_cr_skip_item, stringResource(crSkipName(s)), it) } }
+    return if (parts.isEmpty()) stringResource(R.string.learner_cr_used, card.used)
+    else stringResource(R.string.learner_cr_used_skipped, card.used, parts.joinToString(", "))
+}
+
+/** How often each AIMI protection acted in the last 7 days, and how often a low followed within 3 h. Report only. */
+@Composable
+private fun GuardsSection(guards: List<GuardStat>) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_guards_title), style = MaterialTheme.typography.titleMedium)
+            if (guards.none { it.episodes > 0 }) Text(stringResource(R.string.learner_guards_none), style = MaterialTheme.typography.bodyMedium)
+            else guards.forEach { g -> Text(stringResource(R.string.learner_guards_row, stringResource(guardName(g.kind)), g.episodes, g.lowsAfter), style = MaterialTheme.typography.bodyMedium) }
+            Text(stringResource(R.string.learner_guards_rule), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** "What was learned": the live basal, peak / DIA, real ISF and real CR in one place. View only, nothing changes here. */
+@Composable
+private fun LearnedSection(status: Status, aimi: AimiBasalStatus) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_learned_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                if (aimi.enabled) stringResource(R.string.learner_learned_basal_on, aimi.used) else stringResource(R.string.learner_learned_basal_off, aimi.combined),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            val live = status.peakDiaLive.takeIf { status.peakDiaLiveOn }
+            when {
+                live != null              -> Text(stringResource(R.string.learner_learned_peak_dia_live, live.peakMin, live.diaH, live.profilePeakMin, live.profileDiaH), style = MaterialTheme.typography.bodyMedium)
+                status.lastPeakDia != null -> status.lastPeakDia?.let { r -> Text(stringResource(R.string.learner_learned_peak_dia, r.peakMin, r.diaH, r.profilePeakMin, r.profileDiaH), style = MaterialTheme.typography.bodyMedium) }
+                else                      -> Text(stringResource(R.string.learner_learned_peak_dia_none), style = MaterialTheme.typography.bodyMedium)
+            }
+            val isf = status.observedIsf
+            val median = isf?.medianMgdl
+            if (isf != null && median != null) Text(stringResource(R.string.learner_learned_isf, median / MGDL_PER_MMOL, isf.profileMgdl / MGDL_PER_MMOL), style = MaterialTheme.typography.bodyMedium)
+            else Text(stringResource(R.string.learner_learned_isf_none), style = MaterialTheme.typography.bodyMedium)
+            val crs = status.cr?.groups?.filter { it.realCr != null && it.meals >= 4 }.orEmpty()
+            if (crs.isEmpty()) Text(stringResource(R.string.learner_learned_cr_none), style = MaterialTheme.typography.bodyMedium)
+            else crs.forEach { g -> Text(stringResource(R.string.learner_learned_cr, stringResource(crSlotName(g.slot)), g.realCr ?: 0.0, g.usedCr), style = MaterialTheme.typography.bodyMedium) }
+            Text(stringResource(R.string.learner_learned_rule), style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }
 
 /** The live AIMI basal learner: the switch (turning it on asks first), its multipliers and the highest one. */

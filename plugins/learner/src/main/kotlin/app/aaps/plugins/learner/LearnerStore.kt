@@ -14,7 +14,7 @@ data class PctProposal(val from: Int, val to: Int, val madeAt: Long, val highPct
 data class DuraProposal(val from: Double, val to: Double, val madeAt: Long, val flatHighPct: Double, val lowPct: Double)
 
 /** What a journal entry changed. */
-enum class JournalKind { BASAL, PCT, DURA, PEAK_DIA, AIMI_BASAL_SWITCH, PEAK_DIA_SWITCH }
+enum class JournalKind { BASAL, PCT, DURA, PEAK_DIA, AIMI_BASAL_SWITCH, PEAK_DIA_SWITCH, CR }
 
 /**
  * One change the learner made (or a switch the user moved on its screen), with the values before and after, so it can be
@@ -219,8 +219,29 @@ class LearnerStore(private val preferences: Preferences) {
         get() = read().optLong(KEY_PCT_APPLIED, 0L)
         set(value) = edit { put(KEY_PCT_APPLIED, value) }
 
+    /** A waiting CR proposal (the CR card). */
+    var crProposal: CrProposal?
+        get() = read().optJSONObject(KEY_CR)?.let { o ->
+            runCatching {
+                CrProposal(
+                    o.getString("profile"), o.getLong("madeAt"), CrSlot.valueOf(o.getString("slot")),
+                    o.getString("changes").split(';').map { c -> c.split('|').let { BasalChange(it[0].toInt(), it[1].toDouble(), it[2].toDouble()) } },
+                    o.getInt("meals"), o.getDouble("real"), o.getDouble("used")
+                )
+            }.getOrNull()
+        }
+        set(value) = edit {
+            if (value == null) remove(KEY_CR)
+            else put(
+                KEY_CR, JSONObject().put("profile", value.profileName).put("madeAt", value.madeAt).put("slot", value.slot.name)
+                    .put("changes", value.changes.joinToString(";") { "${it.hour}|${it.from}|${it.to}" })
+                    .put("meals", value.meals).put("real", value.realCr).put("used", value.usedCr)
+            )
+        }
+
     private companion object {
 
+        const val KEY_CR = "cr_proposal"
         const val KEY_LAST_CARD = "last_card_at"
         const val KEY_DIR = "card_dir"
         const val KEY_COUNT = "card_count"

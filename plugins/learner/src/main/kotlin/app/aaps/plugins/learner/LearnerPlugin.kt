@@ -111,6 +111,11 @@ class LearnerPlugin(
         val hints: List<LearnerHint> = emptyList(),
         /** The highs of the last 7 days with their likely cause (the AIMI causal map idea). Report only. */
         val highs: List<HighEvent> = emptyList(),
+        /** The CR card: real CR by part of the day (report), and a waiting proposal. */
+        val cr: CrCard? = null,
+        val crProposal: CrProposal? = null,
+        /** How often each AIMI protection acted in the last 7 days, and lows after. Report only. */
+        val guards: List<GuardStat> = emptyList(),
     )
 
     private val store = LearnerStore(prefs)
@@ -124,6 +129,8 @@ class LearnerPlugin(
     @Volatile private var observedIsf: ObservedIsf? = null
     @Volatile private var hints: List<LearnerHint> = emptyList()
     @Volatile private var highs: List<HighEvent> = emptyList()
+    @Volatile private var cr: CrCard? = null
+    @Volatile private var guards: List<GuardStat> = emptyList()
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
 
@@ -210,6 +217,13 @@ class LearnerPlugin(
         }.onFailure { aapsLogger.error(LTag.APS, "Learner: peak / DIA card failed", it) }.getOrNull()
         if (peakDia != null) store.lastPeakDia = peakDia
         aapsLogger.debug(LTag.APS, "Learner: peak / DIA card $peakDia")
+        // The CR card (14 days): a proposal for the part of the day with the biggest change.
+        val crResult = runCatching { crCard(history.steps(now, CrCardEngine.DAYS)) }.onFailure { aapsLogger.error(LTag.APS, "Learner: CR card failed", it) }.getOrNull()
+        crResult?.let { cr = it.second }
+        val crProposal = crResult?.let { (crName, crCard, ic) ->
+            crCard.proposal?.let { g -> CrProposal(crName, now, g.slot, CrCardEngine.changes(g.slot, ic, g.factor), g.meals, g.realCr ?: 0.0, g.usedCr) }
+        }
+        aapsLogger.debug(LTag.APS, "Learner: CR card ${crResult?.second}")
         // One change at a time: the basal first; nothing new while the last applied change is still judged.
         val judging = store.lastAppliedAt > 0 && now - store.lastAppliedAt < CARD_EVERY_MS - 2 * 3_600_000L
         when {
@@ -217,14 +231,21 @@ class LearnerPlugin(
             card.changes.isNotEmpty()   -> {
                 store.proposal = BasalProposal(name, now, card.changes)
                 store.duraProposal = null
+                store.crProposal = null
                 notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_notice_proposal), level = NotificationLevel.INFO)
             }
 
             duraCard.to != null         -> {
                 // One proposal at a time.
                 store.proposal = null
+                store.crProposal = null
                 store.duraProposal = DuraProposal(dura, duraCard.to, now, duraCard.flatHighPct, duraCard.lowPct)
                 notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_notice_dura), level = NotificationLevel.INFO)
+            }
+
+            crProposal != null          -> {
+                store.crProposal = crProposal
+                notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_notice_cr), level = NotificationLevel.INFO)
             }
 
             else                        -> note(rh.gs(R.string.learner_why_no_change), now, NOTE_SHORT_MS)
@@ -392,6 +413,19 @@ class LearnerPlugin(
                         store.journal.lastOrNull()?.let { it.kind == JournalKind.BASAL && it.at >= now } == true
                     }
 
+                    JournalKind.CR                -> {
+                        val back = entry.to.split(';').zip(entry.from.split(';')).mapNotNull { (t, f) ->
+                            val h = t.substringBefore('=').toIntOrNull() ?: return@mapNotNull null
+                            val to = t.substringAfter('=').toDoubleOrNull() ?: return@mapNotNull null
+                            val from = f.substringAfter('=').toDoubleOrNull() ?: return@mapNotNull null
+                            BasalChange(h, to, from)
+                        }
+                        val slot = CrSlot.entries.firstOrNull { s -> back.firstOrNull()?.hour?.let { it >= s.fromHour && it < s.toHour } == true } ?: CrSlot.DAY
+                        store.crProposal = CrProposal(entry.profileName, now, slot, back, 0, 0.0, 0.0)
+                        applyCr()
+                        store.journal.lastOrNull()?.let { it.kind == JournalKind.CR && it.at >= now } == true
+                    }
+
                     JournalKind.PCT               -> {
                         if ((profileFunction.getRequestedProfile()?.percentage ?: 100).toString() != entry.to) {
                             finish(rh.gs(R.string.learner_undo_changed))
@@ -467,6 +501,9 @@ class LearnerPlugin(
         dayScores = DayScoreEngine.scores(steps, days)
         hints = LearnerHintsEngine.hints(steps)
         highs = HighCauseEngine.events(steps)
+        guards = runCatching { GuardReportEngine.stats(history.apsReasons(now, GuardReportEngine.DAYS), steps) }
+            .onFailure { aapsLogger.error(LTag.APS, "Learner: protection report failed", it) }.getOrDefault(emptyList())
+        cr = runCatching { crCard(history.steps(now, CrCardEngine.DAYS))?.second }.onFailure { aapsLogger.error(LTag.APS, "Learner: CR card failed", it) }.getOrNull()
         observedIsf = runCatching { observedIsf(steps) }.onFailure { aapsLogger.error(LTag.APS, "Learner: observed ISF failed", it) }.getOrNull()
         refresh()
     }
@@ -484,6 +521,21 @@ class LearnerPlugin(
             peakMin = profile.iCfg.insulinPeakTime / 60_000.0,
             diaH = profile.iCfg.insulinEndTime / 3_600_000.0,
         )
+    }
+
+    /**
+     * The CR card over [steps]: the profile name, the card, and the profile CR per hour (at 100 %). Basal and CR of the
+     * profile in force are used for all days (the CR the loop used = profile CR divided by the running percentage).
+     */
+    private suspend fun crCard(steps: List<LearnerStep>): Triple<String, CrCard, DoubleArray>? {
+        val profile = profileFunction.getProfile() ?: return null
+        val name = profileFunction.getOriginalProfileName()
+        val single = profileRepository.profiles.value.firstOrNull { it.name == name } ?: return null
+        val pct = (profileFunction.getRequestedProfile()?.percentage ?: 100).coerceAtLeast(1) / 100.0
+        val basal = hourly(single.basal)
+        val ic = hourly(single.ic)
+        val card = CrCardEngine.card(steps, DoubleArray(24) { basal[it] * pct }, DoubleArray(24) { ic[it] / pct }, profile.getIsfMgdl("Learner"))
+        return Triple(name, card, ic)
     }
 
     /** The screen's +/- for the highest AIMI basal multiplier: 0.1 a step, inside the key's 1.0-2.5. */
@@ -524,7 +576,7 @@ class LearnerPlugin(
         val running = profileFunction.getRequestedProfile()
         if (running != null && running.duration > 0L) return
         store.lastPctDay = today
-        if (store.proposal != null || store.duraProposal != null || store.pctProposal != null) return
+        if (store.proposal != null || store.duraProposal != null || store.pctProposal != null || store.crProposal != null) return
         if (now - store.lastPctAppliedAt < PCT_GAP_MS) return
         val nowPct = running?.percentage ?: 100
         val card = PctCardEngine.card(history.steps(now, PctCardEngine.DAYS), nowPct)
@@ -590,6 +642,69 @@ class LearnerPlugin(
         }
     }
 
+    /** "Внести" for the CR card: the profile gets the new CR in the hours of that part of the day, as "Внести" for the basal does. */
+    fun acceptCr() {
+        if (!applying.compareAndSet(false, true)) return
+        setBusy(true)
+        scope.launch {
+            try {
+                applyCr()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                aapsLogger.error(LTag.APS, "Learner: applying the CR failed", e)
+                finish(rh.gs(R.string.learner_profile_invalid, e.message.orEmpty()))
+            } finally {
+                applying.set(false)
+            }
+        }
+    }
+
+    private suspend fun applyCr() {
+        val proposal = store.crProposal ?: return finish("")
+        val running = profileFunction.getRequestedProfile()
+        if (running != null && running.duration > 0L) return finish(rh.gs(R.string.learner_wait_temporary))
+        val index = profileRepository.profiles.value.indexOfFirst { it.name == proposal.profileName }
+        val single = profileRepository.profiles.value.getOrNull(index) ?: return finish(rh.gs(R.string.learner_profile_gone))
+        val hours = hourly(single.ic)
+        if (proposal.changes.any { abs(hours[it.hour] - it.from) > 0.005 }) {
+            store.crProposal = null
+            return finish(rh.gs(R.string.learner_profile_changed))
+        }
+        val edited = single.copy(ic = withHours(single.ic, proposal.changes.associate { it.hour to it.to }))
+        val percentage = running?.percentage ?: 100
+        val errors = profileRepository.validateStructured(edited) + profileRepository.validatePumpCompatibility(edited, percentage)
+        if (errors.isNotEmpty()) return finish(rh.gs(R.string.learner_profile_invalid, errors.joinToString { it.toString() }))
+        val saved = profileRepository.replace(index, edited)
+        if (saved.isFailure) return finish(rh.gs(R.string.learner_profile_invalid, saved.exceptionOrNull()?.message.orEmpty()))
+        val now = dateUtil.now()
+        val profileStore = profileRepository.profile.value
+        val iCfg = running?.iCfg ?: profileFunction.getProfile()?.iCfg
+        val switch = if (profileStore != null && iCfg != null) profileFunction.createProfileSwitch(
+            profileStore = profileStore, profileName = proposal.profileName, durationInMinutes = 0, percentage = percentage,
+            timeShiftInHours = ((running?.timeshift ?: 0L) / HOUR_MS).toInt(), timestamp = now,
+            action = Action.PROFILE_SWITCH, source = Sources.Aaps, note = rh.gs(R.string.learner_switch_note_cr),
+            listValues = emptyList(), iCfg = iCfg
+        ) else null
+        store.crProposal = null
+        store.lastAppliedAt = now
+        store.addJournal(
+            JournalEntry(
+                now, JournalKind.CR, proposal.changes.joinToString(";") { "${it.hour}=${it.from}" },
+                proposal.changes.joinToString(";") { "${it.hour}=${it.to}" }, proposal.profileName
+            )
+        )
+        note(rh.gs(R.string.learner_why_cr_applied), now, NOTE_LONG_MS)
+        aapsLogger.debug(LTag.APS, "Learner: CR proposal applied to ${proposal.profileName} at $percentage %, switch=${switch != null}")
+        finish(rh.gs(if (switch != null) R.string.learner_applied else R.string.learner_saved_no_switch))
+    }
+
+    fun refuseCr() {
+        store.crProposal = null
+        loopNotes.clear(NOTE_SOURCE)
+        refresh(rh.gs(R.string.learner_refused))
+    }
+
     fun refusePct() {
         store.pctProposal = null
         loopNotes.clear(NOTE_SOURCE)
@@ -629,6 +744,8 @@ class LearnerPlugin(
         // A waiting proposal is always in the "why", also after a restart of the app.
         store.proposal?.let { note(rh.gs(R.string.learner_why_proposal, it.changes.size), it.madeAt, PROPOSAL_NOTE_MS) }
         store.duraProposal?.let { note(rh.gs(R.string.learner_why_dura_proposal, it.from, it.to), it.madeAt, PROPOSAL_NOTE_MS) }
+        store.crProposal?.let { if (now - it.madeAt > PROPOSAL_MAX_AGE_MS) store.crProposal = null }
+        store.crProposal?.let { note(rh.gs(R.string.learner_why_cr_proposal), it.madeAt, PROPOSAL_NOTE_MS) }
         store.pctProposal?.let { if (now - it.madeAt > PCT_MAX_AGE_MS) store.pctProposal = null }
         store.pctProposal?.let { note(rh.gs(R.string.learner_why_pct_proposal, it.from, it.to), it.madeAt, PROPOSAL_NOTE_MS) }
         _status.value = Status(
@@ -647,6 +764,9 @@ class LearnerPlugin(
             observedIsf = observedIsf,
             hints = hints,
             highs = highs,
+            cr = cr,
+            crProposal = store.crProposal,
+            guards = guards,
             journal = store.journal,
             dura = prefs.get(DoubleKey.ApsAutoIsfDuraWeight),
             hours = store.lastHours,

@@ -83,6 +83,7 @@ the tests named next to it.
 | `plugins/aps/.../openAPSAutoISF/OpenAPSAutoISFPlugin.kt`, `DetermineBasalAutoISF.kt` | AutoISF multiplies its basal by the AIMI basal learner like autosens (only when the switch is on and the value is under 15 min old; 0.70..max; never above 1.0 in exercise mode) | `AimiBasalLearnerTest` (rules) |
 | `plugins/learner/.../aimi/AimiBasalLearner.kt` (new) | AIMI `learning/BasalLearner.kt` (447262b05), rules unchanged | `AimiBasalLearnerTest` |
 | `plugins/learner/.../pkpd/*` (new) | AIMI `pkpd/AdaptivePkPdEstimator.kt`, `PkPdCore.kt`, `PkpdLearningWindowGate.kt`, `CleanPostBolusWindow.kt` (447262b05); estimator takes the ISF from its config instead of a global | `PeakDiaCardEngineTest` |
+| `plugins/learner/.../CrCardEngine.kt`, `GuardReportEngine.kt` (new), CR card / protection report / "what was learned" in `LearnerPlugin` and its screen | user 12.12: real CR of clean meals by part of the day with a data quality filter (after AIMI `learningQuality`), proposal with «Внести» (10 % steps, never stronger when 20 % of meals end low); how often each AIMI protection acted and lows after; one view of the learned values | `CrCardEngineTest`, `GuardReportEngineTest` |
 
 ## Rules
 - New features (learner, Sibionics source, ring, translation) go into new modules. A change in a blaqone

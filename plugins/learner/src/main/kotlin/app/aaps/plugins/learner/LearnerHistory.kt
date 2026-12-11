@@ -87,6 +87,10 @@ class LearnerHistory(
         return out
     }
 
+    /** Time and reason text of the loop runs of the last [days] days (for the protection report). */
+    suspend fun apsReasons(now: Long, days: Int): List<Pair<Long, String>> =
+        persistenceLayer.getApsResults(now - days * 86_400_000L, now).map { it.date to it.reason }
+
     private companion object {
 
         const val HYPO_MAX_G = 12.0
