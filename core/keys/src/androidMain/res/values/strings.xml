@@ -458,6 +458,16 @@
     <string name="pref_summary_autoisf_soft_max_delta" formatted="false">When glucose rises more than 20 % in 5 min, SMB is not stopped: under 5.0 mmol/L it is cut to half, from 5.0 it is not cut. The stop for a predicted low stays.</string>
     <string name="pref_title_autoisf_night_growth">Night growth support (AIMI NGR)</string>
     <string name="pref_summary_autoisf_night_growth">At night, when glucose rises slowly for a long time without carbs (growth hormone), SMB and basal get a small boost and max IOB some extra room. The boost fades out when the rise stops. More insulin: bench first.</string>
+    <string name="pref_title_autoisf_aimi_protections">AIMI protections (less insulin)</string>
+    <string name="pref_title_autoisf_calm_after_low">Calm after a low (AIMI)</string>
+    <string name="pref_summary_autoisf_calm_after_low">For 45 min after glucose under 3.9 mmol/L: no SMB, AutoISF factors do not make the ISF stronger, the prediction for the temp basal is capped. Ends early on a strong rise (target + 1.7 mmol/L and more than 0.8 in 5 min). Only less insulin.</string>
+    <string name="pref_title_autoisf_calm_after_meal">Calm after a meal (15 g or more)</string>
+    <string name="pref_summary_autoisf_calm_after_meal">After a carb entry of 15 g or more: the same rules as the calm after a low, for the minutes set below. Hypo carbs under 15 g do not start it. Only less insulin.</string>
+    <string name="pref_title_autoisf_calm_after_meal_minutes">Calm after a meal: minutes</string>
+    <string name="pref_title_autoisf_stacking_brake">Stacking brake (AIMI)</string>
+    <string name="pref_summary_autoisf_stacking_brake">A lot of insulin on board, glucose no longer rising and the prediction goes down: SMB x0.32, not more than 0.38 U. A meal that still makes glucose rise is not touched. Only less insulin.</string>
+    <string name="pref_title_autoisf_basal_stack_cap">Basal stop at a large IOB (AIMI)</string>
+    <string name="pref_summary_autoisf_basal_stack_cap">When the insulin on board can bring glucose under 3.9 mmol/L by itself (IOB x ISF), the temp basal does not go above the profile basal. Not within 3 h after carbs. Only less insulin.</string>
     <string name="pref_title_autoisf_night_growth_age">Night growth: age in years</string>
     <string name="pref_title_autoisf_night_growth_start">Night growth: night starts (hour)</string>
     <string name="pref_title_autoisf_night_growth_end">Night growth: night ends (hour)</string>

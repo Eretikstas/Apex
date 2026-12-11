@@ -92,6 +92,7 @@ apex_driver_trace|ApexBooleanKey|true
 apex_exact_basal|ApexStringKey|true
 apex_heartbeat_period|ApexIntKey|true
 apex_hold_link|ApexBooleanKey|true
+apex_refill_event|ApexBooleanKey|true
 apex_serial_number|ApexStringKey|true
 app_expiration_%s|LongComposedKey|true
 app_start_time|LongNonKey|true
@@ -103,6 +104,10 @@ aps_incarnation_no|DiaconnIntNonKey|true
 aps_link_to_docs|ApsIntentKey|false
 autoISF_max|DoubleKey|true
 autoISF_min|DoubleKey|true
+autoisf_basal_stack_cap|BooleanKey|true
+autoisf_calm_after_low|BooleanKey|true
+autoisf_calm_after_meal_minutes|IntKey|true
+autoisf_calm_after_meal|BooleanKey|true
 autoisf_night_growth_age|IntKey|true
 autoisf_night_growth_end|IntKey|true
 autoisf_night_growth_max_iob_extra|DoubleKey|true
@@ -111,6 +116,7 @@ autoisf_night_growth|BooleanKey|true
 autoisf_parabola_min_minutes|IntKey|true
 autoisf_parabola_smoothed|BooleanKey|true
 autoisf_soft_max_delta|BooleanKey|true
+autoisf_stacking_brake|BooleanKey|true
 automation_state_service|StringNonKey|true
 automation_state_values|StringNonKey|true
 autosens_adjust_targets|BooleanKey|true

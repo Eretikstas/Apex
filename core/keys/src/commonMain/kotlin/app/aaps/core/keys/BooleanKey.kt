@@ -327,6 +327,11 @@ enum class BooleanKey(
 
     // Our addition (docs/OUR_CHANGES.md): AIMI night growth support (NGR) for children, ported whole. Off by default.
     ApsAutoIsfNightGrowth("autoisf_night_growth", defaultValue = false, title = KeysStrings.pref_title_autoisf_night_growth, summary = KeysStrings.pref_summary_autoisf_night_growth),
+    // Our addition (docs/OUR_CHANGES.md, user 12.12): AIMI protections, each off by default. They only give less insulin.
+    ApsAutoIsfCalmAfterLow("autoisf_calm_after_low", defaultValue = false, title = KeysStrings.pref_title_autoisf_calm_after_low, summary = KeysStrings.pref_summary_autoisf_calm_after_low),
+    ApsAutoIsfCalmAfterMeal("autoisf_calm_after_meal", defaultValue = false, title = KeysStrings.pref_title_autoisf_calm_after_meal, summary = KeysStrings.pref_summary_autoisf_calm_after_meal),
+    ApsAutoIsfStackingBrake("autoisf_stacking_brake", defaultValue = false, title = KeysStrings.pref_title_autoisf_stacking_brake, summary = KeysStrings.pref_summary_autoisf_stacking_brake),
+    ApsAutoIsfBasalStackCap("autoisf_basal_stack_cap", defaultValue = false, title = KeysStrings.pref_title_autoisf_basal_stack_cap, summary = KeysStrings.pref_summary_autoisf_basal_stack_cap),
     ;
 
 }

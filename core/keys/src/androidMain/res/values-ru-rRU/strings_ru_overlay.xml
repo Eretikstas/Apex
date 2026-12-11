@@ -69,6 +69,16 @@
     <string name="pref_summary_autoisf_soft_max_delta" formatted="false">Когда глюкоза растёт больше чем на 20 % за 5 мин, SMB не запрещается: ниже 5,0 ммоль/л идёт половиной, от 5,0 — полностью. Запрет по прогнозу гипо остаётся.</string>
     <string name="pref_title_autoisf_night_growth">Ночной рост (AIMI NGR)</string>
     <string name="pref_summary_autoisf_night_growth">Ночью, когда глюкоза долго медленно растёт без углеводов (гормон роста), SMB и базал немного усиливаются, а максимум IOB получает запас. Когда рост кончается, усиление плавно уходит. Больше инсулина: сначала стенд.</string>
+    <string name="pref_title_autoisf_aimi_protections">Защиты AIMI (меньше инсулина)</string>
+    <string name="pref_title_autoisf_calm_after_low">Покой после гипо (AIMI)</string>
+    <string name="pref_summary_autoisf_calm_after_low">45 мин после глюкозы ниже 3,9 ммоль/л: без SMB, коэффициенты AutoISF не усиливают ISF, прогноз для временного базала ограничен. Кончается раньше при сильном росте (цель + 1,7 ммоль/л и больше 0,8 за 5 мин). Только меньше инсулина.</string>
+    <string name="pref_title_autoisf_calm_after_meal">Покой после еды (от 15 г)</string>
+    <string name="pref_summary_autoisf_calm_after_meal">После ввода углеводов от 15 г: те же правила, что после гипо, на заданное ниже число минут. Углеводы на гипо меньше 15 г его не включают. Только меньше инсулина.</string>
+    <string name="pref_title_autoisf_calm_after_meal_minutes">Покой после еды: минут</string>
+    <string name="pref_title_autoisf_stacking_brake">Тормоз накопления IOB (AIMI)</string>
+    <string name="pref_summary_autoisf_stacking_brake">Много инсулина в организме, глюкоза уже не растёт, прогноз вниз: SMB x0,32, не больше 0,38 ед. Еду, на которой глюкоза ещё растёт, не трогает. Только меньше инсулина.</string>
+    <string name="pref_title_autoisf_basal_stack_cap">Стоп базала при большом IOB (AIMI)</string>
+    <string name="pref_summary_autoisf_basal_stack_cap">Когда инсулин в организме сам может опустить глюкозу ниже 3,9 ммоль/л (IOB x ISF), временный базал не выше профильного. Не действует 3 ч после углеводов. Только меньше инсулина.</string>
     <string name="pref_title_autoisf_night_growth_age">Ночной рост: возраст, лет</string>
     <string name="pref_title_autoisf_night_growth_start">Ночной рост: начало ночи (час)</string>
     <string name="pref_title_autoisf_night_growth_end">Ночной рост: конец ночи (час)</string>

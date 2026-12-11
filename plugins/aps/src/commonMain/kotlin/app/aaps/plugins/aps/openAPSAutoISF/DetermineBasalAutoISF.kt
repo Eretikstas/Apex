@@ -14,6 +14,9 @@ import app.aaps.core.interfaces.aps.RT
 import app.aaps.core.interfaces.aps.SmbIntervalGate
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.plugins.aps.openAPSAutoISF.guard.AimiGuards
+import app.aaps.plugins.aps.openAPSAutoISF.guard.AutoIsfGuardInput
+import app.aaps.plugins.aps.openAPSAutoISF.guard.CalmReason
 import app.aaps.plugins.aps.openAPSAutoISF.ngr.NGRConfig
 import app.aaps.plugins.aps.openAPSAutoISF.ngr.NightGrowthResistanceLearner
 import app.aaps.plugins.aps.openAPSAutoISF.ngr.NightGrowthResistanceMode
@@ -277,7 +280,8 @@ class DetermineBasalAutoISF(
         glucose_status: GlucoseStatus, currenttemp: CurrentTemp, iob_data_array: Array<IobTotal>, profile: OapsProfileAutoIsf, autosens_data: AutosensResult, meal_data: MealData,
         microBolusAllowed: Boolean, currentTime: Long, flatBGsDetected: Boolean, autoIsfMode: Boolean, loop_wanted_smb: String, profile_percentage: Int, smb_ratio: Double,
         smb_max_range_extension: Double, iob_threshold_percent: Int, activity_consoleLog: String, auto_isf_consoleError: MutableList<String>, auto_isf_consoleLog: MutableList<String>,
-        activity: ActivityState = ActivityState()
+        activity: ActivityState = ActivityState(),
+        guards: AutoIsfGuardInput = AutoIsfGuardInput()
     ): RT {
         consoleError = mutableListOf()
         consoleError.add(activity_consoleLog)
@@ -1239,9 +1243,19 @@ class DetermineBasalAutoISF(
         } else { // otherwise, calculate 30m high-temp required to get projected BG down to target
             // insulinReq is the additional insulin required to get minPredBG down to target_bg
             //console.error(minPredBG,eventualBG);
+            // Our addition (docs/OUR_CHANGES.md): AIMI protections, each behind its own switch (guard/AimiGuards.kt).
+            val calm = AimiGuards.calm(guards, bg, target_bg, glucose_status.delta)
+            var predictionForReq = min(minPredBG, eventualBG)
+            if (calm != CalmReason.NONE) {
+                val capped = AimiGuards.capPrediction(predictionForReq, bg, target_bg, glucose_status.delta)
+                if (capped < predictionForReq) {
+                    consoleError.add("Calm ($calm): prediction ${convert_bg(predictionForReq)} capped to ${convert_bg(capped)}")
+                    predictionForReq = capped
+                }
+            }
             var insulinReq =
                 // if (dynIsfMode) round((min(minPredBG, eventualBG) - target_bg) / future_sens, 2)
-                round((min(minPredBG, eventualBG) - target_bg) / sens, 2)
+                round((predictionForReq - target_bg) / sens, 2)
             // if that would put us over max_iob, then reduce accordingly
             if (insulinReq > max_iob - iob_data.iob) {
                 rT.reason.append("max_iob $max_iob, ")
@@ -1294,6 +1308,19 @@ class DetermineBasalAutoISF(
                         rT.reason.append("NGR SMB $boosted; ")
                         microBolus = boosted
                     }
+                }
+                // Our addition: AIMI protections. Calm after a low or a meal: no SMB. Stacking brake: SMB x0.32, max 0.38 U.
+                if (calm != CalmReason.NONE && microBolus > 0.0) {
+                    consoleError.add("Calm ($calm): SMB $microBolus -> 0")
+                    rT.reason.append(if (calm == CalmReason.AFTER_LOW) "Calm after low: no SMB; " else "Calm after meal: no SMB; ")
+                    microBolus = 0.0
+                } else if (microBolus > 0.0 &&
+                    AimiGuards.stacking(guards, bg, glucose_status.delta, glucose_status.shortAvgDelta, target_bg, iob_data.iob, profile.max_iob, eventualBG, minPredBG, meal_data.mealCOB)
+                ) {
+                    val braked = AimiGuards.brakeSmb(microBolus, profile.bolus_increment)
+                    consoleError.add("Stacking brake: IOB ${round(iob_data.iob, 2)}, no rise, prediction down. SMB $microBolus -> $braked")
+                    rT.reason.append("Stacking brake: SMB $braked; ")
+                    microBolus = braked
                 }
                 // Our addition: AIMI RiseCeilingGuard, report only (AIMI ships it disarmed too). It never changes the SMB:
                 // it writes in the reason when AIMI would have held back an SMB that repeats the ceiling during a fast rise.
@@ -1376,6 +1403,15 @@ class DetermineBasalAutoISF(
                     return rT
                 }
 
+            }
+
+            // Our addition: AIMI basal stop at a large IOB. IOB x ISF can bring glucose under 70 mg/dL by itself, so the
+            // temp basal does not go above the profile basal.
+            val basalCap = min(basal, profile_current_basal)
+            if (rate > basalCap && AimiGuards.basalStackCap(guards, bg, iob_data.iob, sens)) {
+                consoleError.add("Basal stop: IOB ${round(iob_data.iob, 2)} x ISF ${convert_bg(sens)} >= BG - 70. Rate ${round(rate, 2)} -> ${round(basalCap, 2)}")
+                rT.reason.append("Basal stop at IOB: ${round(basalCap, 2)}U/h; ")
+                rate = round_basal(basalCap)
             }
 
             val maxSafeBasal = getMaxSafeBasal(profile)

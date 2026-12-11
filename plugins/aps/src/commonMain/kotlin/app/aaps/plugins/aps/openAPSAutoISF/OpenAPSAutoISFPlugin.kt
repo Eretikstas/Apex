@@ -66,6 +66,9 @@ import app.aaps.plugins.aps.openAPSSMB.StepService
 import app.aaps.plugins.aps.events.EventOpenAPSUpdateGui
 import app.aaps.plugins.aps.events.EventResetOpenAPSGui
 import app.aaps.plugins.aps.keys.ApsIntentKey
+import app.aaps.plugins.aps.openAPSAutoISF.guard.AimiGuards
+import app.aaps.plugins.aps.openAPSAutoISF.guard.AutoIsfGuardInput
+import app.aaps.plugins.aps.openAPSAutoISF.guard.CalmReason
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.HasMemberInjections
 import dev.zacsweers.metro.Inject
@@ -301,8 +304,11 @@ open class OpenAPSAutoISFPlugin(
         preferences.put(BooleanKey.ActivityMonitorStepsActive, stepActivityDetected)
         preferences.put(BooleanKey.ActivityMonitorStepsInactive, stepInactivityDetected)
         val activity = ActivityState(ratio = activityRatio, activityDetected = stepActivityDetected, inactivityDetected = stepInactivityDetected)
+        // Our addition (docs/OUR_CHANGES.md): AIMI protections. While a calm rule is on, AutoISF factors do not make the ISF stronger.
+        val guardInput = aimiGuardInput(now)
+        val calm = AimiGuards.calm(guardInput, glucoseStatus.glucose, targetBg, glucoseStatus.delta)
         if (autoIsfMode) {
-            variableSensitivity = autoISF(profile, autosensResult.ratio, activity)
+            variableSensitivity = autoISF(profile, autosensResult.ratio, activity, noLift = calm != CalmReason.NONE)
         }
 
         val oapsProfile = OapsProfileAutoIsf(
@@ -463,7 +469,8 @@ open class OpenAPSAutoISFPlugin(
             activity_consoleLog = activityLog,
             auto_isf_consoleError = consoleError,
             auto_isf_consoleLog = consoleLog,
-            activity = activity
+            activity = activity,
+            guards = guardInput
         ).also {
             autoIsfFactors.smbOn = determineBasalAutoISF.lastSmbOn
             autoIsfFactors.smbOffReason = determineBasalAutoISF.lastSmbOffReason
@@ -668,7 +675,39 @@ open class OpenAPSAutoISFPlugin(
      * @param autosensRatio the autosens ratio of this loop run, so the whole run uses one value. Null reads the
      * last autosens result (for callers outside a run, like tests).
      */
-    suspend fun autoISF(profile: Profile, autosensRatio: Double? = null, activity: ActivityState = ActivityState()): Double {
+    /**
+     * Our addition (docs/OUR_CHANGES.md): what the AIMI protections need. The last low and the last carb entry of 15 g or
+     * more are read only when a switch that uses them is on.
+     */
+    private suspend fun aimiGuardInput(now: Long): AutoIsfGuardInput {
+        val afterLowOn = preferences.get(BooleanKey.ApsAutoIsfCalmAfterLow)
+        val afterMealOn = preferences.get(BooleanKey.ApsAutoIsfCalmAfterMeal)
+        val stackingBrakeOn = preferences.get(BooleanKey.ApsAutoIsfStackingBrake)
+        val basalStackCapOn = preferences.get(BooleanKey.ApsAutoIsfBasalStackCap)
+        if (!afterLowOn && !afterMealOn && !stackingBrakeOn && !basalStackCapOn) return AutoIsfGuardInput()
+        val minutesSinceLow = if (afterLowOn) {
+            persistenceLayer.getBgReadingsDataFromTimeToTime(now - T.mins(60).msecs(), now, false)
+                .filter { it.value < AimiGuards.LOW_MGDL && it.timestamp <= now }
+                .maxOfOrNull { it.timestamp }
+                ?.let { (now - it) / 60_000L }
+        } else null
+        val carbs = if (afterMealOn || basalStackCapOn) {
+            persistenceLayer.getCarbsFromTime(now - T.hours(3).msecs(), false).filter { it.timestamp <= now }
+        } else emptyList()
+        val minutesSinceMeal = carbs.filter { it.amount >= AimiGuards.MEAL_CARBS_G }.maxOfOrNull { it.timestamp }?.let { (now - it) / 60_000L }
+        return AutoIsfGuardInput(
+            afterLowOn = afterLowOn,
+            afterMealOn = afterMealOn,
+            stackingBrakeOn = stackingBrakeOn,
+            basalStackCapOn = basalStackCapOn,
+            minutesSinceLow = minutesSinceLow,
+            minutesSinceMeal = minutesSinceMeal,
+            afterMealMinutes = preferences.get(IntKey.ApsAutoIsfCalmAfterMealMinutes),
+            carbsLast3h = carbs.any { it.amount > 0.0 }
+        )
+    }
+
+    suspend fun autoISF(profile: Profile, autosensRatio: Double? = null, activity: ActivityState = ActivityState(), noLift: Boolean = false): Double {
         val autosensRatioOfRun = autosensRatio ?: lastAutosensRatio()
         val sens = profile.getProfileIsfMgdl()
         val glucose_status = glucoseStatusCalculatorAutoIsf.getGlucoseStatusData(allowOldData = false)
@@ -785,6 +824,10 @@ open class OpenAPSAutoISFPlugin(
                 liftISF = bg_ISF * acce_ISF                                 // bg_ISF could become > 1 now
                 consoleError.add("bg_ISF adaptation lifted to ${round(liftISF, 2)} as bg accelerates already")
             }
+            if (noLift && liftISF > 1.0) {
+                consoleError.add("Calm (AIMI protection): autoISF factor ${round(liftISF, 2)} held at 1.0")
+                liftISF = 1.0
+            }
             final_ISF = withinISFlimits(liftISF, autoISF_min, maxISFReduction, sensitivityRatio, exerciseModeActive, resistanceModeActive, stepActivityDetected, stepInactivityDetected)
             return min(720.0, round(sens / final_ISF, 1))         // observe ISF maximum of 720(?)
         } else if (bg_ISF > 1.0) {
@@ -839,6 +882,10 @@ open class OpenAPSAutoISFPlugin(
             if (acce_ISF < 1.0) {
                 consoleError.add("strongest autoISF factor ${round(liftISF, 2)} weakened to ${round(liftISF * acce_ISF, 2)} as bg decelerates already")
                 liftISF = liftISF * acce_ISF
+            }
+            if (noLift && liftISF > 1.0) {
+                consoleError.add("Calm (AIMI protection): autoISF factor ${round(liftISF, 2)} held at 1.0")
+                liftISF = 1.0
             }
             final_ISF = withinISFlimits(liftISF, autoISF_min, maxISFReduction, sensitivityRatio, exerciseModeActive, resistanceModeActive, stepActivityDetected, stepInactivityDetected)
             return round(sens / final_ISF, 1)
@@ -1084,6 +1131,17 @@ open class OpenAPSAutoISFPlugin(
             BooleanKey.ApsUseSmbWithLowTt,
             BooleanKey.ApsUseSmbAfterCarbs,
             BooleanKey.ApsAutoIsfSoftMaxDelta,
+            PreferenceSubScreenDef(
+                key = "autoisf_aimi_protections",
+                title = KeysStrings.pref_title_autoisf_aimi_protections,
+                items = listOf(
+                    BooleanKey.ApsAutoIsfCalmAfterLow,
+                    BooleanKey.ApsAutoIsfCalmAfterMeal,
+                    IntKey.ApsAutoIsfCalmAfterMealMinutes,
+                    BooleanKey.ApsAutoIsfStackingBrake,
+                    BooleanKey.ApsAutoIsfBasalStackCap
+                )
+            ),
             PreferenceSubScreenDef(
                 key = "autoisf_night_growth_settings",
                 title = KeysStrings.pref_title_autoisf_night_growth,
