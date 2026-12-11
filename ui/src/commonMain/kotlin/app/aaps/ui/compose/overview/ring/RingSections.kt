@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -19,24 +18,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.interfaces.aps.LoopNote
-import app.aaps.core.interfaces.overview.graph.BgDataPoint
 import app.aaps.core.interfaces.overview.graph.BgInfoData
 import app.aaps.core.interfaces.overview.graph.BgRange
-import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalDateUtil
-import app.aaps.core.ui.compose.LocalProfileUtil
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.UiStrings
 import kotlin.math.roundToInt
@@ -50,11 +42,6 @@ private fun BgRange.color(): Color = when (this) {
     BgRange.IN_RANGE -> AapsTheme.generalColors.bgInRange
     BgRange.LOW      -> AapsTheme.generalColors.bgLow
 }
-
-/** Glucose in mg/dL from a value in the user's unit. */
-@Composable
-internal fun toMgdl(valueInUnits: Double): Double =
-    if (LocalProfileUtil.current.units == GlucoseUnit.MMOL) valueInUnits * 18.0 else valueInUnits
 
 /**
  * The ring card (night look, user 21.11): the ring in the middle - its arc is the time in range of the chosen period
@@ -146,113 +133,6 @@ internal fun RingPeriodRow(period: RingPeriod, stats: RingStats?, onPick: (RingP
             )
         }
     }
-    }
-}
-
-/**
- * "Next hours": the state word (its rule looks at the next hour), the last 3 hours with the loop's own prediction up to
- * the chosen horizon (1, 2 or 3 h), and the predicted value at the horizon. When the loop's line ends before the
- * horizon, the tile says where it ends instead of drawing further.
- */
-@Composable
-internal fun RingHourTile(
-    hour: RingHour,
-    readings: List<BgDataPoint>,
-    prediction: List<BgDataPoint>,
-    now: Long,
-    horizon: RingHorizon,
-    onHorizon: (RingHorizon) -> Unit,
-    forecast: RingForecast?,
-    forecastText: String?,
-    /** Hours ahead and the loop's value then (null where its line does not reach). */
-    perHour: List<Pair<Int, String?>> = emptyList()
-) {
-    val accent = when (hour) {
-        RingHour.FALLING -> AapsTheme.generalColors.bgLow
-        RingHour.RISING  -> AapsTheme.generalColors.bgHigh
-        RingHour.STABLE  -> AapsTheme.generalColors.bgInRange
-        RingHour.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val dateUtil = LocalDateUtil.current
-    GlassCard {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(UiStrings.ring_hour_title), style = MaterialTheme.typography.labelLarge)
-                Text(
-                    stringResource(
-                        when (hour) {
-                            RingHour.STABLE  -> UiStrings.ring_hour_stable
-                            RingHour.RISING  -> UiStrings.ring_hour_rising
-                            RingHour.FALLING -> UiStrings.ring_hour_falling
-                            RingHour.UNKNOWN -> UiStrings.ring_hour_unknown
-                        }
-                    ),
-                    style = MaterialTheme.typography.labelLarge, color = accent, fontWeight = FontWeight.Bold
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
-                RingHorizon.entries.forEach { h ->
-                    FilterChip(selected = h == horizon, onClick = { onHorizon(h) }, label = { Text(stringResource(UiStrings.ring_horizon_hours, h.hours)) })
-                }
-            }
-            HourGraph(readings, prediction, now, horizon.hours * 3_600_000L, accent)
-            if (forecast != null && forecastText != null) Text(
-                if (forecast.reachesHorizon) stringResource(UiStrings.ring_pred_in, horizon.hours, forecastText)
-                else stringResource(UiStrings.ring_pred_until, dateUtil.timeString(forecast.time), forecastText),
-                style = MaterialTheme.typography.bodyMedium
-            )
-            else Text(stringResource(UiStrings.ring_pred_none), style = MaterialTheme.typography.bodyMedium)
-            if (forecast != null && perHour.isNotEmpty()) Row(
-                modifier = Modifier.fillMaxWidth().padding(top = AapsSpacing.small),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                perHour.forEach { (h, text) ->
-                    Text(
-                        if (text != null) stringResource(UiStrings.ring_pred_hour_item, h, text) else stringResource(UiStrings.ring_pred_hour_none, h),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HourGraph(readings: List<BgDataPoint>, prediction: List<BgDataPoint>, now: Long, aheadMs: Long, accent: Color) {
-    val past = readings.filter { it.timestamp >= now - 3 * 3_600_000L }
-    val future = prediction.filter { it.timestamp in now..(now + aheadMs + RingLogic.POINT_TOLERANCE_MS) }
-    val all = past + future
-    if (all.isEmpty()) return
-    val band = AapsTheme.generalColors.bgInRange.copy(alpha = 0.12f)
-    val line = MaterialTheme.colorScheme.onSurface
-    val mmol = LocalProfileUtil.current.units == GlucoseUnit.MMOL
-    val lowLine = if (mmol) 3.9 else 70.0
-    val highLine = if (mmol) 10.0 else 180.0
-    val minV = minOf(all.minOf { it.value }, lowLine) * 0.9
-    val maxV = maxOf(all.maxOf { it.value }, highLine) * 1.05
-    val t0 = now - 3 * 3_600_000L
-    val t1 = now + aheadMs
-    // Full clock hours in the window, with their labels, so the graph reads by the hour.
-    val dateUtil = LocalDateUtil.current
-    val hours = generateSequence((t0 / 3_600_000L + 1) * 3_600_000L) { it + 3_600_000L }.takeWhile { it < t1 }.toList()
-    val labels = hours.map { dateUtil.timeString(it) }
-    val textMeasurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Canvas(modifier = Modifier.fillMaxWidth().height(112.dp).padding(vertical = AapsSpacing.small)) {
-        val labelHeight = 16.dp.toPx()
-        val plot = size.height - labelHeight
-        fun x(t: Long) = ((t - t0).toFloat() / (t1 - t0)) * size.width
-        fun y(v: Double) = (plot - ((v - minV) / (maxV - minV)).toFloat() * plot)
-        drawRect(band, Offset(0f, y(highLine)), Size(size.width, y(lowLine) - y(highLine)))
-        hours.forEachIndexed { i, h ->
-            drawLine(line.copy(alpha = 0.15f), Offset(x(h), 0f), Offset(x(h), plot))
-            val measured = textMeasurer.measure(labels[i], labelStyle)
-            val left = (x(h) - measured.size.width / 2f).coerceIn(0f, size.width - measured.size.width)
-            drawText(measured, topLeft = Offset(left, plot + 2f))
-        }
-        past.forEach { drawCircle(line, 2.5f, Offset(x(it.timestamp), y(it.value))) }
-        future.forEach { drawCircle(accent, 2.5f, Offset(x(it.timestamp), y(it.value))) }
-        drawLine(line.copy(alpha = 0.4f), Offset(x(now), 0f), Offset(x(now), plot), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
     }
 }
 

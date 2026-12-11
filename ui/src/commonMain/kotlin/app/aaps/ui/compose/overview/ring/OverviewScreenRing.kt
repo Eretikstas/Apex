@@ -1,11 +1,9 @@
 package app.aaps.ui.compose.overview.ring
 
 import androidx.compose.foundation.layout.Arrangement
-import app.aaps.core.interfaces.overview.graph.BgType
 import app.aaps.core.ui.compose.LocalProfileUtil
 import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.ui.compose.overview.OverviewChipsColumn
-import kotlin.math.abs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import app.aaps.core.ui.CoreUiStrings
@@ -25,10 +23,6 @@ import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.BooleanNonKey
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -55,7 +49,7 @@ import app.aaps.ui.compose.scenes.ActiveSceneBanner
 
 /**
  * The "Кольцо" overview for a phone in portrait (our addition, see docs/OUR_CHANGES.md): the ring with glucose and time in
- * range, the period numbers, the next hour, the plain "why" of the loop's last decision, then the same command chips,
+ * range, the period numbers, the plain "why" of the loop's last decision, then the same command chips,
  * AutoISF chip, status lights and graphs as the usual stacked screen. It only reads; it changes nothing in the loop.
  */
 @Composable
@@ -113,50 +107,18 @@ fun OverviewScreenRing(
     val statusState by statusViewModel.uiState.collectAsStateWithLifecycle()
     val ringViewModel: RingViewModel = metroViewModel()
     val ringState by ringViewModel.uiState.collectAsStateWithLifecycle()
-    val bgReadings by graphViewModel.bgReadingsFlow.collectAsStateWithLifecycle()
-    val predictions by graphViewModel.predictionsFlow.collectAsStateWithLifecycle()
-    val now by graphViewModel.nowTimestamp.collectAsStateWithLifecycle()
     val profileUtil = LocalProfileUtil.current
 
-    // Lists are worked out again only when their data changes, not on every recomposition.
-    val readings = remember(bgReadings) {
-        bgReadings.filter { it.type == BgType.REGULAR }.ifEmpty { bgReadings.filter { it.type == BgType.BUCKETED } }.sortedBy { it.timestamp }
-    }
-    // The state word keeps its tested rule: the lowest prediction of the next hour, all lines.
-    val minPredMgdl = remember(predictions, now) {
-        predictions.filter { it.timestamp in (now + 1)..(now + 60 * 60_000L) }.minOfOrNull { it.value }
-    }?.let { toMgdl(it) }
-    // The graph and the value: one line of the loop's own prediction up to the chosen horizon, UAM first, then COB, then IOB.
-    var horizon by rememberSaveable { mutableStateOf(RingHorizon.H1) }
-    // One line for all horizons, chosen over the longest one (3 h): UAM first, then COB, then IOB.
-    val mainLine = remember(predictions, now) {
-        val ahead = predictions.filter { it.timestamp in (now + 1)..(now + RingHorizon.H3.hours * 3_600_000L + RingLogic.POINT_TOLERANCE_MS) }
-        ahead.filter { it.type == BgType.UAM_PREDICTION }.ifEmpty { ahead.filter { it.type == BgType.COB_PREDICTION } }
-            .ifEmpty { ahead.filter { it.type == BgType.IOB_PREDICTION } }
-    }
-    val mainPrediction = remember(mainLine, now, horizon) { mainLine.filter { it.timestamp <= now + horizon.hours * 3_600_000L + RingLogic.POINT_TOLERANCE_MS } }
-    val linePoints = remember(mainLine) { mainLine.map { it.timestamp to it.value } }
-    val forecast = RingLogic.forecast(linePoints, now, horizon.hours * 3_600_000L)
-    // The value at each full hour ahead, only where the loop's line reaches it.
-    val perHour = RingHorizon.entries.map { h ->
-        h.hours to RingLogic.forecast(linePoints, now, h.hours * 3_600_000L)?.takeIf { it.reachesHorizon }
-            ?.let { profileUtil.fromMgdlToStringWithUnits(toMgdl(it.value)) }
-    }
-    val bgMgdl = bgInfoState.bgInfo?.let { if (it.isOutdated) null else toMgdl(it.bgValue) }
-    val deltaMgdl = if (readings.size >= 2 && abs(readings.last().timestamp - readings[readings.size - 2].timestamp) <= 6 * 60_000L)
-        toMgdl(readings.last().value - readings[readings.size - 2].value) else null
-    val hour = RingLogic.hour(bgMgdl, deltaMgdl, minPredMgdl, ringState.why?.limited == true)
-    val forecastText = forecast?.let { profileUtil.fromMgdlToStringWithUnits(toMgdl(it.value)) }
     val eventualText = ringState.why?.eventualMgdl?.let { profileUtil.fromMgdlToStringWithUnits(it) }
 
-    // Once: the big graph below drops its prediction overlay, the tile above shows the loop's prediction. The user can
-    // turn it on again in the graph's pencil menu (PRED); this never runs a second time.
+    // Once: the big graph gets its prediction overlay back. It was turned off when the screen had its own "next hours"
+    // tile with the loop's prediction; that tile is gone (user 12.12: it only repeated the main graph).
     val preferences = LocalPreferences.current
     LaunchedEffect(Unit) {
-        if (!preferences.get(BooleanNonKey.OverviewRingPredictionOffDone)) {
+        if (preferences.get(BooleanNonKey.OverviewRingPredictionOffDone)) {
             val config = graphViewModel.graphConfigFlow.value
-            if (SeriesType.PREDICTIONS in config.bgOverlays) graphViewModel.updateGraphConfig(config.copy(bgOverlays = config.bgOverlays - SeriesType.PREDICTIONS))
-            preferences.put(BooleanNonKey.OverviewRingPredictionOffDone, true)
+            if (SeriesType.PREDICTIONS !in config.bgOverlays) graphViewModel.updateGraphConfig(config.copy(bgOverlays = config.bgOverlays + SeriesType.PREDICTIONS))
+            preferences.put(BooleanNonKey.OverviewRingPredictionOffDone, false)
         }
     }
 
@@ -236,10 +198,6 @@ fun OverviewScreenRing(
             }
         )
         RingPeriodRow(period = ringState.period, stats = ringState.stats, onPick = ringViewModel::selectPeriod)
-        RingHourTile(
-            hour = hour, readings = readings, prediction = mainPrediction, now = now, horizon = horizon, onHorizon = { horizon = it },
-            forecast = forecast, forecastText = forecastText, perHour = perHour
-        )
         RingWhyCard(why = ringState.why, whyTime = ringState.whyTime, eventualText = eventualText, notes = ringState.notes)
 
         AutoIsfChip(
