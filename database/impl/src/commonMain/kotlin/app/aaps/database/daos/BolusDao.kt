@@ -62,7 +62,10 @@ internal interface BolusDao : TraceableDao<Bolus> {
     suspend fun getBolusesIncludingInvalidFromTime(timestamp: Long): List<Bolus>
 
     // for WS we need 1 record only
-    @Query("SELECT * FROM $TABLE_BOLUSES WHERE (id > :id) AND (pumpId IS NOT NULL) AND (type <> :exclude) ORDER BY id ASC limit 1")
+    // Our change (docs/OUR_CHANGES.md): an Apex bolus goes to Nightscout under its temporary number too. The Apex
+    // driver gives the pump number only when it reads the pump journal, which can be hours later; until then an
+    // SMB was on the phone but not in Nightscout. When the pump number comes, the row is sent again as an update.
+    @Query("SELECT * FROM $TABLE_BOLUSES WHERE (id > :id) AND (pumpId IS NOT NULL OR (temporaryId IS NOT NULL AND pumpType = 'APEX')) AND (type <> :exclude) ORDER BY id ASC limit 1")
     suspend fun getNextModifiedOrNewAfterExclude(id: Long, exclude: Bolus.Type = Bolus.Type.PRIMING): Bolus?
 
     @Query("SELECT * FROM $TABLE_BOLUSES WHERE id = :referenceId")
