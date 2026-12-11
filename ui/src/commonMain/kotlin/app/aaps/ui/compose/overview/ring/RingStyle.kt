@@ -82,6 +82,11 @@ internal fun RingTile(icon: ImageVector?, title: String, value: String, valueCol
 internal fun StatusTile(item: StatusItem?, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     if (item == null) return
     val worst = listOf(item.ageStatus, item.levelStatus).maxByOrNull { if (it == StatusLevel.UNSPECIFIED) -1 else it.ordinal } ?: StatusLevel.UNSPECIFIED
-    val value = listOfNotNull(item.level?.takeIf { it.isNotBlank() }, item.age.takeIf { it.isNotBlank() }).joinToString(" · ").ifEmpty { "—" }
+    // The tile is narrow: it keeps to what the compact overview shows. The cannula shows its age, not the insulin
+    // used since the change, which pushed the age out of the tile.
+    val value = listOfNotNull(
+        item.level?.takeIf { it.isNotBlank() && item.compactLevel },
+        item.age.takeIf { it.isNotBlank() && item.compactAge }
+    ).joinToString(" · ").ifEmpty { "—" }
     RingTile(icon = item.icon, title = item.label, value = value, valueColor = worst.color(LocalRingLook.current), modifier = modifier, onClick = onClick)
 }
