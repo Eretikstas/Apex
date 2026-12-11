@@ -105,6 +105,7 @@ autoISF_max|DoubleKey|true
 autoISF_min|DoubleKey|true
 autoisf_parabola_min_minutes|IntKey|true
 autoisf_parabola_smoothed|BooleanKey|true
+autoisf_soft_max_delta|BooleanKey|true
 automation_state_service|StringNonKey|true
 automation_state_values|StringNonKey|true
 autosens_adjust_targets|BooleanKey|true

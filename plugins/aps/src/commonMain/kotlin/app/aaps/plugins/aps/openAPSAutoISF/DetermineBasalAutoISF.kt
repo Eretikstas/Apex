@@ -946,7 +946,19 @@ class DetermineBasalAutoISF(
         if (loop_wanted_smb == "fullLoop") {   // only if SMB specifically requested, e.g. for full loop
             maxDeltaPercentage = 0.3
         }
-        if (maxDelta > maxDeltaPercentage * bg) {
+        // Our addition (docs/OUR_CHANGES.md, user 11.12): with soft_max_delta a fast rise does not stop SMB. Under 5.0 mmol/L
+        // the SMB is cut to SOFT_MAX_DELTA_SMB_FACTOR of its size, from 5.0 it is not cut. The stop by the predicted low
+        // (minGuardBG, above) stays. Without the switch the AAPS rule below runs unchanged.
+        var maxDeltaSmbFactor = 1.0
+        if (profile.soft_max_delta && maxDelta > maxDeltaPercentage * bg) {
+            if (bg < SOFT_MAX_DELTA_BG_MGDL) {
+                maxDeltaSmbFactor = SOFT_MAX_DELTA_SMB_FACTOR
+                consoleError.add("maxDelta ${convert_bg(maxDelta)} > ${100 * maxDeltaPercentage}% of BG ${convert_bg(bg)} - SMB x$SOFT_MAX_DELTA_SMB_FACTOR")
+                rT.reason.append("maxDelta " + convert_bg(maxDelta) + " > " + 100 * maxDeltaPercentage + "% of BG " + convert_bg(bg) + ": SMB x" + SOFT_MAX_DELTA_SMB_FACTOR + "; ")
+            } else {
+                consoleError.add("maxDelta ${convert_bg(maxDelta)} > ${100 * maxDeltaPercentage}% of BG ${convert_bg(bg)} - SMB kept (BG ${convert_bg(SOFT_MAX_DELTA_BG_MGDL)} or more)")
+            }
+        } else if (maxDelta > maxDeltaPercentage * bg) {
             consoleError.add("maxDelta ${convert_bg(maxDelta)} > ${100 * maxDeltaPercentage}% of BG ${convert_bg(bg)} - disabling SMB")
             rT.reason.append("maxDelta " + convert_bg(maxDelta) + " > " + 100 * maxDeltaPercentage + "% of BG " + convert_bg(bg) + ": SMB disabled; ")
             enableSMB = false
@@ -1177,6 +1189,8 @@ class DetermineBasalAutoISF(
                     }
                     microBolus = kotlin.math.floor(microBolus * roundSMBTo) / roundSMBTo
                 }
+                // Our addition: a fast rise under 5.0 mmol/L cuts the SMB (see soft_max_delta above).
+                if (maxDeltaSmbFactor < 1.0) microBolus = kotlin.math.floor(microBolus * maxDeltaSmbFactor * roundSMBTo) / roundSMBTo
 
                 // calculate a long enough zero temp to eventually correct back up to target
                 val smbTarget = target_bg
@@ -1279,3 +1293,9 @@ class DetermineBasalAutoISF(
         }
     }
 }
+
+/** Our addition (soft_max_delta): under this glucose a fast rise cuts the SMB, from it the SMB is not cut. 5.0 mmol/L. */
+private const val SOFT_MAX_DELTA_BG_MGDL = 90.0
+
+/** Our addition (soft_max_delta): the SMB size under [SOFT_MAX_DELTA_BG_MGDL] when glucose rises fast. */
+private const val SOFT_MAX_DELTA_SMB_FACTOR = 0.5

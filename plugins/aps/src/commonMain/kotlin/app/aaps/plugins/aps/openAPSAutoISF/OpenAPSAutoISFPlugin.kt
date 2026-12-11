@@ -374,7 +374,8 @@ open class OpenAPSAutoISFPlugin(
             enableSMB_EvenOn_OddOff_always = enableSMB_EvenOn_OddOff_always,
             iob_threshold_percent = iobThresholdPercent,
             profile_percentage = profile_percentage,
-            aimi_basal_multiplier = aimiBasalMultiplier()
+            aimi_basal_multiplier = aimiBasalMultiplier(),
+            soft_max_delta = preferences.get(BooleanKey.ApsAutoIsfSoftMaxDelta)
         )
 
         // Refuse to run the algorithm with degenerate ISF inputs — division by these would produce NaN/Infinity in
@@ -1076,6 +1077,7 @@ open class OpenAPSAutoISFPlugin(
             BooleanKey.ApsUseSmbWithCob,
             BooleanKey.ApsUseSmbWithLowTt,
             BooleanKey.ApsUseSmbAfterCarbs,
+            BooleanKey.ApsAutoIsfSoftMaxDelta,
             BooleanKey.ApsUseUam,
             IntKey.ApsLoopInterval,
             IntKey.ApsMaxSmbFrequency,

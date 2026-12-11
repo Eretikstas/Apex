@@ -76,5 +76,7 @@ data class OapsProfileAutoIsf(
     var iob_threshold_percent: Int,
     var profile_percentage: Int,
     /** Our addition (docs/OUR_CHANGES.md): the multiplier of the live AIMI basal learner, 1.0 when it is off. */
-    var aimi_basal_multiplier: Double = 1.0
+    var aimi_basal_multiplier: Double = 1.0,
+    /** Our addition (docs/OUR_CHANGES.md): a fast rise cuts the SMB under 5.0 mmol/L instead of stopping it. */
+    var soft_max_delta: Boolean = false
 )
