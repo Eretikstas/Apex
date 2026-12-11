@@ -17,6 +17,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.plugins.aps.openAPSAutoISF.ngr.NGRConfig
 import app.aaps.plugins.aps.openAPSAutoISF.ngr.NightGrowthResistanceLearner
 import app.aaps.plugins.aps.openAPSAutoISF.ngr.NightGrowthResistanceMode
+import app.aaps.plugins.aps.openAPSAutoISF.ngr.RiseCeilingGuard
 import kotlinx.datetime.LocalTime
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -45,6 +46,10 @@ class DetermineBasalAutoISF(
     // loop run to the next, so it lives here (this class is a single instance).
     private val nightGrowth = NightGrowthResistanceMode()
     private val nightGrowthLearner = NightGrowthResistanceLearner()
+
+    // Our addition: AIMI RiseCeilingGuard, report only. How many loop runs in a row the SMB came out at maxBolus.
+    private var riseCeilingRepeats = 0
+    private var riseCeilingLastMs = 0L
 
     private fun Double.toFixed2(): String = NumberFormat.DECIMAL_2_UP_TO_3.format(round(this, 2))
 
@@ -1289,6 +1294,16 @@ class DetermineBasalAutoISF(
                         rT.reason.append("NGR SMB $boosted; ")
                         microBolus = boosted
                     }
+                }
+                // Our addition: AIMI RiseCeilingGuard, report only (AIMI ships it disarmed too). It never changes the SMB:
+                // it writes in the reason when AIMI would have held back an SMB that repeats the ceiling during a fast rise.
+                val atCeiling = RiseCeilingGuard.isAtCeiling(microBolus, maxBolus, Double.NaN)
+                riseCeilingRepeats = RiseCeilingGuard.nextRepeatCount(riseCeilingRepeats, riseCeilingLastMs, currentTime, atCeiling)
+                riseCeilingLastMs = currentTime
+                val riseCeiling = RiseCeilingGuard.evaluate(atCeiling, riseCeilingRepeats, glucose_status.delta)
+                if (riseCeiling.block) {
+                    consoleError.add("RiseCeiling (report only): ${riseCeiling.reason}")
+                    rT.reason.append("RiseCeiling: AIMI would hold this SMB (report only); ")
                 }
 
                 // calculate a long enough zero temp to eventually correct back up to target

@@ -34,6 +34,9 @@ import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.ToolbarConfig
+import app.aaps.plugins.learner.ObservedIsf
+import app.aaps.plugins.learner.LearnerHintKind
+import app.aaps.plugins.learner.LearnerHint
 import app.aaps.plugins.learner.BasalChange
 import java.time.format.DateTimeFormatter
 import java.time.LocalDate
@@ -156,7 +159,9 @@ internal fun LearnerScreenContent(
         DuraSection(status, onAcceptDura, onRefuseDura)
         PeakDiaSection(status, onPeakDiaLive)
         AimiBasalSection(aimi, onAimiSwitch, onAimiMax)
+        HintsSection(status.hints)
         HyposSection(status.hypos)
+        ObservedIsfSection(status.observedIsf)
         DayScoreSection(status.dayScores)
         JournalSection(status.journal, status.busy, onUndo)
 
@@ -234,11 +239,26 @@ private fun HyposSection(hypos: List<HypoEvent>) {
             hypos.groupingBy { it.cause }.eachCount().entries.sortedByDescending { it.value }.forEach { (cause, count) ->
                 Text(stringResource(R.string.learner_hypos_count, stringResource(causeName(cause)), count), fontWeight = FontWeight.SemiBold)
             }
+            if (hypos.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.learner_hypos_after, hypos.count { it.severe }, hypos.count { it.rebound }, hypos.count { it.slowRecovery }),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
             hypos.asReversed().take(HYPOS_SHOWN).forEach { h ->
                 Text(
                     stringResource(R.string.learner_hypo_row, dateUtil.dateAndTimeString(h.start), h.minMgdl / MGDL_PER_MMOL, h.minutes, stringResource(causeName(h.cause))),
                     style = MaterialTheme.typography.bodySmall
                 )
+                val peak = h.reboundPeakMgdl
+                if (peak != null) {
+                    val recovery = h.recoveryMinutes
+                    Text(
+                        if (recovery != null) stringResource(R.string.learner_hypo_after_row, peak / MGDL_PER_MMOL, recovery)
+                        else stringResource(R.string.learner_hypo_after_row_no_recovery, peak / MGDL_PER_MMOL),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
             Text(stringResource(R.string.learner_hypos_rule), style = MaterialTheme.typography.bodySmall)
         }
@@ -246,6 +266,44 @@ private fun HyposSection(hypos: List<HypoEvent>) {
 }
 
 private const val HYPOS_SHOWN = 15
+
+/** AIMI: the four advisor rules over the last 7 days. Hints only. */
+@Composable
+private fun HintsSection(hints: List<LearnerHint>) {
+    if (hints.isEmpty()) return
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_hints_title), style = MaterialTheme.typography.titleMedium)
+            hints.forEach { h ->
+                val text = when (h.kind) {
+                    LearnerHintKind.MANY_LOWS   -> stringResource(R.string.learner_hint_many_lows, h.pct, h.pct2)
+                    LearnerHintKind.LOW_TIR     -> stringResource(R.string.learner_hint_low_tir, h.pct)
+                    LearnerHintKind.MANY_HIGHS  -> stringResource(R.string.learner_hint_many_highs, h.pct)
+                    LearnerHintKind.BASAL_HEAVY -> stringResource(R.string.learner_hint_basal_heavy, h.pct)
+                }
+                Text(text, style = MaterialTheme.typography.bodyMedium)
+            }
+            Text(stringResource(R.string.learner_hints_rule), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** AIMI: the real ISF that clean falls of glucose show, next to the ISF of the profile. Report only. */
+@Composable
+private fun ObservedIsfSection(isf: ObservedIsf?) {
+    if (isf == null) return
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_isf_title), style = MaterialTheme.typography.titleMedium)
+            val median = isf.medianMgdl
+            if (median == null) Text(stringResource(R.string.learner_isf_none, isf.windows), style = MaterialTheme.typography.bodyMedium)
+            else Text(stringResource(R.string.learner_isf_value, median / MGDL_PER_MMOL, isf.profileMgdl / MGDL_PER_MMOL, isf.windows), fontWeight = FontWeight.SemiBold)
+            isf.nightMedianMgdl?.let { Text(stringResource(R.string.learner_isf_night, it / MGDL_PER_MMOL, isf.nightWindows), style = MaterialTheme.typography.bodySmall) }
+            isf.dayMedianMgdl?.let { Text(stringResource(R.string.learner_isf_day, it / MGDL_PER_MMOL, isf.dayWindows), style = MaterialTheme.typography.bodySmall) }
+            Text(stringResource(R.string.learner_isf_rule), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
 
 private fun causeName(cause: HypoCause): Int = when (cause) {
     HypoCause.SENSOR     -> R.string.learner_cause_sensor

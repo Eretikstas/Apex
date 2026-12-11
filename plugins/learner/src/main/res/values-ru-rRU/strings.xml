@@ -109,4 +109,19 @@
     <string name="learner_journal_aimi_off">ученик базала AIMI выключен</string>
     <string name="learner_journal_peak_dia_on">живой пик / DIA включён</string>
     <string name="learner_journal_peak_dia_off">живой пик / DIA выключен</string>
+    <string name="learner_hypos_after">После гипо (AIMI): тяжёлых (ниже 3,0 15 мин) %1$d, отскок выше 13,9 %2$d, долгий выход (ниже 5,6 больше 45 мин) %3$d</string>
+    <string name="learner_hypo_after_row">   потом до %1$.1f, 5,6 через %2$d мин</string>
+    <string name="learner_hypo_after_row_no_recovery">   потом до %1$.1f, до 5,6 за 3 ч не дошла</string>
+    <string name="learner_hints_title">Подсказки (советник AIMI)</string>
+    <string name="learner_hint_many_lows">Много гипо: ниже 3,9 — %1$d %% времени (ниже 3,0 — %2$d %%). AIMI дал бы меньше инсулина (меньше SMB).</string>
+    <string name="learner_hint_low_tir">В диапазоне только %1$d %% при редких гипо. AIMI усилил бы SMB на еду.</string>
+    <string name="learner_hint_many_highs">Выше 10 — %1$d %% времени при редких гипо: посмотри ISF и УК.</string>
+    <string name="learner_hint_basal_heavy">Базал — %1$d %% всего инсулина: базал может быть завышен.</string>
+    <string name="learner_hints_rule" formatted="false">Последние 7 дней, правила AIMI: ниже 3,9 больше 4 %; в диапазоне меньше 70 % при гипо не больше 3 %; выше 10 больше 20 % при гипо не больше 3 %; базал больше 55 % инсулина. Только подсказки, ничего не меняется.</string>
+    <string name="learner_isf_title">Настоящий ISF (измеритель AIMI)</string>
+    <string name="learner_isf_value">Настоящий ISF %1$.1f ммоль/л на ед, в профиле %2$.1f (%3$d падений)</string>
+    <string name="learner_isf_none">Пока мало чистых падений (%1$d, нужно 3).</string>
+    <string name="learner_isf_night">Ночь 00–08: %1$.1f (%2$d)</string>
+    <string name="learner_isf_day">День: %1$.1f (%2$d)</string>
+    <string name="learner_isf_rule">Последние 7 дней. Чистое падение: 30–120 мин, глюкоза ниже на 1,4 и больше, без углеводов (и 30 мин до), ушло 0,8 ед и больше. ISF = падение / ушедший инсулин, медиана. Только отчёт. Неучтённый перекус занижает число, завышенный базал завышает.</string>
 </resources>

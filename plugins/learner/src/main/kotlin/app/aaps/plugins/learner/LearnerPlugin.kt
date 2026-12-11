@@ -106,6 +106,9 @@ class LearnerPlugin(
         val hypos: List<HypoEvent> = emptyList(),
         val dayScores: List<DayScore> = emptyList(),
         val journal: List<JournalEntry> = emptyList(),
+        /** AIMI: the real ISF of clean falls, and the four advisor hints. Report only. */
+        val observedIsf: ObservedIsf? = null,
+        val hints: List<LearnerHint> = emptyList(),
     )
 
     private val store = LearnerStore(prefs)
@@ -116,6 +119,8 @@ class LearnerPlugin(
     @Volatile private var reportsAt = 0L
     @Volatile private var hypos: List<HypoEvent> = emptyList()
     @Volatile private var dayScores: List<DayScore> = emptyList()
+    @Volatile private var observedIsf: ObservedIsf? = null
+    @Volatile private var hints: List<LearnerHint> = emptyList()
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
 
@@ -457,7 +462,24 @@ class LearnerPlugin(
         val days = steps.map { Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate().toEpochDay() }
         hypos = HypoCauseEngine.events(steps)
         dayScores = DayScoreEngine.scores(steps, days)
+        hints = LearnerHintsEngine.hints(steps)
+        observedIsf = runCatching { observedIsf(steps) }.onFailure { aapsLogger.error(LTag.APS, "Learner: observed ISF failed", it) }.getOrNull()
         refresh()
+    }
+
+    /** The AIMI real ISF meter over the history, compared with the ISF of the profile in force (with its percentage). */
+    private suspend fun observedIsf(steps: List<LearnerStep>): ObservedIsf? {
+        val profile = profileFunction.getProfile() ?: return null
+        val single = profileRepository.profiles.value.firstOrNull { it.name == profileFunction.getOriginalProfileName() } ?: return null
+        val pct = (profileFunction.getRequestedProfile()?.percentage ?: 100).coerceAtLeast(1) / 100.0
+        val basal = hourly(single.basal)
+        return ObservedIsfEngine.card(
+            steps = steps.takeLast(ObservedIsfEngine.DAYS * STEPS_PER_DAY),
+            profileBasal = DoubleArray(24) { basal[it] * pct },
+            profileIsfMgdl = profile.getIsfMgdl("Learner"),
+            peakMin = profile.iCfg.insulinPeakTime / 60_000.0,
+            diaH = profile.iCfg.insulinEndTime / 3_600_000.0,
+        )
     }
 
     /** The screen's +/- for the highest AIMI basal multiplier: 0.1 a step, inside the key's 1.0-2.5. */
@@ -618,6 +640,8 @@ class LearnerPlugin(
             peakDiaLive = store.peakDiaLive,
             hypos = hypos,
             dayScores = dayScores,
+            observedIsf = observedIsf,
+            hints = hints,
             journal = store.journal,
             dura = prefs.get(DoubleKey.ApsAutoIsfDuraWeight),
             hours = store.lastHours,

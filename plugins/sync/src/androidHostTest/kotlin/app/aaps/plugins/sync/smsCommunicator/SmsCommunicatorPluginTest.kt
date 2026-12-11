@@ -624,6 +624,8 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
     @Test fun lastBgIsFormattedLikeTheActualBg() = runTest {
         val reading = GV(raw = 0.0, noise = 0.0, value = 121.8, timestamp = 1514766900000, sourceSensor = SourceSensor.UNKNOWN, trendArrow = TrendArrow.FLAT)
         whenever(autosensDataStore.lastBg()).thenReturn(InMemoryGlucoseValue.fromGv(reading))
+        // The BG command reads the newest status reading (statusDataHead), not lastBg.
+        whenever(autosensDataStore.statusDataHead(1)).thenReturn(listOf(InMemoryGlucoseValue.fromGv(reading)))
 
         smsCommunicatorPlugin.messages = ArrayList()
         smsCommunicatorPlugin.processSms(Sms("1234", "BG"))

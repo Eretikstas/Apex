@@ -109,4 +109,19 @@
     <string name="learner_journal_aimi_off">AIMI basal learner off</string>
     <string name="learner_journal_peak_dia_on">live peak / DIA on</string>
     <string name="learner_journal_peak_dia_off">live peak / DIA off</string>
+    <string name="learner_hypos_after" comment="%1$d=severe lows, %2$d=lows with a rebound, %3$d=slow recoveries">After the lows (AIMI): severe (under 3.0 for 15 min) %1$d, rebound over 13.9 %2$d, slow recovery (under 5.6 for 45 min) %3$d</string>
+    <string name="learner_hypo_after_row" comment="%1$.1f=highest glucose mmol/L in the 3 h after, %2$d=minutes to 5.6 mmol/L">   then up to %1$.1f, back at 5.6 after %2$d min</string>
+    <string name="learner_hypo_after_row_no_recovery" comment="%1$.1f=highest glucose mmol/L in the 3 h after">   then up to %1$.1f, not back at 5.6 in 3 h</string>
+    <string name="learner_hints_title">Hints (AIMI advisor)</string>
+    <string name="learner_hint_many_lows" comment="%1$d=percent under 3.9, %2$d=percent under 3.0">Many lows: under 3.9 %1$d %% of the time (under 3.0 %2$d %%). AIMI would give less insulin (smaller SMB).</string>
+    <string name="learner_hint_low_tir" comment="%1$d=percent in range">In range only %1$d %% with few lows. AIMI would make the meal SMB stronger.</string>
+    <string name="learner_hint_many_highs" comment="%1$d=percent over 10">Over 10 for %1$d %% of the time with few lows: look at ISF and CR.</string>
+    <string name="learner_hint_basal_heavy" comment="%1$d=percent of insulin that is basal">Basal is %1$d %% of all insulin: the basal may be too high.</string>
+    <string name="learner_hints_rule" formatted="false">Last 7 days, AIMI rules: under 3.9 more than 4 %; in range under 70 % with lows at most 3 %; over 10 more than 20 % with lows at most 3 %; basal more than 55 % of insulin. Hints only, nothing is changed.</string>
+    <string name="learner_isf_title">Real ISF (AIMI meter)</string>
+    <string name="learner_isf_value" comment="%1$.1f=measured ISF mmol/L per U, %2$.1f=profile ISF mmol/L per U, %3$d=windows">Real ISF %1$.1f mmol/L per U, profile %2$.1f (%3$d falls)</string>
+    <string name="learner_isf_none" comment="%1$d=windows found">Not enough clean falls yet (%1$d, needs 3).</string>
+    <string name="learner_isf_night" comment="%1$.1f=ISF mmol/L per U, %2$d=windows">Night 00-08: %1$.1f (%2$d)</string>
+    <string name="learner_isf_day" comment="%1$.1f=ISF mmol/L per U, %2$d=windows">Day: %1$.1f (%2$d)</string>
+    <string name="learner_isf_rule">Last 7 days. A clean fall: 30-120 min, glucose down 1.4 or more, no carbs (and none 30 min before), 0.8 U or more of insulin used. ISF = fall / insulin used, the median. Report only. A snack nobody entered makes it read too low; a too high basal makes it read too high.</string>
 </resources>

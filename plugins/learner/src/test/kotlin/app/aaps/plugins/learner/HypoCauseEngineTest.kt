@@ -22,6 +22,22 @@ class HypoCauseEngineTest {
     }
 
     @Test
+    fun `what came after a low (AIMI episode rules)`() {
+        val calm = HypoCauseEngine.events(steps(dip)).single()
+        assertThat(calm.reboundPeakMgdl).isEqualTo(110.0)
+        assertThat(calm.recoveryMinutes).isEqualTo(5)
+        assertThat(calm.rebound).isFalse()
+        assertThat(calm.slowRecovery).isFalse()
+        assertThat(calm.severe).isFalse()
+        // Back up to 280 after the low: a rebound. Stays at 80 for 2 h: a slow recovery.
+        val spike = List(36) { 120.0 } + listOf(90.0, 60.0, 50.0, 48.0, 52.0, 75.0) + List(10) { 280.0 }
+        assertThat(HypoCauseEngine.events(steps(spike)).single().rebound).isTrue()
+        assertThat(HypoCauseEngine.events(steps(spike)).single().severe).isTrue()
+        val slow = List(36) { 120.0 } + listOf(90.0, 65.0, 60.0, 75.0) + List(24) { 80.0 }
+        assertThat(HypoCauseEngine.events(steps(slow)).single().slowRecovery).isTrue()
+    }
+
+    @Test
     fun `hypo carbs before make it a rebound`() {
         val e = HypoCauseEngine.events(steps(dip) { k, s -> if (k == 10) s.copy(hypoG = 5.0) else s })
         assertThat(e.single().cause).isEqualTo(HypoCause.REBOUND)
