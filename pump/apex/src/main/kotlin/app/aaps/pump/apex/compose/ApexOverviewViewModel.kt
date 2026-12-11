@@ -2,7 +2,6 @@ package app.aaps.pump.apex.compose
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,7 +16,6 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.R as CoreUiR
 import app.aaps.core.ui.compose.ScreenAction
@@ -31,10 +29,11 @@ import app.aaps.core.ui.compose.pump.tickerFlow
 import app.aaps.pump.apex.ApexConst
 import app.aaps.pump.apex.ApexPumpPlugin
 import app.aaps.pump.apex.R
-import app.aaps.pump.apex.account.AapsToday
+import app.aaps.pump.apex.aaps.AapsToday
 import app.aaps.pump.apex.command.ApexSetupForAaps
 import app.aaps.pump.apex.events.EventApexPumpDataChanged
-import app.aaps.pump.apex.account.basal.ExactBasalMode
+import app.aaps.pump.apex.basal.ExactBasalMode
+import app.aaps.pump.apex.keys.ApexBooleanKey
 import app.aaps.pump.apex.keys.ApexIntKey
 import app.aaps.pump.apex.keys.ApexStringKey
 import app.aaps.pump.apex.link.ApexConnection
@@ -57,33 +56,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
-/** What the screen asks the content around it to do. */
-sealed class ApexOverviewEvent {
-
-    /** Open the pump selection screen. */
-    data object StartScan : ApexOverviewEvent()
-}
-
-/** One part of today's delivery: by the AAPS rows and by the pump, U; the pump's is null when it did not say. */
-class DayLine(val aapsUnits: Double, val pumpUnits: Double?)
-
-/** The day by the AAPS rows and by the pump, both from one start to one moment of the comparison. */
-/** Today by AAPS and by the pump at the last reconciliation, [atMs]; [validatedText] is its time with seconds. */
-class DayTable(val atMs: Long, val fromText: String, val atText: String, val validatedText: String, val bolus: DayLine, val basal: DayLine, val total: DayLine)
-
-/** The driver's own blocks of the screen, under the status card AAPS draws. */
-@Immutable
-class ApexScreenState(
-    /** Last connection, last bolus, battery, reservoir. */
-    val stateRows: List<PumpInfoRow> = emptyList(),
-    /** Basal, temporary basal, the pump's state, the link, serial, firmware, driver. */
-    val pumpRows: List<PumpInfoRow> = emptyList(),
-    val day: DayTable? = null,
-    /** What the probe at the last link setup found in the firmware, see [FirmwareDiagnosis]. */
-    val diagnosisRows: List<PumpInfoRow> = emptyList(),
-    val pumpChosen: Boolean = false
-)
 
 /**
  * The driver's screen: the pump's state, the pump and the driver, today's delivery by AAPS and by
@@ -123,12 +95,16 @@ class ApexOverviewViewModel(
     private val _dayTable = MutableStateFlow<DayTable?>(null)
     private val _exactBasal = MutableStateFlow(ExactBasalMode.of(preferences.get(ApexStringKey.ExactBasal)))
     private val _heartbeatPeriod = MutableStateFlow(ApexConst.heartbeatPeriod(preferences.get(ApexIntKey.HeartbeatPeriod)))
+    private val _refillEvent = MutableStateFlow(preferences.get(ApexBooleanKey.RefillEvent))
 
     /** True while the pull on the screen is being answered. */
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
     /** The choice of the exact basal record. */
     val exactBasal: StateFlow<ExactBasalMode> = _exactBasal.asStateFlow()
+
+    /** True when a growth of the reservoir is told to AAPS as an insulin change. */
+    val refillEvent: StateFlow<Boolean> = _refillEvent.asStateFlow()
 
     /** The period of the pump's heartbeat, minutes: it goes to the pump at the next heartbeat. */
     val heartbeatPeriod: StateFlow<Int> = _heartbeatPeriod.asStateFlow()
@@ -152,26 +128,11 @@ class ApexOverviewViewModel(
             .launchIn(viewModelScope)
     }
 
-    /** The AAPS rows up to the moment of [point], against the pump's count read at it. */
+    /** The day table of [point], once for each reconciliation, see [DayTable.count]. */
     private suspend fun countDay(point: ApexPumpState.ReconcilePoint) {
         if (_dayTable.value?.atMs == point.atMs) return
-        val fromMs = point.fromMs ?: MidnightTime.calc(point.atMs)
-        val aaps = aapsToday.count(point.atMs, fromMs) ?: return
-        _dayTable.value = DayTable(
-            atMs = point.atMs,
-            fromText = dateUtil.timeString(fromMs),
-            atText = dateUtil.timeString(point.atMs),
-            validatedText = dateUtil.timeStringWithSeconds(point.atMs),
-            bolus = DayLine(ApexProtocol.onStep(aaps.bolusUnits), point.dayBolusUnits),
-            basal = DayLine(ApexProtocol.onStep(aaps.basalUnits), point.dayBasalUnits),
-            total = DayLine(ApexProtocol.onStep(aaps.totalUnits), point.counterUnits)
-        )
+        DayTable.count(point, aapsToday, dateUtil)?.let { _dayTable.value = it }
     }
-
-    /**
-     * The AAPS sum is rates over time and comes out between the pump's steps; it is shown on the
-     * nearest step, so a thousandth of a unit is not shown as a gap.
-     */
 
     /** The status card and the toolbar actions; the rows are the driver's own blocks, see [screenState]. */
     val uiState: StateFlow<PumpOverviewUiState> = combine(
@@ -186,9 +147,8 @@ class ApexOverviewViewModel(
         _refreshTrigger,
         communicationStatus.refreshTrigger,
         _dayTable,
-        pumpState.diagnosisFlow,
         tickerFlow(T.mins(1).msecs())
-    ) { _, _, day, _, _ ->
+    ) { _, _, day, _ ->
         buildScreenState(day)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), buildScreenState(null))
 
@@ -205,34 +165,7 @@ class ApexOverviewViewModel(
 
     private fun buildScreenState(day: DayTable?): ApexScreenState {
         if (!isPumpChosen()) return ApexScreenState()
-        return ApexScreenState(stateRows = stateRows(), pumpRows = pumpRows(), day = day, diagnosisRows = diagnosisRows(), pumpChosen = true)
-    }
-
-    /** One row for each thing the probe looks for; one row only when the pump was not probed yet. */
-    private fun diagnosisRows(): List<PumpInfoRow> {
-        val found = pumpState.diagnosis ?: return listOf(PumpInfoRow(label = rh.gs(R.string.apex_diagnosis_probed), value = rh.gs(R.string.apex_diagnosis_not_yet)))
-        fun row(label: Int, has: Boolean?) = PumpInfoRow(label = rh.gs(label), value = rh.gs(answer(has)))
-        return listOf(
-            PumpInfoRow(label = rh.gs(R.string.apex_diagnosis_probed), value = dateUtil.dateAndTimeString(found.probedAtMs)),
-            PumpInfoRow(label = rh.gs(R.string.apex_label_firmware), value = pumpState.version?.firmwareText ?: rh.gs(R.string.apex_value_none)),
-            PumpInfoRow(label = rh.gs(R.string.apex_label_protocol), value = pumpState.version?.protocolText ?: rh.gs(R.string.apex_value_none)),
-            row(R.string.apex_diagnosis_status_v2, found.statusV2),
-            row(R.string.apex_diagnosis_last_tbr_command, found.lastTbrCommand),
-            row(R.string.apex_diagnosis_finished_tbr, found.finishedTbr),
-            row(R.string.apex_diagnosis_day_record, found.dayRecord),
-            row(R.string.apex_diagnosis_tbr_history, found.tbrHistory),
-            row(R.string.apex_diagnosis_last_bolus_record, found.lastBolusRecord),
-            row(R.string.apex_diagnosis_password_service, found.passwordService),
-            row(R.string.apex_diagnosis_password_protocol, found.passwordProtocol),
-            row(R.string.apex_diagnosis_password_sent, found.passwordSent)
-        )
-    }
-
-    /** The word for what the probe found: yes, no, or not known. */
-    private fun answer(has: Boolean?): Int = when (has) {
-        true  -> R.string.apex_diagnosis_yes
-        false -> R.string.apex_diagnosis_no
-        null  -> R.string.apex_diagnosis_unknown
+        return ApexScreenState(stateRows = stateRows(), pumpRows = pumpRows(), day = day, pumpChosen = true)
     }
 
     /** The one thing worth saying above everything else: an alarm first, then a stopped pump, then a locked one. */
@@ -351,6 +284,11 @@ class ApexOverviewViewModel(
     fun setExactBasal(mode: ExactBasalMode) {
         preferences.put(ApexStringKey.ExactBasal, mode.value)
         _exactBasal.value = mode
+    }
+
+    fun setRefillEvent(on: Boolean) {
+        preferences.put(ApexBooleanKey.RefillEvent, on)
+        _refillEvent.value = on
     }
 
     fun setHeartbeatPeriod(minutes: Int) {

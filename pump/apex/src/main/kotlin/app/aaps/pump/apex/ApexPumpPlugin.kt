@@ -34,28 +34,32 @@ import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.ui.compose.icons.IcPluginVirtualPump
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.pump.apex.compose.ApexIcon
+import app.aaps.pump.apex.clock.ApexPumpClock
+import app.aaps.pump.apex.command.ApexPumpSetup
 import app.aaps.pump.apex.command.ApexBolusDelivery
 import app.aaps.pump.apex.command.ApexPair
 import app.aaps.pump.apex.command.ApexSetBtPassword
 import app.aaps.pump.apex.command.ApexSetupForAaps
 import app.aaps.pump.apex.command.BolusCommand
-import app.aaps.pump.apex.command.TbrCommand
+import app.aaps.pump.apex.basal.TbrCommand
 import app.aaps.pump.apex.compose.ApexComposeContent
-import app.aaps.pump.apex.deep.ApexHeartbeatOverdue
-import app.aaps.pump.apex.deep.HeartbeatOverdueDeep
+import app.aaps.pump.apex.pulse.ApexHeartbeatOverdue
+import app.aaps.pump.apex.pulse.HeartbeatOverdue
 import app.aaps.pump.apex.keys.ApexBooleanKey
 import app.aaps.pump.apex.keys.ApexIntKey
 import app.aaps.pump.apex.keys.ApexIntNonKey
 import app.aaps.pump.apex.keys.ApexStringKey
 import app.aaps.pump.apex.link.ApexConnection
+import app.aaps.pump.apex.manager.ApexBasalProfiles
 import app.aaps.pump.apex.manager.ApexManager
 import app.aaps.pump.apex.pulse.ApexHeartbeatTick
 import app.aaps.pump.apex.pulse.ApexLinkSetup
 import app.aaps.pump.apex.pulse.HeartbeatTick
-import app.aaps.pump.apex.state.AbilityProbe
+import app.aaps.pump.apex.pulse.LinkSetup
 import app.aaps.pump.apex.state.ApexPumpState
+import app.aaps.pump.apex.statistics.DailyTotals
 import app.aaps.pump.apex.store.ApexDatabase
 import app.aaps.pump.apex.trace.ApexTrace
 import app.aaps.pump.apex.trace.ApexTraceCat
@@ -67,11 +71,11 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -82,8 +86,6 @@ import kotlinx.coroutines.launch
  * heartbeats the loop decides on the rows in AAPS and its commands run as they come. The link is
  * held: the heartbeat comes over it. A bolus or a temporary basal is confirmed in its own turn,
  * by the pump's record or state, see [BolusCommand] and [TbrCommand].
- *
- * Not written yet: the verification of the picture, step 2 of the reconciliation.
  */
 // Pump plugin registration: the key range 1000-1200 is the pump drivers.
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
@@ -99,16 +101,18 @@ class ApexPumpPlugin(
     notificationManager: NotificationManager,
     private val pumpState: ApexPumpState,
     private val manager: ApexManager,
-    private val abilityProbe: AbilityProbe,
+    private val basalProfiles: ApexBasalProfiles,
     private val connection: ApexConnection,
     private val database: ApexDatabase,
     private val heartbeatTick: HeartbeatTick,
-    private val heartbeatOverdue: HeartbeatOverdueDeep,
+    private val linkSetup: LinkSetup,
+    private val heartbeatOverdue: HeartbeatOverdue,
     private val bolusCommand: BolusCommand,
     private val bolusDelivery: ApexBolusDelivery,
     private val tbrCommand: TbrCommand,
     private val pumpSetup: ApexPumpSetup,
     private val pumpClock: ApexPumpClock,
+    private val dailyTotals: DailyTotals,
     private val trace: ApexTrace,
     private val rxBus: RxBus,
     private val blePreCheck: BlePreCheck,
@@ -116,7 +120,7 @@ class ApexPumpPlugin(
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
-        .icon(IcPluginVirtualPump)
+        .icon(ApexIcon)
         .composeContent { _ ->
             ApexComposeContent(
                 pluginName = rh.gs(R.string.apex_pump),
@@ -137,13 +141,14 @@ class ApexPumpPlugin(
     /** The watch on the link going up, for as long as the plugin runs. */
     private var linkWatch: Job? = null
 
-    /** The watch over the pump's heartbeat, for as long as the plugin runs, see [HeartbeatOverdueDeep]. */
+    /** The watch over the pump's heartbeat, for as long as the plugin runs, see [HeartbeatOverdue]. */
     private var beatWatch: Job? = null
 
     override suspend fun onStart() {
         super.onStart()
         aapsLogger.debug(LTag.PUMP, "Apex: driver version ${ApexConst.DRIVER_VERSION}")
-        if (pumpState.serialNumber.isEmpty()) pumpState.serialNumber = preferences.get(ApexStringKey.ApexSerialNumber)
+        // The pump is the one in the settings, also after a settings import put another one there.
+        pumpState.follow(preferences.get(ApexStringKey.ApexSerialNumber))
         connection.askOnHeartbeat = { onHeartbeat() }
         // A new link is set up once, in its turn on the queue, before the first heartbeat is answered.
         linkWatch = rxBus.toFlow(EventPumpStatusChanged::class)
@@ -152,7 +157,7 @@ class ApexPumpPlugin(
         heartbeatOverdue.start(System.currentTimeMillis())
         beatWatch = pluginScope.launch {
             while (isActive) {
-                delay(HeartbeatOverdueDeep.CHECK_MS)
+                delay(HeartbeatOverdue.CHECK_MS)
                 // The asking is launched: the read itself runs in its turn on the queue.
                 if (heartbeatOverdue.check(System.currentTimeMillis())) launch { commandQueue.customCommand(ApexHeartbeatOverdue()) }
             }
@@ -165,6 +170,12 @@ class ApexPumpPlugin(
         beatWatch?.cancel()
         beatWatch = null
         connection.askOnHeartbeat = null
+        // Nothing of this run is trusted by the next start: the link is closed and what was read is
+        // dropped, as at an app start. The next start reads the pump again, as the settings say.
+        connection.disconnect(STOPPED_REASON)
+        pumpState.reset()
+        linkSetup.forgetRun()
+        heartbeatTick.forgetRun()
         super.onStop()
     }
 
@@ -200,7 +211,7 @@ class ApexPumpPlugin(
 
     override fun isInitialized(): Boolean = pumpState.isInitialized
 
-    /** Stopped, under an alarm or locked: the pump takes no command and delivers nothing. */
+    /** Stopped, under an alarm or locked: the pump takes no command. */
     override fun isSuspended(): Boolean = pumpState.takesNoCommands
     override fun isBusy(): Boolean = manager.isBusy
     override fun isConnected(): Boolean = connection.isConnected
@@ -228,7 +239,7 @@ class ApexPumpPlugin(
 
     override fun executeCustomCommand(customCommand: CustomCommand): PumpEnactResult? = when (customCommand) {
         is ApexHeartbeatTick -> pumpEnactResultProvider().success(heartbeatTick.run(customCommand.heartbeatAtMs)).enacted(false)
-        is ApexLinkSetup     -> pumpEnactResultProvider().success(linkSetup()).enacted(false)
+        is ApexLinkSetup     -> pumpEnactResultProvider().success(linkSetup.run()).enacted(false)
         is ApexHeartbeatOverdue -> pumpEnactResultProvider().success(heartbeatOverdue.ask()).enacted(false)
         is ApexPair          -> pumpEnactResultProvider().success(manager.readStatus() != null).enacted(false)
         is ApexSetupForAaps  -> pumpSetup.setupForAaps()
@@ -237,36 +248,6 @@ class ApexPumpPlugin(
             aapsLogger.error(LTag.PUMP, "Apex: unsupported custom command ${customCommand.statusDescription}")
             null
         }
-    }
-
-    /** What a new link needs: the heartbeat period, the version once, which optional objects the pump has, asked each time, and the start reconciliation when no status is kept, see [HeartbeatTick.startIfNeeded]. True when the pump answered. */
-    private fun linkSetup(): Boolean {
-        if (!connection.isConnected) return false
-        manager.ensureHeartbeatPeriod()
-        if (pumpState.version == null) versionRead(manager.readVersion() != null)
-        abilityProbe.probe()
-        heartbeatTick.startIfNeeded()
-        return true
-    }
-
-    /** The user was told the firmware version cannot be read, and it was not read since. */
-    @Volatile private var versionUnreadTold = false
-
-    /**
-     * The firmware version, [read] or not. One that cannot be read does not stop the driver: it works on
-     * without it, as on a pump that has no password, and asks again at the next link. The user is told
-     * once, and the notice goes when it is read.
-     */
-    private fun versionRead(read: Boolean) {
-        if (read) {
-            if (versionUnreadTold) notificationManager.dismiss(NotificationId.UNSUPPORTED_FIRMWARE)
-            versionUnreadTold = false
-            return
-        }
-        aapsLogger.warn(LTag.PUMP, "Apex: the firmware version could not be read, the driver works on without it")
-        if (versionUnreadTold) return
-        versionUnreadTold = true
-        notificationManager.post(NotificationId.UNSUPPORTED_FIRMWARE, rh.gs(R.string.apex_version_unread), level = NotificationLevel.NORMAL)
     }
 
     /** The phone's time moved: the pump's clock follows at the next heartbeat, see [ApexPumpClock]. */
@@ -280,7 +261,7 @@ class ApexPumpPlugin(
     override val lastBolusTime: StateFlow<Long?> = MutableStateFlow<Long?>(null).asStateFlow()
     override val lastBolusAmount: StateFlow<PumpInsulin?> = MutableStateFlow<PumpInsulin?>(null).asStateFlow()
     override val baseBasalRate: PumpRate get() = PumpRate(pumpState.scheduledBasalRate)
-    override val reservoirLevel: StateFlow<PumpInsulin> = pumpState.statusCardFlow.mapState { PumpInsulin(it?.status?.reservoirUnits ?: 0.0) }
+    override val reservoirLevel: StateFlow<PumpInsulin?> = pumpState.statusCardFlow.mapState { card -> card?.status?.reservoirUnits?.let { PumpInsulin(it) } }
     override val batteryLevel: StateFlow<Int?> = pumpState.batteryPercentFlow
     override fun serialNumber(): String = pumpState.serialNumber.ifEmpty { preferences.get(ApexStringKey.ApexSerialNumber) }
 
@@ -300,7 +281,7 @@ class ApexPumpPlugin(
     }
 
     override suspend fun deliverTreatment(detailedBolusInfo: DetailedBolusInfo): PumpEnactResult {
-        require(detailedBolusInfo.carbs == 0.0) { detailedBolusInfo.toString() }
+        if (detailedBolusInfo.carbs != 0.0) return failed(rh.gs(R.string.apex_bolus_with_carbs))
         refusedByPumpState()?.let { return it }
         val result = bolusCommand.deliver(detailedBolusInfo, serialNumber())
         return pumpEnactResultProvider().success(result.success).enacted(result.enacted).bolusDelivered(result.deliveredUnits)
@@ -332,8 +313,10 @@ class ApexPumpPlugin(
     override suspend fun setExtendedBolus(insulin: Double, durationInMinutes: Int): PumpEnactResult = failed(rh.gs(R.string.apex_extended_unsupported))
     override suspend fun cancelExtendedBolus(): PumpEnactResult = failed(rh.gs(R.string.apex_extended_unsupported))
 
-    /** Not written yet: the daily totals will come from the pump's daily statistics. */
-    override suspend fun loadTDDs(): PumpEnactResult = failed(rh.gs(R.string.apex_not_ready))
+    /** The daily totals, from the days the last heartbeat reconciled, see [DailyTotals]. */
+    override suspend fun loadTDDs(): PumpEnactResult =
+        if (dailyTotals.load(serialNumber(), System.currentTimeMillis())) pumpEnactResultProvider().success(true).enacted(true)
+        else failed(rh.gs(R.string.apex_no_reconciliation))
 
     // Basal profile
 
@@ -341,7 +324,7 @@ class ApexPumpPlugin(
     override suspend fun setNewBasalProfile(profile: PumpProfile): PumpEnactResult {
         if (!connection.isConnected) return failed(rh.gs(R.string.apex_not_connected))
         val rates = ApexPumpState.buildBasalSlots(profile) { PumpType.APEX.determineCorrectBasalSize(it) }
-        val failure = manager.writeBasalProfile(rates)
+        val failure = basalProfiles.writeBasalProfile(rates)
         return if (failure == null) {
             pumpEnactResultProvider().success(true).enacted(true)
         } else {
@@ -364,6 +347,11 @@ class ApexPumpPlugin(
     override fun canHandleDST(): Boolean = true
 
     private fun failed(comment: String): PumpEnactResult = pumpEnactResultProvider().success(false).enacted(false).comment(comment)
+
+    private companion object {
+
+        const val STOPPED_REASON = "driver stopped"
+    }
 
     // Settings
 
