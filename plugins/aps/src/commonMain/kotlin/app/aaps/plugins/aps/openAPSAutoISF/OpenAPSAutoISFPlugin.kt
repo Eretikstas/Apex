@@ -57,6 +57,7 @@ import app.aaps.core.objects.extensions.convertedToAbsolute
 import app.aaps.core.objects.extensions.plannedRemainingMinutes
 import app.aaps.core.objects.extensions.target
 import app.aaps.core.objects.profile.ProfileSealed
+import app.aaps.core.objects.wizard.DynamicCr
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcPluginOpenAPS
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
@@ -305,6 +306,15 @@ open class OpenAPSAutoISFPlugin(
             variableSensitivity = autoISF(profile, autosensResult.ratio, activity)
         }
 
+        // Our addition (docs/OUR_CHANGES.md): dynamic CR from the autosens ratio. It is read from the autosens data even
+        // when autosens itself is off, so the CR can follow the sensitivity without autosens changing ISF and basal.
+        val dynamicCr = if (preferences.get(BooleanKey.ApsAutoIsfDynamicCr)) {
+            val ratio = if (constraintsChecker.isAutosensModeEnabled().value()) autosensResult.ratio
+            else iobCobCalculator.getLastAutosensDataWithWaitForCalculationFinish("OpenAPSAutoISFPlugin dynamic CR")?.autosensResult?.ratio ?: 1.0
+            DynamicCr.factor(ratio).also { DynamicCr.store(preferences, it, dateUtil.now()) }
+        } else 1.0
+        if (dynamicCr != 1.0) consoleError.add("Dynamic CR x${round(dynamicCr, 2)}: CR ${round(profile.getIc(), 1)} -> ${round(profile.getIc() / dynamicCr, 1)}; ")
+
         val oapsProfile = OapsProfileAutoIsf(
             dia = 0.0, // not used
             min_5m_carbimpact = 0.0, // not used
@@ -314,7 +324,7 @@ open class OpenAPSAutoISFPlugin(
             min_bg = minBg,
             max_bg = maxBg,
             target_bg = targetBg,
-            carb_ratio = profile.getIc(),
+            carb_ratio = profile.getIc() / dynamicCr,
             sens = sens,
             autosens_adjust_targets = false, // not used
             max_daily_safety_multiplier = preferences.get(DoubleKey.ApsMaxDailyMultiplier),
@@ -1084,6 +1094,7 @@ open class OpenAPSAutoISFPlugin(
             BooleanKey.ApsUseSmbWithLowTt,
             BooleanKey.ApsUseSmbAfterCarbs,
             BooleanKey.ApsAutoIsfSoftMaxDelta,
+            BooleanKey.ApsAutoIsfDynamicCr,
             PreferenceSubScreenDef(
                 key = "autoisf_night_growth_settings",
                 title = KeysStrings.pref_title_autoisf_night_growth,

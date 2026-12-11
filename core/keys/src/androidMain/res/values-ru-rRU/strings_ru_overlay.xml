@@ -67,6 +67,8 @@
     <string name="pref_summary_learner_aimi_peak_dia">Выученные пик и DIA инсулина сами записываются в профиль, не чаще раза в сутки, когда сдвинулись на 1 мин (пик) или 0,1 ч (DIA).</string>
     <string name="pref_title_autoisf_soft_max_delta">Резкий рост: урезать SMB вместо запрета</string>
     <string name="pref_summary_autoisf_soft_max_delta" formatted="false">Когда глюкоза растёт больше чем на 20 % за 5 мин, SMB не запрещается: ниже 5,0 ммоль/л идёт половиной, от 5,0 — полностью. Запрет по прогнозу гипо остаётся.</string>
+    <string name="pref_title_autoisf_dynamic_cr">Динамический CR (по autosens)</string>
+    <string name="pref_summary_autoisf_dynamic_cr">CR меняется по чувствительности, которую видит autosens, в петле и в калькуляторе болюса. Сопротивление: CR сильнее на половину изменения (больше инсулина на те же углеводы). Чувствительность: CR слабее на всё изменение. Не больше 20 % в каждую сторону. Работает, даже если сам autosens выключен. Больше инсулина: по умолчанию выключено.</string>
     <string name="pref_title_autoisf_night_growth">Ночной рост (AIMI NGR)</string>
     <string name="pref_summary_autoisf_night_growth">Ночью, когда глюкоза долго медленно растёт без углеводов (гормон роста), SMB и базал немного усиливаются, а максимум IOB получает запас. Когда рост кончается, усиление плавно уходит. Больше инсулина: сначала стенд.</string>
     <string name="pref_title_autoisf_night_growth_age">Ночной рост: возраст, лет</string>

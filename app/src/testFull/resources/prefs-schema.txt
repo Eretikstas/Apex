@@ -103,6 +103,7 @@ aps_incarnation_no|DiaconnIntNonKey|true
 aps_link_to_docs|ApsIntentKey|false
 autoISF_max|DoubleKey|true
 autoISF_min|DoubleKey|true
+autoisf_dynamic_cr|BooleanKey|true
 autoisf_night_growth_age|IntKey|true
 autoisf_night_growth_end|IntKey|true
 autoisf_night_growth_max_iob_extra|DoubleKey|true
@@ -193,6 +194,8 @@ diaconn_g8_logneedlechange|DiaconnBooleanKey|true
 diaconn_g8_logtubechange|DiaconnBooleanKey|true
 diagonn_g8_address|DiaconnStringNonKey|true
 dura_ISF_weight|DoubleKey|true
+dynamic_cr_at|LongNonKey|false
+dynamic_cr_factor|DoubleNonKey|true
 dynisf_adjust_sensitivity|BooleanKey|true
 eat_reminder|StringNonKey|false
 email_for_crash_report|StringKey|true

@@ -219,7 +219,8 @@ class BolusWizard(
         }
 
         // Insulin from carbs
-        ic = profile.getIc()
+        // Our addition (docs/OUR_CHANGES.md): dynamic CR, the strength AutoISF found from the autosens ratio (1.0 when off).
+        ic = profile.getIc() / DynamicCr.current(preferences, dateUtil.now())
         insulinFromCarbs = carbs / ic
         insulinFromCOB = if (useCob) (cob / ic) else 0.0
 
