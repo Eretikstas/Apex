@@ -103,6 +103,11 @@ aps_incarnation_no|DiaconnIntNonKey|true
 aps_link_to_docs|ApsIntentKey|false
 autoISF_max|DoubleKey|true
 autoISF_min|DoubleKey|true
+autoisf_night_growth_age|IntKey|true
+autoisf_night_growth_end|IntKey|true
+autoisf_night_growth_max_iob_extra|DoubleKey|true
+autoisf_night_growth_start|IntKey|true
+autoisf_night_growth|BooleanKey|true
 autoisf_parabola_min_minutes|IntKey|true
 autoisf_parabola_smoothed|BooleanKey|true
 autoisf_soft_max_delta|BooleanKey|true

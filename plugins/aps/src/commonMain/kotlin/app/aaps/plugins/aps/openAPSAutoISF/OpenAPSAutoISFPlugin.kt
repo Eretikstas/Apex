@@ -375,7 +375,13 @@ open class OpenAPSAutoISFPlugin(
             iob_threshold_percent = iobThresholdPercent,
             profile_percentage = profile_percentage,
             aimi_basal_multiplier = aimiBasalMultiplier(),
-            soft_max_delta = preferences.get(BooleanKey.ApsAutoIsfSoftMaxDelta)
+            soft_max_delta = preferences.get(BooleanKey.ApsAutoIsfSoftMaxDelta),
+            night_growth = preferences.get(BooleanKey.ApsAutoIsfNightGrowth),
+            night_growth_age = preferences.get(IntKey.ApsAutoIsfNightGrowthAge),
+            night_growth_start_h = preferences.get(IntKey.ApsAutoIsfNightGrowthStart),
+            night_growth_end_h = preferences.get(IntKey.ApsAutoIsfNightGrowthEnd),
+            night_growth_max_iob_extra = preferences.get(DoubleKey.ApsAutoIsfNightGrowthMaxIobExtra),
+            night_growth_dia_h = profile.iCfg.dia
         )
 
         // Refuse to run the algorithm with degenerate ISF inputs — division by these would produce NaN/Infinity in
@@ -1078,6 +1084,17 @@ open class OpenAPSAutoISFPlugin(
             BooleanKey.ApsUseSmbWithLowTt,
             BooleanKey.ApsUseSmbAfterCarbs,
             BooleanKey.ApsAutoIsfSoftMaxDelta,
+            PreferenceSubScreenDef(
+                key = "autoisf_night_growth_settings",
+                title = KeysStrings.pref_title_autoisf_night_growth,
+                items = listOf(
+                    BooleanKey.ApsAutoIsfNightGrowth,
+                    IntKey.ApsAutoIsfNightGrowthAge,
+                    IntKey.ApsAutoIsfNightGrowthStart,
+                    IntKey.ApsAutoIsfNightGrowthEnd,
+                    DoubleKey.ApsAutoIsfNightGrowthMaxIobExtra
+                )
+            ),
             BooleanKey.ApsUseUam,
             IntKey.ApsLoopInterval,
             IntKey.ApsMaxSmbFrequency,

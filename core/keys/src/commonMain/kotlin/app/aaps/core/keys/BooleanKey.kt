@@ -325,6 +325,8 @@ enum class BooleanKey(
     // Our addition (docs/OUR_CHANGES.md): the AIMI peak / DIA learner writes the learned insulin curve into the profile. Off by default.
     LearnerAimiPeakDia("learner_aimi_peak_dia", defaultValue = false, title = KeysStrings.pref_title_learner_aimi_peak_dia, summary = KeysStrings.pref_summary_learner_aimi_peak_dia),
 
+    // Our addition (docs/OUR_CHANGES.md): AIMI night growth support (NGR) for children, ported whole. Off by default.
+    ApsAutoIsfNightGrowth("autoisf_night_growth", defaultValue = false, title = KeysStrings.pref_title_autoisf_night_growth, summary = KeysStrings.pref_summary_autoisf_night_growth),
     ;
 
 }

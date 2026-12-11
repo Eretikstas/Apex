@@ -456,4 +456,10 @@
     <string name="pref_summary_learner_aimi_peak_dia">The learned insulin peak and DIA go into the profile by themselves, at most once a day, when they moved 1 min (peak) or 0.1 h (DIA).</string>
     <string name="pref_title_autoisf_soft_max_delta">Fast rise: cut SMB instead of stopping it</string>
     <string name="pref_summary_autoisf_soft_max_delta" formatted="false">When glucose rises more than 20 % in 5 min, SMB is not stopped: under 5.0 mmol/L it is cut to half, from 5.0 it is not cut. The stop for a predicted low stays.</string>
+    <string name="pref_title_autoisf_night_growth">Night growth support (AIMI NGR)</string>
+    <string name="pref_summary_autoisf_night_growth">At night, when glucose rises slowly for a long time without carbs (growth hormone), SMB and basal get a small boost and max IOB some extra room. The boost fades out when the rise stops. More insulin: bench first.</string>
+    <string name="pref_title_autoisf_night_growth_age">Night growth: age in years</string>
+    <string name="pref_title_autoisf_night_growth_start">Night growth: night starts (hour)</string>
+    <string name="pref_title_autoisf_night_growth_end">Night growth: night ends (hour)</string>
+    <string name="pref_title_autoisf_night_growth_max_iob_extra">Night growth: extra max IOB per 30 min</string>
 </resources>

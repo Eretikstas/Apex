@@ -532,6 +532,10 @@ enum class IntKey(
         ),
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
+    // Our addition (docs/OUR_CHANGES.md): AIMI night growth support (NGR) settings, AIMI defaults.
+    ApsAutoIsfNightGrowthAge(key = "autoisf_night_growth_age", defaultValue = 14, min = 1, max = 17, title = KeysStrings.pref_title_autoisf_night_growth_age, dependency = BooleanKey.ApsAutoIsfNightGrowth),
+    ApsAutoIsfNightGrowthStart(key = "autoisf_night_growth_start", defaultValue = 22, min = 0, max = 23, title = KeysStrings.pref_title_autoisf_night_growth_start, dependency = BooleanKey.ApsAutoIsfNightGrowth, unitType = UnitType.HOURS),
+    ApsAutoIsfNightGrowthEnd(key = "autoisf_night_growth_end", defaultValue = 6, min = 0, max = 23, title = KeysStrings.pref_title_autoisf_night_growth_end, dependency = BooleanKey.ApsAutoIsfNightGrowth, unitType = UnitType.HOURS),
     ;
 
     override val entries: Map<Int, TextRef> = entriesRefs

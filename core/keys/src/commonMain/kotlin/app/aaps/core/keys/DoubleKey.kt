@@ -422,6 +422,8 @@ enum class DoubleKey(
 
     // Our addition (docs/OUR_CHANGES.md): the highest multiplier of the live AIMI basal learner (AIMI allows 1.0-2.5, default 1.6).
     LearnerAimiBasalMax(key = "learner_aimi_basal_max", defaultValue = 1.2, min = 1.0, max = 2.5, title = KeysStrings.pref_title_learner_aimi_basal_max, unitType = UnitType.DOUBLE),
+    // Our addition (docs/OUR_CHANGES.md): extra IOB that night growth support (NGR) may add per 30 min (AIMI default 0.5 U).
+    ApsAutoIsfNightGrowthMaxIobExtra(key = "autoisf_night_growth_max_iob_extra", defaultValue = 0.5, min = 0.0, max = 3.0, title = KeysStrings.pref_title_autoisf_night_growth_max_iob_extra, dependency = BooleanKey.ApsAutoIsfNightGrowth, unitType = UnitType.INSULIN),
     ;
 
 }

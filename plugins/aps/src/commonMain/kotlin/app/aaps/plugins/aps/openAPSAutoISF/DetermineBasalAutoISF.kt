@@ -14,11 +14,16 @@ import app.aaps.core.interfaces.aps.RT
 import app.aaps.core.interfaces.aps.SmbIntervalGate
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.plugins.aps.openAPSAutoISF.ngr.NGRConfig
+import app.aaps.plugins.aps.openAPSAutoISF.ngr.NightGrowthResistanceLearner
+import app.aaps.plugins.aps.openAPSAutoISF.ngr.NightGrowthResistanceMode
+import kotlinx.datetime.LocalTime
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -35,6 +40,11 @@ class DetermineBasalAutoISF(
 
     private var consoleError = mutableListOf<String>()
     private var consoleLog = mutableListOf<String>()
+
+    // Our addition (docs/OUR_CHANGES.md): AIMI night growth support (NGR). The monitor keeps its state from one
+    // loop run to the next, so it lives here (this class is a single instance).
+    private val nightGrowth = NightGrowthResistanceMode()
+    private val nightGrowthLearner = NightGrowthResistanceLearner()
 
     private fun Double.toFixed2(): String = NumberFormat.DECIMAL_2_UP_TO_3.format(round(this, 2))
 
@@ -202,6 +212,43 @@ class DetermineBasalAutoISF(
      * `name=NaN` form that the `PersistenceLayerImpl.reportNonFiniteRtFields` tripwire scans for -
      * that is how the event reaches Crashlytics even though the returned result is finite.
      */
+    /**
+     * Our addition (docs/OUR_CHANGES.md): the NGR config, as AIMI `buildNightGrowthResistanceConfig` builds it.
+     * AIMI's stability feature is not in AutoISF, so it is 0 (the stricter value).
+     */
+    private fun nightGrowthConfig(profile: OapsProfileAutoIsf, autosens: AutosensResult, glucoseStatus: GlucoseStatus, targetBg: Double): NGRConfig {
+        val age = profile.night_growth_age.coerceAtLeast(0)
+        val diaMinutes = max(60, (profile.night_growth_dia_h * 60.0).roundToInt())
+        val learned = nightGrowthLearner.derive(
+            NightGrowthResistanceLearner.Input(
+                ageYears = age,
+                autosensRatio = autosens.ratio,
+                diaMinutes = diaMinutes,
+                isfMgdl = profile.sens,
+                targetBg = targetBg,
+                basalRate = profile.current_basal,
+                stabilityMinutes = 0.0,
+                combinedDelta = glucoseStatus.delta,
+                bgNoise = glucoseStatus.noise
+            )
+        )
+        return NGRConfig(
+            enabled = profile.night_growth,
+            pediatricAgeYears = age,
+            nightStart = LocalTime(profile.night_growth_start_h.coerceIn(0, 23), 0),
+            nightEnd = LocalTime(profile.night_growth_end_h.coerceIn(0, 23), 0),
+            minRiseSlope = learned.minRiseSlope,
+            minDurationMin = learned.minDurationMinutes,
+            minEventualOverTarget = learned.minEventualOverTarget,
+            allowSMBBoostFactor = learned.smbBoost,
+            allowBasalBoostFactor = learned.basalBoost,
+            maxSMBClampU = learned.maxSmbClamp,
+            extraIobPer30Min = max(0.0, profile.night_growth_max_iob_extra),
+            decayMinutes = learned.decayMinutes,
+            headroomSlotCap = if (age < 10) 6 else 4
+        )
+    }
+
     private fun abortNonFinite(token: String, rT: RT, currenttemp: CurrentTemp, basal: Double, deliverAt: Long): RT {
         consoleError.add("Aborting run: $token")
         rT.reason.append("Aborting run: $token. ")
@@ -286,7 +333,7 @@ class DetermineBasalAutoISF(
         }
 
         // TODO eliminate
-        val max_iob = profile.max_iob // maximum amount of non-bolus IOB OpenAPS will ever deliver
+        var max_iob = profile.max_iob // maximum amount of non-bolus IOB OpenAPS will ever deliver
 
         // if min and max are set, then set target to their average
         var target_bg = (profile.min_bg + profile.max_bg) / 2
@@ -770,6 +817,46 @@ class DetermineBasalAutoISF(
         // written with toInt(), where NaN becomes 0 - a 0 mg/dL predicted BG in the graph and in NS.
         if (!eventualBG.isFinite()) return abortNonFinite("eventualBG=$eventualBG", rT, currenttemp, basal, deliverAt)
 
+        // Our addition (docs/OUR_CHANGES.md): AIMI night growth support (NGR), the same rules as AIMI
+        // `decideMealFirst30NgrHeadroomBasalSmb`. Off unless the user turns it on. No boost with any temp target.
+        val ngrConfig = nightGrowthConfig(profile, autosens_data, glucose_status, target_bg)
+        val ngrResult = nightGrowth.evaluate(
+            now = Instant.fromEpochMilliseconds(currentTime),
+            bg = bg,
+            delta = glucose_status.delta,
+            shortAvgDelta = glucose_status.shortAvgDelta,
+            longAvgDelta = glucose_status.longAvgDelta,
+            eventualBG = eventualBG,
+            targetBG = target_bg,
+            iob = iob_data.iob,
+            cob = meal_data.mealCOB,
+            react = bg,
+            isMealActive = meal_data.mealCOB > 0.0,
+            config = ngrConfig
+        )
+        if (ngrResult.reason.isNotEmpty()) {
+            rT.reason.append(ngrResult.reason).append(" ")
+            consoleError.add(ngrResult.reason)
+        }
+        val ngrAllowed = !profile.temptargetSet
+        if (ngrAllowed && ngrResult.extraIOBHeadroomU > 0.0) {
+            val slotBudget = ngrConfig.extraIobPer30Min * ngrConfig.headroomSlotCap
+            val newMaxIob = min(max_iob + ngrResult.extraIOBHeadroomU, max_iob + slotBudget)
+            if (newMaxIob > max_iob + 0.01) {
+                consoleError.add("NGR max IOB +${round(newMaxIob - max_iob, 2)} -> ${round(newMaxIob, 2)}")
+                rT.reason.append("NGR max IOB ${round(newMaxIob, 2)}; ")
+                max_iob = newMaxIob
+            }
+        }
+        if (ngrAllowed && ngrResult.basalMultiplier > 1.0001 && glucose_status.delta > 0 && glucose_status.shortAvgDelta > 0 && bg > target_bg && basal > 0.0) {
+            val boosted = round_basal(basal * ngrResult.basalMultiplier)
+            if (boosted > basal + 0.01) {
+                consoleError.add("NGR basal x${round(ngrResult.basalMultiplier, 2)}: $basal -> ${round(boosted, 2)}")
+                rT.reason.append("NGR basal ${round(boosted, 2)}; ")
+                basal = boosted
+            }
+        }
+
         // coerceAtLeastFinite, not max(39.0, x): max propagates NaN, so it would not be a floor at all.
         minIOBPredBG = minIOBPredBG.coerceAtLeastFinite(39.0)
         minCOBPredBG = minCOBPredBG.coerceAtLeastFinite(39.0)
@@ -1191,6 +1278,18 @@ class DetermineBasalAutoISF(
                 }
                 // Our addition: a fast rise under 5.0 mmol/L cuts the SMB (see soft_max_delta above).
                 if (maxDeltaSmbFactor < 1.0) microBolus = kotlin.math.floor(microBolus * maxDeltaSmbFactor * roundSMBTo) / roundSMBTo
+                // Our addition: night growth support (NGR) boosts the SMB, capped by its own SMB clamp and maxBolus.
+                if (!profile.temptargetSet && ngrResult.smbMultiplier > 1.0001 && maxDeltaSmbFactor >= 1.0 && microBolus > 0.0 &&
+                    eventualBG > target_bg && glucose_status.delta > 0 && bg >= max(NGR_SAFE_BG_MGDL, target_bg)
+                ) {
+                    val clamp = min(ngrConfig.maxSMBClampU, maxBolus)
+                    val boosted = floor(min(microBolus * ngrResult.smbMultiplier, clamp) * roundSMBTo) / roundSMBTo
+                    if (boosted > microBolus) {
+                        consoleError.add("NGR SMB x${round(ngrResult.smbMultiplier, 2)}: $microBolus -> $boosted (clamp ${round(clamp, 2)})")
+                        rT.reason.append("NGR SMB $boosted; ")
+                        microBolus = boosted
+                    }
+                }
 
                 // calculate a long enough zero temp to eventually correct back up to target
                 val smbTarget = target_bg
@@ -1299,3 +1398,6 @@ private const val SOFT_MAX_DELTA_BG_MGDL = 90.0
 
 /** Our addition (soft_max_delta): the SMB size under [SOFT_MAX_DELTA_BG_MGDL] when glucose rises fast. */
 private const val SOFT_MAX_DELTA_SMB_FACTOR = 0.5
+
+/** Our addition (NGR): no SMB boost under this glucose, mg/dL (AIMI `safeBgThreshold`). */
+private const val NGR_SAFE_BG_MGDL = 110.0

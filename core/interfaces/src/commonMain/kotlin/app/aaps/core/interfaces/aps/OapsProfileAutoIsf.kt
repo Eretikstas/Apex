@@ -78,5 +78,16 @@ data class OapsProfileAutoIsf(
     /** Our addition (docs/OUR_CHANGES.md): the multiplier of the live AIMI basal learner, 1.0 when it is off. */
     var aimi_basal_multiplier: Double = 1.0,
     /** Our addition (docs/OUR_CHANGES.md): a fast rise cuts the SMB under 5.0 mmol/L instead of stopping it. */
-    var soft_max_delta: Boolean = false
+    var soft_max_delta: Boolean = false,
+    /** Our addition (docs/OUR_CHANGES.md): AIMI night growth support (NGR) is on. */
+    var night_growth: Boolean = false,
+    /** Our addition: NGR age in years (AIMI default 14). */
+    var night_growth_age: Int = 14,
+    /** Our addition: NGR night window, hours of the day (AIMI default 22-06). */
+    var night_growth_start_h: Int = 22,
+    var night_growth_end_h: Int = 6,
+    /** Our addition: extra max IOB NGR may add per 30 min, U. */
+    var night_growth_max_iob_extra: Double = 0.5,
+    /** Our addition: DIA of the insulin in force, hours (the NGR learner uses it). */
+    var night_growth_dia_h: Double = 5.0
 )
