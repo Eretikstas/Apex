@@ -110,6 +110,17 @@ jobs:
           ./gradlew --console=plain :ui:testAndroidHostTest --tests '*Ring*' --tests '*OverviewSizeSweepTest*' --tests '*MenuScreenshotTest*' :core:interfaces:testAndroidHostTest --tests '*LoopNotesTest*' :plugins:sync:testAndroidHostTest --tests '*IosClientNsRecordsTest*' --tests '*NsIncomingDataProcessorTest*' --tests '*SmsCommunicator*' --tests '*AuthRequestTest*' :implementation:testAndroidHostTest --tests '*CommandQueue*' --tests '*CommandExecutor*' --continue --stacktrace
           ./gradlew --console=plain :app:testFullDebugUnitTest --tests '*PreferenceKeySnapshotTest*' --tests '*RawPreferenceStoreScanTest*' --continue --stacktrace
 
+      # A fixed debug key, so a new test APK installs over the old one. Without it every runner makes a new
+      # random debug key and Android refuses the update. The key is stored encrypted with AIMI_REPLAY_KEY.
+      - name: Put the fixed debug key in place
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.app || inputs.bench) }}
+        env:
+          AIMI_REPLAY_KEY: ${{ secrets.AIMI_REPLAY_KEY }}
+        run: |
+          mkdir -p "$HOME/.android"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in lab-signing/debug.keystore.enc \
+            -out "$HOME/.android/debug.keystore" -pass env:AIMI_REPLAY_KEY || { echo "decryption failed"; exit 1; }
+
       - name: Build the app
         if: ${{ !cancelled() && (github.event_name == 'push' || inputs.app) }}
         run: ./gradlew --console=plain :app:assembleFullDebug --stacktrace

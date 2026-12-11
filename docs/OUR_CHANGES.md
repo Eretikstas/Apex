@@ -64,6 +64,8 @@ the tests named next to it.
 | `pump/apex/.../link/ApexBLE.kt` + new `ApexRadioBindings.kt` (our edits in the vendored v4 driver) | ApexBLE open and made by a provider, so a device test can put our software pump in place of the radio (`ApexRadioSwap`); the app never sets it | VirtualBenchTest |
 | `pump/apex/.../manager/ApexManager.kt` (our edit in the vendored v4 driver) | basal profile and settings writes with a LOST answer read back instead of failing at once (our ATC3 findings 3 and 4, still in v4) | virtual pump scenarios (to port) |
 | `.github/workflows/*` | blaqone workflows removed on this branch | - |
+| `plugins/sync/.../nsclientV3/NSClientV3Plugin.kt`, `.../ws/WorkManagerNsLoadExecutor.kt` | taken from official AAPS dev 7797fc9 (queued upload runs again in every start) and c55936a (a 410 answer no longer blocks the upload: boluses stuck until a restart, seen 09-10.12); drop when blaqone has them | `NSClientV3PluginTest`, `WorkManagerNsLoadExecutor` tests |
+| `lab-signing/debug.keystore.enc` + CI step | a fixed debug key (encrypted with AIMI_REPLAY_KEY), so a new test APK installs over the old one | - |
 
 ## Rules
 - New features (learner, Sibionics source, ring, translation) go into new modules. A change in a blaqone
