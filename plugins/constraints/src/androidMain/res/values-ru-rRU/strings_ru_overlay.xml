@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Our Russian overlay (docs/OUR_CHANGES.md): strings that have no Russian yet. Not from Crowdin. -->
 <resources>
-    <string name="safety">Безопасность</string>
-    <string name="bg_doubled_lgs">Режим LGS: в источнике глюкозы повторяются значения</string>
     <string name="objectives_autosens_learned">Если результат autosens не колеблется около 100 %, профиль, скорее всего, неверный.</string>
     <string name="objectives_usage_learned">Вы изучили основы AAPS. Большинство кнопок — на главном экране. Остальные действия — в меню «Назначения» и «Управление» внизу экрана и в боковом меню.</string>
     <string name="objectives_usescale">Прокрутите или увеличьте график глюкозы</string>
