@@ -124,4 +124,20 @@
     <string name="learner_isf_night" comment="%1$.1f=ISF mmol/L per U, %2$d=windows">Night 00-08: %1$.1f (%2$d)</string>
     <string name="learner_isf_day" comment="%1$.1f=ISF mmol/L per U, %2$d=windows">Day: %1$.1f (%2$d)</string>
     <string name="learner_isf_rule">Last 7 days. A clean fall: 30-120 min, glucose down 1.4 or more, no carbs (and none 30 min before), 0.8 U or more of insulin used. ISF = fall / insulin used, the median. Report only. A snack nobody entered makes it read too low; a too high basal makes it read too high.</string>
+    <string name="learner_highs_title" comment="%1$d=number of highs in 7 days">Highs in 7 days: %1$d</string>
+    <string name="learner_highs_none">No highs over 10.0 in 7 days (or no data yet).</string>
+    <string name="learner_highs_count" comment="%1$s=cause, %2$d=number of highs, %3$d=hours, %4$d=minutes over 10.0. Example: meal not entered: 4, 3 h 20 min">%1$s: %2$d, %3$d h %4$d min</string>
+    <string name="learner_high_row" comment="%1$s=date and time, %2$.1f=highest glucose mmol/L, %3$d=minutes, %4$s=cause, %5$d=how likely in percent">%1$s: up to %2$.1f, %3$d min, %4$s %5$d%%</string>
+    <string name="learner_high_row_two" comment="%1$s=date and time, %2$.1f=highest glucose mmol/L, %3$d=minutes, %4$s=cause, %5$d=how likely in percent, %6$s=second cause">%1$s: up to %2$.1f, %3$d min, %4$s %5$d%%, also %6$s</string>
+    <string name="learner_high_cause_meal_bolused">meal with a bolus</string>
+    <string name="learner_high_cause_meal_no_bolus">meal without a bolus</string>
+    <string name="learner_high_cause_meal_not_entered">meal not entered</string>
+    <string name="learner_high_cause_long_meal">long meal (fat, protein)</string>
+    <string name="learner_high_cause_dawn">morning rise</string>
+    <string name="learner_high_cause_after_low">rebound after a low</string>
+    <string name="learner_high_cause_resistance">resistance (illness, stress)</string>
+    <string name="learner_high_cause_old_cannula">old cannula</string>
+    <string name="learner_high_cause_sensor">sensor</string>
+    <string name="learner_high_cause_unknown">not clear</string>
+    <string name="learner_highs_rule">High = 10.0 or more for 15 min. Each cause gets a weight from what came before (the AIMI causal map idea): carbs in the 90 min before the rise (with or without a bolus near them), a fast rise by day without carbs, carbs 1.5-5 h before and a slow rise, a slow rise at 03-09 h, a low in the 3 h before, a high of 3 h or more that insulin does not bring down, a cannula older than 60 h, a sensor jump or gaps. The strongest wins. Report only, nothing changes.</string>
 </resources>

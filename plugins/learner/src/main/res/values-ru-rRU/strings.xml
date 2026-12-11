@@ -124,4 +124,20 @@
     <string name="learner_isf_night">Ночь 00–08: %1$.1f (%2$d)</string>
     <string name="learner_isf_day">День: %1$.1f (%2$d)</string>
     <string name="learner_isf_rule">Последние 7 дней. Чистое падение: 30–120 мин, глюкоза ниже на 1,4 и больше, без углеводов (и 30 мин до), ушло 0,8 ед и больше. ISF = падение / ушедший инсулин, медиана. Только отчёт. Неучтённый перекус занижает число, завышенный базал завышает.</string>
+    <string name="learner_highs_title">Высокие за 7 дней: %1$d</string>
+    <string name="learner_highs_none">За 7 дней не было глюкозы выше 10,0 (или ещё нет данных).</string>
+    <string name="learner_highs_count">%1$s: %2$d, %3$d ч %4$d мин</string>
+    <string name="learner_high_row">%1$s: до %2$.1f, %3$d мин, %4$s %5$d%%</string>
+    <string name="learner_high_row_two">%1$s: до %2$.1f, %3$d мин, %4$s %5$d%%, ещё %6$s</string>
+    <string name="learner_high_cause_meal_bolused">еда с болюсом</string>
+    <string name="learner_high_cause_meal_no_bolus">еда без болюса</string>
+    <string name="learner_high_cause_meal_not_entered">еда не внесена</string>
+    <string name="learner_high_cause_long_meal">долгая еда (жиры, белки)</string>
+    <string name="learner_high_cause_dawn">утренний подъём</string>
+    <string name="learner_high_cause_after_low">откат после низкой</string>
+    <string name="learner_high_cause_resistance">сопротивление (болезнь, стресс)</string>
+    <string name="learner_high_cause_old_cannula">старый катетер</string>
+    <string name="learner_high_cause_sensor">сенсор</string>
+    <string name="learner_high_cause_unknown">не ясно</string>
+    <string name="learner_highs_rule">Высокая = 10,0 и выше 15 мин. Каждая причина получает вес по тому, что было до неё (идея карты причин AIMI): углеводы за 90 мин до подъёма (с болюсом рядом или без), быстрый подъём днём без углеводов, углеводы за 1,5–5 ч и медленный подъём, медленный подъём в 03–09 ч, низкая за 3 ч до, высокая 3 ч и дольше, которую инсулин не сбивает, катетер старше 60 ч, скачок или пропуски сенсора. Главной становится самая сильная. Только отчёт, ничего не меняется.</string>
 </resources>

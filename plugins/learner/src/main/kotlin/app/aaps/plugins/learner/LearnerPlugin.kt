@@ -109,6 +109,8 @@ class LearnerPlugin(
         /** AIMI: the real ISF of clean falls, and the four advisor hints. Report only. */
         val observedIsf: ObservedIsf? = null,
         val hints: List<LearnerHint> = emptyList(),
+        /** The highs of the last 7 days with their likely cause (the AIMI causal map idea). Report only. */
+        val highs: List<HighEvent> = emptyList(),
     )
 
     private val store = LearnerStore(prefs)
@@ -121,6 +123,7 @@ class LearnerPlugin(
     @Volatile private var dayScores: List<DayScore> = emptyList()
     @Volatile private var observedIsf: ObservedIsf? = null
     @Volatile private var hints: List<LearnerHint> = emptyList()
+    @Volatile private var highs: List<HighEvent> = emptyList()
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
 
@@ -463,6 +466,7 @@ class LearnerPlugin(
         hypos = HypoCauseEngine.events(steps)
         dayScores = DayScoreEngine.scores(steps, days)
         hints = LearnerHintsEngine.hints(steps)
+        highs = HighCauseEngine.events(steps)
         observedIsf = runCatching { observedIsf(steps) }.onFailure { aapsLogger.error(LTag.APS, "Learner: observed ISF failed", it) }.getOrNull()
         refresh()
     }
@@ -642,6 +646,7 @@ class LearnerPlugin(
             dayScores = dayScores,
             observedIsf = observedIsf,
             hints = hints,
+            highs = highs,
             journal = store.journal,
             dura = prefs.get(DoubleKey.ApsAutoIsfDuraWeight),
             hours = store.lastHours,

@@ -34,22 +34,25 @@ import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.ToolbarConfig
-import app.aaps.plugins.learner.ObservedIsf
-import app.aaps.plugins.learner.LearnerHintKind
-import app.aaps.plugins.learner.LearnerHint
 import app.aaps.plugins.learner.BasalChange
-import java.time.format.DateTimeFormatter
-import java.time.LocalDate
-import app.aaps.plugins.learner.JournalKind
-import app.aaps.plugins.learner.JournalEntry
-import app.aaps.plugins.learner.HypoEvent
-import app.aaps.plugins.learner.HypoCause
 import app.aaps.plugins.learner.DayScore
-import app.aaps.plugins.learner.LearnerPlugin.Status
+import app.aaps.plugins.learner.HighCause
+import app.aaps.plugins.learner.HighEvent
 import app.aaps.plugins.learner.HourSource
+import app.aaps.plugins.learner.HypoCause
+import app.aaps.plugins.learner.HypoEvent
+import app.aaps.plugins.learner.JournalEntry
+import app.aaps.plugins.learner.JournalKind
+import app.aaps.plugins.learner.LearnerHint
+import app.aaps.plugins.learner.LearnerHintKind
 import app.aaps.plugins.learner.LearnerPlugin
+import app.aaps.plugins.learner.LearnerPlugin.Status
+import app.aaps.plugins.learner.ObservedIsf
 import app.aaps.plugins.learner.R
 import app.aaps.plugins.learner.aimi.AimiBasalStatus
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 /** The learner's screen: the basal proposal with "Внести" / "Отказаться", and what it measured per hour. */
 class LearnerComposeContent(private val plugin: LearnerPlugin) : ComposablePluginContent {
@@ -161,6 +164,7 @@ internal fun LearnerScreenContent(
         AimiBasalSection(aimi, onAimiSwitch, onAimiMax)
         HintsSection(status.hints)
         HyposSection(status.hypos)
+        HighsSection(status.highs)
         ObservedIsfSection(status.observedIsf)
         DayScoreSection(status.dayScores)
         JournalSection(status.journal, status.busy, onUndo)
@@ -303,6 +307,60 @@ private fun ObservedIsfSection(isf: ObservedIsf?) {
             Text(stringResource(R.string.learner_isf_rule), style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+/**
+ * The causal map of the highs of the last 7 days: for each likely cause, how many highs and how long over 10.0, then the
+ * newest highs with their cause (and a second one when it is strong too). Report only.
+ */
+@Composable
+private fun HighsSection(highs: List<HighEvent>) {
+    val dateUtil = LocalDateUtil.current
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_highs_title, highs.size), style = MaterialTheme.typography.titleMedium)
+            if (highs.isEmpty()) Text(stringResource(R.string.learner_highs_none), style = MaterialTheme.typography.bodyMedium)
+            highs.groupBy { it.cause }.entries.sortedByDescending { e -> e.value.sumOf { it.minutes } }.forEach { (cause, list) ->
+                val minutes = list.sumOf { it.minutes }
+                Text(
+                    stringResource(R.string.learner_highs_count, stringResource(highCauseName(cause)), list.size, minutes / 60, minutes % 60),
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            highs.asReversed().take(HIGHS_SHOWN).forEach { h ->
+                val second = h.second
+                Text(
+                    if (second != null)
+                        stringResource(
+                            R.string.learner_high_row_two, dateUtil.dateAndTimeString(h.start), h.peakMgdl / MGDL_PER_MMOL, h.minutes,
+                            stringResource(highCauseName(h.cause)), (h.confidence * 100).roundToInt(), stringResource(highCauseName(second))
+                        )
+                    else
+                        stringResource(
+                            R.string.learner_high_row, dateUtil.dateAndTimeString(h.start), h.peakMgdl / MGDL_PER_MMOL, h.minutes,
+                            stringResource(highCauseName(h.cause)), (h.confidence * 100).roundToInt()
+                        ),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Text(stringResource(R.string.learner_highs_rule), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private const val HIGHS_SHOWN = 15
+
+private fun highCauseName(cause: HighCause): Int = when (cause) {
+    HighCause.MEAL_BOLUSED     -> R.string.learner_high_cause_meal_bolused
+    HighCause.MEAL_NO_BOLUS    -> R.string.learner_high_cause_meal_no_bolus
+    HighCause.MEAL_NOT_ENTERED -> R.string.learner_high_cause_meal_not_entered
+    HighCause.LONG_MEAL        -> R.string.learner_high_cause_long_meal
+    HighCause.DAWN             -> R.string.learner_high_cause_dawn
+    HighCause.AFTER_LOW        -> R.string.learner_high_cause_after_low
+    HighCause.RESISTANCE       -> R.string.learner_high_cause_resistance
+    HighCause.OLD_CANNULA      -> R.string.learner_high_cause_old_cannula
+    HighCause.SENSOR           -> R.string.learner_high_cause_sensor
+    HighCause.UNKNOWN          -> R.string.learner_high_cause_unknown
 }
 
 private fun causeName(cause: HypoCause): Int = when (cause) {
