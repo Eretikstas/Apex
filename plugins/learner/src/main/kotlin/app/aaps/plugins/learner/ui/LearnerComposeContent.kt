@@ -33,6 +33,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.LocalDateUtil
+import app.aaps.core.ui.compose.navigation.LocalPluginNavigationRequest
+import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.plugins.learner.AuditVerdict
 import app.aaps.plugins.learner.BasalChange
@@ -86,7 +88,10 @@ class LearnerComposeContent(private val plugin: LearnerPlugin) : ComposablePlugi
 private fun LearnerScreen(plugin: LearnerPlugin) {
     val status by plugin.status.collectAsStateWithLifecycle()
     val aimi by plugin.aimiBasal.status.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { plugin.aimiBasal.refresh() }
+    LaunchedEffect(Unit) {
+        plugin.aimiBasal.refresh()
+        plugin.refreshStatus()
+    }
     LearnerScreenContent(
         status = status,
         aimi = aimi,
@@ -173,6 +178,7 @@ internal fun LearnerScreenContent(
             )
         } ?: Text(stringResource(R.string.learner_no_proposal), style = MaterialTheme.typography.bodyMedium)
 
+        OurSettingsSection(status)
         LearnedSection(status, aimi)
         PctSection(status, onAcceptPct, onRefusePct)
         CrSection(status, onAcceptCr, onRefuseCr)
@@ -210,6 +216,31 @@ internal fun LearnerScreenContent(
             // The hours as a proposal for the profile (user 12.12): "Внести" then asks once more.
             Text(stringResource(R.string.learner_transfer_rule), style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = onTransferHours, enabled = !status.busy) { Text(stringResource(R.string.learner_transfer)) }
+        }
+    }
+}
+
+/** Our settings in one place (user 12.12): the state of every switch we added and a button to all of them. */
+@Composable
+private fun OurSettingsSection(status: Status) {
+    val navigate = LocalPluginNavigationRequest.current
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_our_settings), style = MaterialTheme.typography.titleMedium)
+            status.ours.forEach { s ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(s.name), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(
+                        stringResource(if (s.on) R.string.learner_our_on else R.string.learner_our_off),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (s.on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(stringResource(R.string.learner_our_rule), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { navigate(NavigationRequest.PluginPreferences(LearnerPlugin::class.simpleName.orEmpty())) }) {
+                Text(stringResource(R.string.learner_our_open))
+            }
         }
     }
 }

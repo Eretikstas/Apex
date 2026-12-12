@@ -235,4 +235,20 @@
     <string name="learner_isf_today" comment="%1$.1f=real ISF for today's profile in mmol/L per U, %2$.0f=that ISF in percent of the profile ISF">For today\'s profile: %1$.1f mmol/L per U (%2$.0f %% of the profile ISF)</string>
     <string name="learner_isf_excluded" comment="%1$d=number of falls">%1$d falls left out: the loop used another ISF then (AutoISF or autosens). Only falls on the profile ISF count, so AutoISF is not counted twice.</string>
     <string name="learner_isf_no_profile" comment="%1$d=number of falls">%1$d falls left out: the profile of that time is not known.</string>
+    <string name="learner_our_settings">Our settings</string>
+    <string name="learner_our_cr">Dynamic CR</string>
+    <string name="learner_our_calm_low">Calm after a low</string>
+    <string name="learner_our_calm_meal">Calm after a meal</string>
+    <string name="learner_our_stacking">Stacking brake</string>
+    <string name="learner_our_basal_stop">Basal stop</string>
+    <string name="learner_our_soft_delta">Fast rise: cut SMB, not stop</string>
+    <string name="learner_our_ngr">Night growth support (NGR)</string>
+    <string name="learner_our_dyn_cr">Dynamic CR</string>
+    <string name="learner_our_dyn_cr_stronger">Dynamic CR may get stronger</string>
+    <string name="learner_our_aimi_basal">AIMI basal learner (live)</string>
+    <string name="learner_our_peak_dia">Peak and DIA learner (live)</string>
+    <string name="learner_our_on">on</string>
+    <string name="learner_our_off">off</string>
+    <string name="learner_our_rule">All switches we added, in one place. The AIMI basal and peak / DIA learners are switched below on this screen.</string>
+    <string name="learner_our_open">Open our settings</string>
 </resources>

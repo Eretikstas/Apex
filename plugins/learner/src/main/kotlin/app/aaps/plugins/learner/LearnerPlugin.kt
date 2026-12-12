@@ -25,7 +25,10 @@ import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.wizard.DynamicCr
+import app.aaps.core.keys.IntKey as PrefIntKey
+import app.aaps.core.keys.KeysStrings
 import app.aaps.core.ui.compose.icons.IcStats
+import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.learner.aimi.AimiBasalRunner
 import app.aaps.plugins.learner.ui.LearnerComposeContent
 import dev.zacsweers.metro.AppScope
@@ -85,6 +88,50 @@ class LearnerPlugin(
     LearnerStringNonKey.entries, aapsLogger, rh, prefs, notificationManager
 ) {
 
+    /**
+     * Our settings in one place (user 12.12): all switches we added, so they need not be found all over AAPS. The same
+     * keys stay in the AutoISF settings too; the live AIMI basal and peak / DIA learners are switched on the learner
+     * screen itself (with their confirm and journal).
+     */
+    override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
+        key = "learner_our_settings",
+        titleResId = R.string.learner_our_settings,
+        items = listOf(
+            PreferenceSubScreenDef(
+                key = "learner_our_protections",
+                title = KeysStrings.pref_title_autoisf_aimi_protections,
+                items = listOf(
+                    BooleanKey.ApsAutoIsfCalmAfterLow,
+                    BooleanKey.ApsAutoIsfCalmAfterMeal,
+                    PrefIntKey.ApsAutoIsfCalmAfterMealMinutes,
+                    BooleanKey.ApsAutoIsfStackingBrake,
+                    BooleanKey.ApsAutoIsfBasalStackCap,
+                    BooleanKey.ApsAutoIsfSoftMaxDelta,
+                )
+            ),
+            PreferenceSubScreenDef(
+                key = "learner_our_cr",
+                titleResId = R.string.learner_our_cr,
+                items = listOf(BooleanKey.ApsAutoIsfDynamicCr, BooleanKey.ApsAutoIsfDynamicCrStronger)
+            ),
+            PreferenceSubScreenDef(
+                key = "learner_our_night_growth",
+                title = KeysStrings.pref_title_autoisf_night_growth,
+                items = listOf(
+                    BooleanKey.ApsAutoIsfNightGrowth,
+                    PrefIntKey.ApsAutoIsfNightGrowthAge,
+                    PrefIntKey.ApsAutoIsfNightGrowthStart,
+                    PrefIntKey.ApsAutoIsfNightGrowthEnd,
+                    DoubleKey.ApsAutoIsfNightGrowthMaxIobExtra,
+                )
+            ),
+        ),
+        icon = IcStats
+    )
+
+    /** One of our switches and whether it is on, for the overview card of the learner screen. */
+    data class OurSwitch(val name: Int, val on: Boolean)
+
     data class Status(
         val lastCardAt: Long = 0L,
         val nextCardAt: Long = 0L,
@@ -119,6 +166,8 @@ class LearnerPlugin(
         /** Dynamic CR: the CR multiplier of each part of the day (null: not learned yet), and whether the loop uses it. */
         val crLive: Map<CrSlot, Double>? = null,
         val crLiveOn: Boolean = false,
+        /** Our switches and their state (the "our settings" card). */
+        val ours: List<OurSwitch> = emptyList(),
         /** How often each AIMI protection acted in the last 7 days, and lows after. Report only. */
         val guards: List<GuardStat> = emptyList(),
         /** Self-check (user 12.12), report only: protection and boost in one run (should be 0), prediction error,
@@ -845,6 +894,9 @@ class LearnerPlugin(
     /** A line for the "why" of the overview (one learner line at a time). */
     private fun note(text: String, now: Long, keepMs: Long) = loopNotes.put(LoopNote(NOTE_SOURCE, text, now, now + keepMs))
 
+    /** The screen calls this when it opens, so switches changed in the settings show at once. */
+    fun refreshStatus() = refresh()
+
     private fun refresh(message: String = "") {
         val last = store.lastCardAt
         // A proposal not answered by the next card is old: the numbers it was made from have moved on.
@@ -878,6 +930,18 @@ class LearnerPlugin(
             crProposal = store.crProposal,
             crLive = DynamicCr.learned(prefs)?.let { h -> CrSlot.entries.associateWith { h.multipliers[it.fromHour % 24] } },
             crLiveOn = prefs.get(BooleanKey.ApsAutoIsfDynamicCr),
+            ours = listOf(
+                OurSwitch(R.string.learner_our_calm_low, prefs.get(BooleanKey.ApsAutoIsfCalmAfterLow)),
+                OurSwitch(R.string.learner_our_calm_meal, prefs.get(BooleanKey.ApsAutoIsfCalmAfterMeal)),
+                OurSwitch(R.string.learner_our_stacking, prefs.get(BooleanKey.ApsAutoIsfStackingBrake)),
+                OurSwitch(R.string.learner_our_basal_stop, prefs.get(BooleanKey.ApsAutoIsfBasalStackCap)),
+                OurSwitch(R.string.learner_our_soft_delta, prefs.get(BooleanKey.ApsAutoIsfSoftMaxDelta)),
+                OurSwitch(R.string.learner_our_ngr, prefs.get(BooleanKey.ApsAutoIsfNightGrowth)),
+                OurSwitch(R.string.learner_our_dyn_cr, prefs.get(BooleanKey.ApsAutoIsfDynamicCr)),
+                OurSwitch(R.string.learner_our_dyn_cr_stronger, prefs.get(BooleanKey.ApsAutoIsfDynamicCrStronger)),
+                OurSwitch(R.string.learner_our_aimi_basal, prefs.get(BooleanKey.LearnerAimiBasal)),
+                OurSwitch(R.string.learner_our_peak_dia, prefs.get(BooleanKey.LearnerAimiPeakDia)),
+            ),
             guards = guards,
             conflicts = conflicts,
             prediction = prediction,
