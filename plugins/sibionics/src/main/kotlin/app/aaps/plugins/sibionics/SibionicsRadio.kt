@@ -25,7 +25,8 @@ import tk.glucodata.drivers.sibionics.SibionicsConstants
 import tk.glucodata.drivers.sibionics.SibionicsProtocol
 
 /** A transmitter seen while searching. */
-internal data class SibionicsFoundDevice(val name: String, val address: String, val rssi: Int)
+/** A device found by the search. [sibionics] is false for other devices, shown only with "show all devices". */
+internal data class SibionicsFoundDevice(val name: String, val address: String, val rssi: Int, val sibionics: Boolean = true)
 
 /**
  * The Android Bluetooth side of one sensor: GATT link, notifications, writes, reconnects and the search for the
@@ -78,8 +79,12 @@ internal class SibionicsRadio(
 
     fun stop() = handler.post { stopOnThread() }
 
-    /** Look for Sibionics 2 transmitters around; each one is reported once. Stops by itself after [durationMs]. */
-    fun scan(durationMs: Long, onFound: (SibionicsFoundDevice) -> Unit, onDone: () -> Unit) = handler.post {
+    /**
+     * Look for Sibionics 2 transmitters around; each one is reported once. Stops by itself after [durationMs]. With
+     * [showAll] every device around is reported too (marked not Sibionics), to see whether the sensor is on the air at
+     * all and under which name.
+     */
+    fun scan(durationMs: Long, showAll: Boolean = false, onFound: (SibionicsFoundDevice) -> Unit, onDone: () -> Unit) = handler.post {
         finishScanOnThread()
         val scanner = adapter?.bluetoothLeScanner
         if (!hasPermissions() || scanner == null) {
@@ -91,9 +96,18 @@ internal class SibionicsRadio(
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 val name = result.scanRecord?.deviceName ?: runCatching { result.device.name }.getOrNull()
-                if (!SibionicsIdentityParser.isSibionics2Transmitter(name)) return
-                val found = SibionicsFoundDevice(SibionicsConstants.normalizeBleName(name), result.device.address, result.rssi)
-                handler.post { if (seen.add(found.address)) onFound(found) }
+                val sibionics = SibionicsIdentityParser.isSibionics2Transmitter(name)
+                if (!sibionics && !showAll) return
+                val found = SibionicsFoundDevice(
+                    if (sibionics) SibionicsConstants.normalizeBleName(name) else name.orEmpty().trim(),
+                    result.device.address, result.rssi, sibionics
+                )
+                handler.post {
+                    if (seen.add(found.address)) {
+                        if (showAll) aapsLogger.debug(LTag.BGSOURCE, "Sibionics: seen '${found.name}' ${found.address} ${found.rssi} dBm sibionics=$sibionics")
+                        onFound(found)
+                    }
+                }
             }
         }
         scanCallback = callback

@@ -172,15 +172,16 @@ class SibionicsPlugin(
         return true
     }
 
-    /** Search for transmitters around for 20 s. */
-    fun scan() {
+    /** Search for transmitters around for 20 s; with [showAll] every device around is listed too. */
+    fun scan(showAll: Boolean = false) {
         _found.value = emptyList()
         _scanning.value = true
-        radio.scan(SCAN_MS, onFound = { device -> _found.value = (_found.value + device).sortedByDescending { it.rssi } }, onDone = { _scanning.value = false })
+        radio.scan(SCAN_MS, showAll, onFound = { device -> _found.value = (_found.value + device).sortedByDescending { it.rssi } }, onDone = { _scanning.value = false })
     }
 
     /** Use [device] as the sensor's transmitter and start reading it. */
     internal fun choose(device: SibionicsFoundDevice) {
+        if (!device.sibionics) return
         store.address = device.address
         store.bleName = device.name
         _found.value = emptyList()

@@ -32,4 +32,8 @@
     <string name="sibionics_forget">Forget sensor</string>
     <string name="sibionics_forget_confirm">Forget this sensor? The link stops and its saved state is removed. The values already in AAPS stay.</string>
     <string name="sibionics_cancel">Cancel</string>
+    <string name="sibionics_show_all">Show all devices around (to check)</string>
+    <string name="sibionics_other_device" comment="%1$s=Bluetooth name, %2$s=address, %3$d=signal in dBm">%1$s · %2$s (%3$d dBm), not a Sibionics 2 name</string>
+    <string name="sibionics_no_name">(no name)</string>
+    <string name="sibionics_not_seen_hint">No Sibionics sensor on the air. A sensor talks to one app at a time: while JugglucoNG (or the Sibionics app) is connected to it, other apps do not see it. Check also the "Nearby devices" permission.</string>
 </resources>

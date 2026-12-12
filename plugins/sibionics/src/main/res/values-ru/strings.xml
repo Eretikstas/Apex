@@ -32,4 +32,8 @@
     <string name="sibionics_forget">Забыть сенсор</string>
     <string name="sibionics_forget_confirm">Забыть этот сенсор? Связь остановится, его сохранённое состояние удалится. Значения в AAPS останутся.</string>
     <string name="sibionics_cancel">Отмена</string>
+    <string name="sibionics_show_all">Показать все устройства рядом (для проверки)</string>
+    <string name="sibionics_other_device">%1$s · %2$s (%3$d дБм), не имя Sibionics 2</string>
+    <string name="sibionics_no_name">(без имени)</string>
+    <string name="sibionics_not_seen_hint">Сенсора Sibionics в эфире нет. Сенсор работает с одним приложением: пока к нему подключён JugglucoNG (или приложение Sibionics), другие его не видят. Проверьте и разрешение «Устройства поблизости».</string>
 </resources>

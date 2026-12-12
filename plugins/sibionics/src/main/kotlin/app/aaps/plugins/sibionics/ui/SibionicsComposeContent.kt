@@ -41,6 +41,9 @@ import app.aaps.plugins.sibionics.SibionicsFoundDevice
 import app.aaps.plugins.sibionics.SibionicsPlugin
 import app.aaps.plugins.sibionics.SibionicsSession
 import java.util.Locale
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
 
 /** Screen of the native Sibionics source: sensor code, transmitter search, link state, last value. */
 class SibionicsComposeContent(private val plugin: SibionicsPlugin) : ComposablePluginContent {
@@ -70,7 +73,7 @@ private fun SibionicsScreen(plugin: SibionicsPlugin) {
         status = status, found = found, scanning = scanning, initialCode = plugin.sensorCode(),
         hasPermission = plugin.hasBluetoothPermission(),
         formatGlucose = plugin::formatGlucose, formatTime = plugin::formatTime,
-        onSetCode = plugin::setSensorCode, onScan = plugin::scan, onChoose = plugin::choose, onForget = plugin::forget
+        onSetCode = plugin::setSensorCode, onScan = { all -> plugin.scan(all) }, onChoose = plugin::choose, onForget = plugin::forget
     )
 }
 
@@ -85,7 +88,7 @@ internal fun SibionicsScreenContent(
     formatGlucose: (Double?) -> String,
     formatTime: (Long) -> String,
     onSetCode: (String) -> Boolean,
-    onScan: () -> Unit,
+    onScan: (Boolean) -> Unit,
     onChoose: (SibionicsFoundDevice) -> Unit,
     onForget: () -> Unit
 ) {
@@ -93,6 +96,7 @@ internal fun SibionicsScreenContent(
     var codeError by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
     var confirmForget by remember { mutableStateOf(false) }
+    var showAll by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
     Column(
@@ -146,15 +150,26 @@ internal fun SibionicsScreenContent(
 
         if (status.bleName.isEmpty()) {
             Text(stringResource(R.string.sibionics_step_search), style = MaterialTheme.typography.titleMedium)
-            Button(onClick = onScan, enabled = !scanning, modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.sibionics_show_all), modifier = Modifier.weight(1f))
+                Switch(checked = showAll, onCheckedChange = { showAll = it }, enabled = !scanning)
+            }
+            Button(onClick = { onScan(showAll) }, enabled = !scanning, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(if (scanning) R.string.sibionics_searching else R.string.sibionics_search))
             }
-            found.forEach { device ->
+            if (!scanning && showAll && found.none { it.sibionics }) Text(stringResource(R.string.sibionics_not_seen_hint), style = MaterialTheme.typography.bodySmall)
+            found.filter { it.sibionics }.forEach { device ->
                 Card(modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onChoose(device) }) {
                     Text(stringResource(R.string.sibionics_found_device, device.name, device.rssi), modifier = Modifier.padding(AapsSpacing.large))
                 }
+            }
+            found.filter { !it.sibionics }.forEach { device ->
+                Text(
+                    stringResource(R.string.sibionics_other_device, device.name.ifEmpty { stringResource(R.string.sibionics_no_name) }, device.address, device.rssi),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         } else {
             Card(modifier = Modifier.fillMaxWidth()) {
