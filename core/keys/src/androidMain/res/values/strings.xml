@@ -454,6 +454,10 @@
     <string name="pref_title_learner_aimi_basal_max">AIMI basal learner: highest multiplier</string>
     <string name="pref_title_learner_aimi_peak_dia">AIMI peak and DIA learner (live)</string>
     <string name="pref_summary_learner_aimi_peak_dia">The learned insulin peak and DIA go into the profile by themselves, at most once a day, when they moved 1 min (peak) or 0.1 h (DIA).</string>
+    <string name="pref_title_autoisf_dynamic_cr">Dynamic CR (learner, by part of the day)</string>
+    <string name="pref_summary_autoisf_dynamic_cr">The loop and the bolus wizard use the CR the learner found from clean meals in this part of the day (morning, day, evening, night). At most 15 % from the profile CR, changed by at most 5 % every 3 days. Off: the learner only shows what the CR would be.</string>
+    <string name="pref_title_autoisf_dynamic_cr_stronger">Dynamic CR may get stronger</string>
+    <string name="pref_summary_autoisf_dynamic_cr_stronger">Also a smaller CR (more insulin for the same carbs), never in the 45 min after a low. Off: the dynamic CR only gets weaker. More insulin: off by default.</string>
     <string name="pref_title_autoisf_soft_max_delta">Fast rise: cut SMB instead of stopping it</string>
     <string name="pref_summary_autoisf_soft_max_delta" formatted="false">When glucose rises more than 20 % in 5 min, SMB is not stopped: under 5.0 mmol/L it is cut to half, from 5.0 it is not cut. The stop for a predicted low stays.</string>
     <string name="pref_title_autoisf_night_growth">Night growth support (AIMI NGR)</string>

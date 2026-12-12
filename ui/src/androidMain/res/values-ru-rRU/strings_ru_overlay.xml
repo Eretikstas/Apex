@@ -10,4 +10,5 @@
     <string name="overview_autoisf_pin">Показывать это значение, когда плашка свёрнута</string>
     <string name="overview_autoisf_unpin">Не показывать это значение, когда плашка свёрнута</string>
     <string name="graph_inspect_raw_value">(сырое %1$s)</string>
+    <string name="overview_dynamic_cr_label">Углеводный коэффициент: профиль и сейчас</string>
 </resources>

@@ -108,6 +108,8 @@ autoisf_basal_stack_cap|BooleanKey|true
 autoisf_calm_after_low|BooleanKey|true
 autoisf_calm_after_meal_minutes|IntKey|true
 autoisf_calm_after_meal|BooleanKey|true
+autoisf_dynamic_cr_stronger|BooleanKey|true
+autoisf_dynamic_cr|BooleanKey|true
 autoisf_night_growth_age|IntKey|true
 autoisf_night_growth_end|IntKey|true
 autoisf_night_growth_max_iob_extra|DoubleKey|true
@@ -199,6 +201,9 @@ diaconn_g8_logneedlechange|DiaconnBooleanKey|true
 diaconn_g8_logtubechange|DiaconnBooleanKey|true
 diagonn_g8_address|DiaconnStringNonKey|true
 dura_ISF_weight|DoubleKey|true
+dynamic_cr_at|LongNonKey|false
+dynamic_cr_multiplier|DoubleNonKey|true
+dynamic_cr_preview|DoubleNonKey|true
 dynisf_adjust_sensitivity|BooleanKey|true
 eat_reminder|StringNonKey|false
 email_for_crash_report|StringKey|true
@@ -314,6 +319,8 @@ learner_aimi_basal_multiplier|DoubleNonKey|true
 learner_aimi_basal_state|LearnerStringNonKey|false
 learner_aimi_basal|BooleanKey|true
 learner_aimi_peak_dia|BooleanKey|true
+learner_cr_live_at|LongNonKey|false
+learner_cr_live|StringNonKey|true
 learner_quick_launch_added|LearnerStringNonKey|false
 learner_state|LearnerStringNonKey|false
 lgsThreshold|UnitDoubleKey|true

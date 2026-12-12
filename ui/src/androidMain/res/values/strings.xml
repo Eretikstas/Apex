@@ -417,4 +417,7 @@
     <string name="ring_limited" comment="%1$.2f=micro bolus the loop wanted, %2$.2f=what the limit allowed">A limit cut the SMB from %1$.2f U to %2$.2f U.</string>
     <string name="ring_eventual" comment="%1$s=glucose with unit">Expected at the end: %1$s</string>
     <string name="ring_decided_at" comment="%1$s=time of the decision">Decision at %1$s</string>
+    <string name="overview_dynamic_cr_label">Carb ratio: profile and now</string>
+    <string name="overview_dynamic_cr_live" comment="Wheat badge in the AutoISF chip, dynamic CR on. %1$s = profile CR, %2$s = CR in use now. Example: 10.0→11.0">%1$s→%2$s</string>
+    <string name="overview_dynamic_cr_preview" comment="Wheat badge, dynamic CR off: %1$s = profile CR in use, %2$s = what the dynamic CR would be. Example: 10.0 (11.0)">%1$s (%2$s)</string>
 </resources>

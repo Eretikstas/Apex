@@ -24,17 +24,17 @@ class CrCardEngineTest {
     fun `real CR is carbs over the insulin above the basal`() {
         val card = CrCardEngine.card(days(5, meals(30.0, 1.5)), basal, DoubleArray(24) { 20.0 }, isf)
         assertThat(card.used).isEqualTo(15)
-        card.groups.forEach { assertThat(it.realCr!!).isWithin(1e-6).of(20.0) }
+        card.groups.filter { it.meals > 0 }.forEach { assertThat(it.realCr!!).isWithin(1e-6).of(20.0) }
         assertThat(card.proposal).isNull()
     }
 
     @Test
     fun `a CR too big gets 10 percent smaller, a CR too small 10 percent bigger`() {
         val tooBig = CrCardEngine.card(days(5, meals(30.0, 1.5)), basal, DoubleArray(24) { 25.0 }, isf)
-        assertThat(tooBig.groups.all { it.factor == 0.9 }).isTrue()
+        assertThat(tooBig.groups.filter { it.meals > 0 }.all { it.factor == 0.9 }).isTrue()
         assertThat(CrCardEngine.changes(CrSlot.MORNING, DoubleArray(24) { 25.0 }, 0.9).map { it.to }).containsExactly(22.5, 22.5, 22.5, 22.5, 22.5)
         val tooSmall = CrCardEngine.card(days(5, meals(30.0, 1.0)), basal, DoubleArray(24) { 20.0 }, isf)
-        assertThat(tooSmall.groups.all { it.factor == 1.1 }).isTrue()
+        assertThat(tooSmall.groups.filter { it.meals > 0 }.all { it.factor == 1.1 }).isTrue()
     }
 
     @Test
@@ -140,7 +140,7 @@ class CrCardEngineTest {
         // sees the change (drift) and proposes nothing until the new CR is judged on its own.
         val steps = days(6) { k, s -> meals(30.0, 1.5)(k, s).copy(icG = if (k < 3 * 288) 30.0 else 20.0, isfMgdl = isf, profileBasalU = 0.3) }
         val card = CrCardEngine.card(steps, basal, DoubleArray(24) { 20.0 }, isf)
-        card.groups.forEach {
+        card.groups.filter { it.meals > 0 }.forEach {
             assertThat(it.check.profileChanged).isTrue()
             assertThat(it.check.drift).isTrue()
             assertThat(it.factor).isEqualTo(1.0)

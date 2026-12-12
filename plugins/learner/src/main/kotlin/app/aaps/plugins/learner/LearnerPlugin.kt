@@ -20,9 +20,11 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.DoubleKey
+import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.objects.wizard.DynamicCr
 import app.aaps.core.ui.compose.icons.IcStats
 import app.aaps.plugins.learner.aimi.AimiBasalRunner
 import app.aaps.plugins.learner.ui.LearnerComposeContent
@@ -114,6 +116,9 @@ class LearnerPlugin(
         /** The CR card: real CR by part of the day (report), and a waiting proposal. */
         val cr: CrCard? = null,
         val crProposal: CrProposal? = null,
+        /** Dynamic CR: the CR multiplier of each part of the day (null: not learned yet), and whether the loop uses it. */
+        val crLive: Map<CrSlot, Double>? = null,
+        val crLiveOn: Boolean = false,
         /** How often each AIMI protection acted in the last 7 days, and lows after. Report only. */
         val guards: List<GuardStat> = emptyList(),
         /** Self-check (user 12.12), report only: protection and boost in one run (should be 0), prediction error,
@@ -234,6 +239,10 @@ class LearnerPlugin(
             crCard.proposal?.let { g -> CrProposal(crName, now, g.slot, CrCardEngine.changes(g.slot, ic, g.factor), g.meals, g.realCr ?: 0.0, g.usedCr) }
         }
         aapsLogger.debug(LTag.APS, "Learner: CR card ${crResult?.second}")
+        // Dynamic CR (user 12.12): the multipliers by part of the day, also with the switch off (then only shown).
+        crResult?.let { (_, crCard, ic) -> runCatching { updateDynamicCr(crCard, ic, now) }.onFailure { aapsLogger.error(LTag.APS, "Learner: dynamic CR failed", it) } }
+        // The live dynamic CR already changes the CR in the loop and the wizard: a CR proposal on top would count twice.
+        val liveCr = prefs.get(BooleanKey.ApsAutoIsfDynamicCr)
         // One change at a time: the basal first; nothing new while the last applied change is still judged
         // (a basal, dura or CR change, and also a percentage change: one pause for all of them).
         val judging = store.lastAppliedAt > 0 && now - store.lastAppliedAt < CARD_EVERY_MS - 2 * 3_600_000L ||
@@ -259,12 +268,14 @@ class LearnerPlugin(
                 notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_notice_dura), level = NotificationLevel.INFO)
             }
 
-            crProposal != null          -> {
+            crProposal != null && !liveCr -> {
                 store.crProposal = crProposal
                 notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_notice_cr), level = NotificationLevel.INFO)
             }
 
             card.changes.isNotEmpty()   -> note(rh.gs(R.string.learner_why_basal_live), now, NOTE_LONG_MS)
+
+            crProposal != null          -> note(rh.gs(R.string.learner_why_cr_live), now, NOTE_LONG_MS)
 
             else                        -> note(rh.gs(R.string.learner_why_no_change), now, NOTE_SHORT_MS)
         }
@@ -438,7 +449,7 @@ class LearnerPlugin(
                             val from = f.substringAfter('=').toDoubleOrNull() ?: return@mapNotNull null
                             BasalChange(h, to, from)
                         }
-                        val slot = CrSlot.entries.firstOrNull { s -> back.firstOrNull()?.hour?.let { it >= s.fromHour && it < s.toHour } == true } ?: CrSlot.DAY
+                        val slot = back.firstOrNull()?.hour?.let { CrSlot.of(it) } ?: CrSlot.DAY
                         store.crProposal = CrProposal(entry.profileName, now, slot, back, 0, 0.0, 0.0)
                         applyCr()
                         store.journal.lastOrNull()?.let { it.kind == JournalKind.CR && it.at >= now } == true
@@ -584,6 +595,55 @@ class LearnerPlugin(
         val ic = hourly(single.ic)
         val card = CrCardEngine.card(steps, DoubleArray(24) { basal[it] * pct }, DoubleArray(24) { ic[it] / pct }, profile.getIsfMgdl("Learner"))
         return Triple(name, card, ic)
+    }
+
+    /**
+     * "Перенести в профиль" under the hour table (user 12.12): the learned hours become a basal proposal, which the
+     * user then puts into the profile with "Внести" (with its confirm dialog and the journal undo). Not while the live
+     * AIMI basal learner is on (it already scales the basal: the change would count twice).
+     */
+    fun transferHours() {
+        scope.launch {
+            try {
+                if (prefs.get(BooleanKey.LearnerAimiBasal)) return@launch finish(rh.gs(R.string.learner_why_basal_live))
+                val name = profileFunction.getOriginalProfileName()
+                val recent = history.steps(dateUtil.now(), BasalCardEngine.LOW_DAYS)
+                val changes = BasalCardEngine.transfer(store.lastHours) { h -> BasalCardEngine.lowsNear(recent, h) > BasalCardEngine.LOW_MAX }
+                if (changes.isEmpty()) return@launch finish(rh.gs(R.string.learner_transfer_nothing))
+                store.proposal = BasalProposal(name, dateUtil.now(), changes)
+                store.duraProposal = null
+                store.crProposal = null
+                finish(rh.gs(R.string.learner_transfer_ready))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                aapsLogger.error(LTag.APS, "Learner: transfer of the hours failed", e)
+                finish(rh.gs(R.string.learner_profile_invalid, e.message.orEmpty()))
+            }
+        }
+    }
+
+    /**
+     * Writes the dynamic CR multipliers (`DynamicCr`) from the CR card. [ic] is the profile CR per hour at 100 %; the
+     * loop uses it with the running percentage, so the base is ic / percentage.
+     */
+    private suspend fun updateDynamicCr(card: CrCard, ic: DoubleArray, now: Long) {
+        val pct = (profileFunction.getRequestedProfile()?.percentage ?: 100).coerceAtLeast(1) / 100.0
+        val base = DoubleArray(24) { ic[it] / pct }
+        val update = DynamicCrEngine.update(
+            previous = DynamicCr.learned(prefs),
+            groups = card.groups,
+            baseCr = base,
+            changedAt = store.crLiveChangedAt,
+            now = now,
+            allowStronger = prefs.get(BooleanKey.ApsAutoIsfDynamicCrStronger)
+        )
+        prefs.put(StringNonKey.LearnerCrLive, DynamicCr.encode(update.hourly))
+        prefs.put(LongNonKey.LearnerCrLiveAt, now)
+        if (update.moved) {
+            store.crLiveChangedAt = now
+            aapsLogger.debug(LTag.APS, "Learner: dynamic CR moved: ${DynamicCr.encode(update.hourly)}")
+        }
     }
 
     /** The screen's +/- for the highest AIMI basal multiplier: 0.1 a step, inside the key's 1.0-2.5. */
@@ -816,6 +876,8 @@ class LearnerPlugin(
             highs = highs,
             cr = cr,
             crProposal = store.crProposal,
+            crLive = DynamicCr.learned(prefs)?.let { h -> CrSlot.entries.associateWith { h.multipliers[it.fromHour % 24] } },
+            crLiveOn = prefs.get(BooleanKey.ApsAutoIsfDynamicCr),
             guards = guards,
             conflicts = conflicts,
             prediction = prediction,

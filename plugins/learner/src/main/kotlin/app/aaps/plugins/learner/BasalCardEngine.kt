@@ -1,5 +1,6 @@
 package app.aaps.plugins.learner
 
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.roundToLong
 
@@ -156,12 +157,29 @@ class BasalCardEngine(
         return needs
     }
 
-    private fun lowsNear(steps: List<LearnerStep>, h: Int): Int = steps.count {
-        val dh = minOf((it.hour - h + 24) % 24, (h - it.hour + 24) % 24)
-        dh <= 2 && (it.bgMgdl ?: 200.0) < 70.0
-    }
-
     companion object {
+
+        /** Five minute readings under 3.9 within 2 h of hour [h] in [steps]. */
+        internal fun lowsNear(steps: List<LearnerStep>, h: Int): Int = steps.count {
+            val dh = minOf((it.hour - h + 24) % 24, (h - it.hour + 24) % 24)
+            dh <= 2 && (it.bgMgdl ?: 200.0) < 70.0
+        }
+
+        /**
+         * The user's "transfer to the profile" of the hour table (user 12.12): every hour with a need (measured or
+         * estimate) goes to the need, at most [MAX_STEP] a tap, rounded to 0.01 U/h. A raise is left out where
+         * [raiseBlocked] says lows were near (the same rule as the card). Nothing else of the card rules: the user decides.
+         */
+        fun transfer(hours: List<HourResult>, raiseBlocked: (Int) -> Boolean): List<BasalChange> = hours.mapNotNull { r ->
+            val need = r.need ?: return@mapNotNull null
+            if (r.source == HourSource.NONE || r.profile <= 0.0 || !need.isFinite()) return@mapNotNull null
+            val nv = round2(need.coerceIn(r.profile * (1 - MAX_STEP), r.profile * (1 + MAX_STEP)))
+            when {
+                abs(nv - r.profile) < 0.01 -> null
+                nv > r.profile && raiseBlocked(r.hour) -> null
+                else                                   -> BasalChange(r.hour, r.profile, nv)
+            }
+        }
 
         const val STEPS_PER_DAY = 288
         const val NEED_DAYS = 14

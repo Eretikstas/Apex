@@ -96,8 +96,17 @@ data class AutoIsfFactorsUiState(
     val expanded: Boolean = false,
     val apsPluginClassName: String? = null,
     /** AutoISF fork: the AutoISF version of the last loop run, for the line under the values. Empty when not known. */
-    val version: String = ""
+    val version: String = "",
+    /** Our addition (dynamic CR): the profile CR and the CR of now, for the wheat badge. Null when not known. */
+    val cr: CrBadge? = null
 )
+
+/**
+ * Our addition (docs/OUR_CHANGES.md, dynamic CR): the wheat badge. [profile] is the CR of the profile, [now] the CR the
+ * loop and the wizard use now. [live] false: the dynamic CR is off and [now] is only what it would be.
+ */
+@Immutable
+data class CrBadge(val profile: String, val now: String, val live: Boolean, val tone: AutoIsfTone)
 
 /**
  * AutoISF fork: the AutoISF values of the last loop run in a chip over the whole width, under the BG and
@@ -152,6 +161,7 @@ fun AutoIsfChip(
                     tint = ElementType.SENSITIVITY.color(),
                     modifier = Modifier.size(AapsSpacing.chipIconSize)
                 )
+                state.cr?.let { CrBadgeView(it) }
                 // No "AutoISF" title here: with three or four pinned values it took the room of the last one,
                 // which was then cut off. The name and the version are in the line under the open values.
                 Row(
@@ -215,6 +225,75 @@ fun AutoIsfChip(
 }
 
 private const val GRID_COLUMNS = 3
+
+/** The wheat badge: profile CR -> CR now (yellow while the dynamic CR is on, grey and in brackets when only shown). */
+@Composable
+private fun CrBadgeView(badge: CrBadge) {
+    val label = stringResource(UiStrings.overview_dynamic_cr_label)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = AapsSpacing.small)) {
+        Icon(
+            imageVector = IcWheat,
+            contentDescription = label,
+            tint = if (badge.live) WHEAT_YELLOW else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(AapsSpacing.chipIconSize)
+        )
+        Text(
+            text = when {
+                badge.profile == badge.now -> badge.profile
+                badge.live                 -> stringResource(UiStrings.overview_dynamic_cr_live, badge.profile, badge.now)
+                else                       -> stringResource(UiStrings.overview_dynamic_cr_preview, badge.profile, badge.now)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (badge.live) toneColor(badge.tone) else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(start = AapsSpacing.extraSmall)
+        )
+    }
+}
+
+/** Wheat yellow, the same in light and dark: the badge is a symbol, like the colors of the sensitivity chip. */
+private val WHEAT_YELLOW = Color(0xFFE0B000)
+
+/** An ear of wheat: a stem and three pairs of grains, drawn as lines so it can be tinted. */
+private val IcWheat: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "IcWheat",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            // Stem
+            moveTo(12f, 22f)
+            lineTo(12f, 6f)
+            // Top grain
+            moveTo(12f, 6f)
+            quadTo(10f, 4f, 12f, 2f)
+            quadTo(14f, 4f, 12f, 6f)
+            // Grain pairs
+            moveTo(12f, 10f)
+            quadTo(8f, 10f, 7f, 6.5f)
+            moveTo(12f, 10f)
+            quadTo(16f, 10f, 17f, 6.5f)
+            moveTo(12f, 14f)
+            quadTo(8f, 14f, 7f, 10.5f)
+            moveTo(12f, 14f)
+            quadTo(16f, 14f, 17f, 10.5f)
+            moveTo(12f, 18f)
+            quadTo(8f, 18f, 7f, 14.5f)
+            moveTo(12f, 18f)
+            quadTo(16f, 18f, 17f, 14.5f)
+        }
+    }.build()
+}
 
 /** One value in the open chip: name and value, right-aligned, with a pin that shows whether it is pinned. */
 @OptIn(ExperimentalFoundationApi::class)

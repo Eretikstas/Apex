@@ -15,6 +15,10 @@
     <string name="learner_confirm_title">Изменить профиль «%1$s»?</string>
     <string name="learner_confirm_text" formatted="false">Профиль меняется на месте (то же имя) и включается на 100 %. Помпа получит новый базал.</string>
     <string name="learner_no_proposal">Предложений сейчас нет.</string>
+    <string name="learner_transfer">Перенести в профиль</string>
+    <string name="learner_transfer_rule">Каждый час идёт к выученной потребности, не больше 20 % за раз. Повышение не делается, где рядом были гипо. Сначала увидишь часы и внесёшь их в профиль кнопкой «Внести».</string>
+    <string name="learner_transfer_nothing">Переносить нечего: выученные часы совпадают с профилем, или повышение запрещено из-за гипо рядом с этим часом.</string>
+    <string name="learner_transfer_ready">Часы стали предложением (вверху): проверь их и нажми «Внести».</string>
     <string name="learner_hours_title">Что измерила последняя проверка (профиль / потребность)</string>
     <string name="learner_hour">%1$02d:00</string>
     <string name="learner_rate">%1$.2f</string>
@@ -33,6 +37,7 @@
     <string name="learner_why_applied">Ученик: базал изменён (%1$d ч). Оценка — следующие 3–4 дня.</string>
     <string name="learner_why_judging">Ученик: идёт оценка последнего внесённого изменения (3–4 дня). Новых предложений до её конца нет.</string>
     <string name="learner_why_basal_live">Ученик: карточка базала видит изменение, но включён живой ученик базала AIMI, он уже меняет базал. Пока он включён, предложения по базалу нет.</string>
+    <string name="learner_why_cr_live">Ученик: карточка CR видит изменение, но включён динамический CR, он уже меняет CR. Пока он включён, предложения по CR нет.</string>
     <string name="learner_notice_dura">Ученик: готово предложение по весу AutoISF dura. Откройте «Ученик».</string>
     <string name="learner_why_dura_proposal">Ученик: предложение dura %1$.2f → %2$.2f ждёт вашего ответа.</string>
     <string name="learner_why_dura_applied">Ученик: dura изменён %1$.2f → %2$.2f. Оценка — следующие 3–4 дня.</string>
@@ -151,6 +156,7 @@
     <string name="learner_cr_slot_morning">Утро 06–11</string>
     <string name="learner_cr_slot_day">День 11–17</string>
     <string name="learner_cr_slot_evening">Вечер 17–22</string>
+    <string name="learner_cr_slot_night">Ночь 22–6</string>
     <string name="learner_cr_row">%1$s: настоящий CR %2$.1f, в работе %3$.1f (%4$d приёмов, %5$d кончились низкой)</string>
     <string name="learner_cr_row_few">%1$s: всего %2$d чистых приёмов, в работе %3$.1f</string>
     <string name="learner_cr_used">Взято приёмов: %1$d.</string>
@@ -164,6 +170,10 @@
     <string name="learner_cr_skip_cannula">старый или новый катетер</string>
     <string name="learner_cr_skip_no_measure">мало инсулина для замера</string>
     <string name="learner_cr_skip_no_profile">профиль того времени неизвестен</string>
+    <string name="learner_cr_live_on">Динамический CR: включён, его берут петля и калькулятор болюса</string>
+    <string name="learner_cr_live_off">Динамический CR: выключен, только показ (переключатель в настройках AutoISF)</string>
+    <string name="learner_cr_live_none">Ещё не выучен: карточка CR считается раз в сутки.</string>
+    <string name="learner_cr_live_row">%1$s: CR ×%2$.2f (%3$+.0f %%)</string>
     <string name="learner_cr_rule" formatted="false">Настоящий CR = углеводы / нужный инсулин за 4 ч после еды (инсулин сверх базала плюс то, что просит глюкоза в конце). Углеводы на гипо после еды считаются съеденными, поэтому еда, кончившаяся низкой, говорит «инсулина было много». Не берётся: другая еда за 3 ч до или во время, гипо за 2 ч до, пропуски, катетер. Шаг 10 %, от 4 приёмов и разницы от 10 %. Меньший CR (больше инсулина) не предлагается, если 20 % приёмов и больше кончились низкой.</string>
     <string name="learner_cr_change">Предложение на %1$s: настоящий CR %2$.1f против %3$.1f (%4$d приёмов)</string>
     <string name="learner_cr_hour">%1$02d:00  CR %2$.1f → %3$.1f</string>

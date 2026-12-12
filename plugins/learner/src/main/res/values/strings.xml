@@ -15,6 +15,10 @@
     <string name="learner_confirm_title" comment="%1$s=profile name">Change %1$s?</string>
     <string name="learner_confirm_text" formatted="false">The profile is edited in place (same name) and switched to at 100 %. The pump gets the new basal.</string>
     <string name="learner_no_proposal">No proposal now.</string>
+    <string name="learner_transfer">Transfer to the profile</string>
+    <string name="learner_transfer_rule">Each hour goes to the learned need, at most 20 % at a time. A raise is left out where lows were near. You see the hours first and put them into the profile with "Apply".</string>
+    <string name="learner_transfer_nothing">Nothing to transfer: the learned hours are the same as the profile, or a raise is blocked by lows near the hour.</string>
+    <string name="learner_transfer_ready">The hours are a proposal now (at the top): check them and tap "Apply".</string>
     <string name="learner_hours_title">What the last check measured (profile / need)</string>
     <string name="learner_hour" comment="%1$02d=hour">%1$02d:00</string>
     <string name="learner_rate" comment="%1$.2f=basal U/h">%1$.2f</string>
@@ -33,6 +37,7 @@
     <string name="learner_why_applied" comment="%1$d = number of hours changed. Example: 3">Learner: basal of %1$d hours changed. It is judged over the next 3–4 days.</string>
     <string name="learner_why_judging">Learner: the last applied change is judged now (3–4 days). No new proposal until then.</string>
     <string name="learner_why_basal_live">Learner: the basal card sees a change, but the live AIMI basal learner is on and already changes the basal. No basal proposal while it is on.</string>
+    <string name="learner_why_cr_live">Learner: the CR card sees a change, but the dynamic CR is on and already changes the CR. No CR proposal while it is on.</string>
     <string name="learner_notice_dura">Learner: a proposal for the AutoISF weight dura is ready. Open the Learner to see it.</string>
     <string name="learner_why_dura_proposal" comment="%1$.2f=dura now, %2$.2f=dura proposed. Example: 0.50 -> 0.75">Learner: proposal dura %1$.2f → %2$.2f waits for your answer.</string>
     <string name="learner_why_dura_applied" comment="%1$.2f=old dura, %2$.2f=new dura">Learner: dura changed %1$.2f → %2$.2f. It is judged over the next 3–4 days.</string>
@@ -151,6 +156,7 @@
     <string name="learner_cr_slot_morning">Morning 06-11</string>
     <string name="learner_cr_slot_day">Day 11-17</string>
     <string name="learner_cr_slot_evening">Evening 17-22</string>
+    <string name="learner_cr_slot_night">Night 22-6</string>
     <string name="learner_cr_row" comment="%1$s=part of the day, %2$.1f=real CR g/U, %3$.1f=CR the loop used g/U, %4$d=clean meals, %5$d=meals that ended in a low">%1$s: real CR %2$.1f, used %3$.1f (%4$d meals, %5$d ended low)</string>
     <string name="learner_cr_row_few" comment="%1$s=part of the day, %2$d=clean meals, %3$.1f=CR used g/U">%1$s: only %2$d clean meals, used %3$.1f</string>
     <string name="learner_cr_used" comment="%1$d=meals used">%1$d meals used.</string>
@@ -164,6 +170,10 @@
     <string name="learner_cr_skip_cannula">old or new cannula</string>
     <string name="learner_cr_skip_no_measure">too little insulin to measure</string>
     <string name="learner_cr_skip_no_profile">profile of that time not known</string>
+    <string name="learner_cr_live_on">Dynamic CR: on, the loop and the bolus wizard use it</string>
+    <string name="learner_cr_live_off">Dynamic CR: off, only shown (switch in the AutoISF settings)</string>
+    <string name="learner_cr_live_none">Not learned yet: the CR card runs once a day.</string>
+    <string name="learner_cr_live_row" comment="%1$s=part of the day, %2$.2f=CR multiplier (1.05), %3$+.0f=change in percent (+5). Above 1 = weaker CR, less insulin">%1$s: CR x%2$.2f (%3$+.0f %%)</string>
     <string name="learner_cr_rule" formatted="false">Real CR = carbs / insulin needed in the 4 h after the meal (insulin above the basal, plus what the glucose at the end asks for). Hypo carbs eaten after count, so a meal that ended low says "too much insulin". Not used: another meal 3 h before or during, a low in the 2 h before, gaps, cannula. A change of 10 % at a time, from 4 meals and a difference of 10 %. A smaller CR (more insulin) is never proposed when 20 % or more of the meals ended low.</string>
     <string name="learner_cr_change" comment="%1$s=part of the day, %2$.1f=real CR, %3$.1f=used CR, %4$d=meals">Proposal for %1$s: real CR %2$.1f against %3$.1f (%4$d meals)</string>
     <string name="learner_cr_hour" comment="%1$d=hour, %2$.1f=old CR, %3$.1f=new CR. Example: 07:00 20.0 -> 22.0">%1$02d:00  CR %2$.1f → %3$.1f</string>

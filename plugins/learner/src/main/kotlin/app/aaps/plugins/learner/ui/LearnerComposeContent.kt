@@ -101,7 +101,8 @@ private fun LearnerScreen(plugin: LearnerPlugin) {
         onAcceptPct = plugin::acceptPct,
         onRefusePct = plugin::refusePct,
         onAcceptCr = plugin::acceptCr,
-        onRefuseCr = plugin::refuseCr
+        onRefuseCr = plugin::refuseCr,
+        onTransferHours = plugin::transferHours
     )
 }
 
@@ -121,7 +122,8 @@ internal fun LearnerScreenContent(
     onPeakDiaLive: (Boolean) -> Unit = {},
     onUndo: (JournalEntry) -> Unit = {},
     onAcceptCr: () -> Unit = {},
-    onRefuseCr: () -> Unit = {}
+    onRefuseCr: () -> Unit = {},
+    onTransferHours: () -> Unit = {}
 ) {
     val dateUtil = LocalDateUtil.current
     var confirm by remember { mutableStateOf(false) }
@@ -205,6 +207,9 @@ internal fun LearnerScreenContent(
                     )
                 }
             }
+            // The hours as a proposal for the profile (user 12.12): "Внести" then asks once more.
+            Text(stringResource(R.string.learner_transfer_rule), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = onTransferHours, enabled = !status.busy) { Text(stringResource(R.string.learner_transfer)) }
         }
     }
 }
@@ -468,6 +473,7 @@ private fun crSlotName(slot: CrSlot): Int = when (slot) {
     CrSlot.MORNING -> R.string.learner_cr_slot_morning
     CrSlot.DAY     -> R.string.learner_cr_slot_day
     CrSlot.EVENING -> R.string.learner_cr_slot_evening
+    CrSlot.NIGHT   -> R.string.learner_cr_slot_night
 }
 
 private fun crSkipName(skip: CrSkip): Int = when (skip) {
@@ -582,6 +588,16 @@ private fun CrSection(status: Status, onAccept: () -> Unit, onRefuse: () -> Unit
                     if (g.meals > 0) CheckLines(g.check)
                 }
                 Text(crSkippedText(card), style = MaterialTheme.typography.bodySmall)
+            }
+            // Dynamic CR (user 12.12): the multiplier of each part of the day, used by the loop or only shown.
+            Text(
+                stringResource(if (status.crLiveOn) R.string.learner_cr_live_on else R.string.learner_cr_live_off),
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold
+            )
+            val live = status.crLive
+            if (live == null) Text(stringResource(R.string.learner_cr_live_none), style = MaterialTheme.typography.bodySmall)
+            else live.forEach { (slot, m) ->
+                Text(stringResource(R.string.learner_cr_live_row, stringResource(crSlotName(slot)), m, (m - 1.0) * 100.0), style = MaterialTheme.typography.bodyMedium)
             }
             Text(stringResource(R.string.learner_cr_rule), style = MaterialTheme.typography.bodySmall)
             status.crProposal?.let { p ->

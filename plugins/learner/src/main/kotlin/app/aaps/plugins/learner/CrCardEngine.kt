@@ -6,8 +6,21 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** A part of the day the CR card looks at. Hours [fromHour] until [toHour] (not included). */
-enum class CrSlot(val fromHour: Int, val toHour: Int) { MORNING(6, 11), DAY(11, 17), EVENING(17, 22) }
+/** A part of the day the CR card looks at. Hours [fromHour] until [toHour] (not included); the night goes over midnight. */
+enum class CrSlot(val fromHour: Int, val toHour: Int) {
+
+    MORNING(6, 11), DAY(11, 17), EVENING(17, 22), NIGHT(22, 30);
+
+    /** The hours of the day (0-23) in this part. */
+    val hours: List<Int> get() = (fromHour until toHour).map { it % 24 }
+
+    fun has(hour: Int): Boolean = hour in hours
+
+    companion object {
+
+        fun of(hour: Int): CrSlot = entries.first { it.has(hour) }
+    }
+}
 
 /** Why a meal was not used (the learning quality filter, after the AIMI `learningQuality` idea). */
 enum class CrSkip { SMALL, NO_BOLUS, OVERLAP, AFTER_LOW, GAPS, CANNULA, NO_MEASURE, NO_PROFILE }
@@ -20,6 +33,8 @@ enum class CrSkip { SMALL, NO_BOLUS, OVERLAP, AFTER_LOW, GAPS, CANNULA, NO_MEASU
 data class CrGroup(
     val slot: CrSlot, val meals: Int, val lowMeals: Int, val realCr: Double?, val usedCr: Double, val factor: Double,
     val check: LearnCheck = LearnCheck(),
+    /** Median of real CR / CR in effect then over the meals, null without meals. */
+    val ratio: Double? = null,
 )
 
 enum class Confidence { LOW, MEDIUM, HIGH }
@@ -156,8 +171,8 @@ object CrCardEngine {
         val skipped = HashMap<CrSkip, Int>()
         val meals = meals(steps, profileBasal, isfMgdl, skipped, usedCr)
         val groups = CrSlot.entries.map { slot ->
-            val inSlot = meals.filter { it.hour >= slot.fromHour && it.hour < slot.toHour }
-            val used = (slot.fromHour until slot.toHour).map { usedCr[it] }.average()
+            val inSlot = meals.filter { slot.has(it.hour) }
+            val used = slot.hours.map { usedCr[it] }.average()
             val real = median(inSlot.map { it.realCr })
             val lows = inSlot.count { it.lowAfter }
             // Each meal against the CR in effect then: the change is real CR / used CR, applied to today's CR.
@@ -166,7 +181,7 @@ object CrCardEngine {
             val base = factor(inSlot.size, lows, ratio?.let { it * used }, used)
             // A proposal only when the learner's own check agrees: confirmed on the newer meals, no drift, not low confidence.
             val gated = if (base != 1.0 && (check.confirmed != true || check.drift || check.confidence == Confidence.LOW)) 1.0 else base
-            CrGroup(slot, inSlot.size, lows, real, used, gated, check)
+            CrGroup(slot, inSlot.size, lows, real, used, gated, check, ratio)
         }
         return CrCard(groups, meals.size, skipped)
     }
@@ -213,7 +228,7 @@ object CrCardEngine {
 
     /** The new profile CR for each hour of [slot]: old x factor, rounded to 0.1 g/U. */
     fun changes(slot: CrSlot, profileCr: DoubleArray, factor: Double): List<BasalChange> =
-        (slot.fromHour until slot.toHour).map { h -> BasalChange(h, profileCr[h], (profileCr[h] * factor * 10.0).roundToInt() / 10.0) }
+        slot.hours.map { h -> BasalChange(h, profileCr[h], (profileCr[h] * factor * 10.0).roundToInt() / 10.0) }
 
     private fun median(v: List<Double>): Double? {
         if (v.isEmpty()) return null

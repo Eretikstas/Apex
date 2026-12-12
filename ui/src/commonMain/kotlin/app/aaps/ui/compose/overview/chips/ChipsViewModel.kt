@@ -17,7 +17,9 @@ import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventShowDialog
 import app.aaps.core.interfaces.utils.DecimalFormatter
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.BooleanNonKey
+import app.aaps.core.keys.DoubleNonKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.extensions.round
@@ -184,8 +186,24 @@ class ChipsViewModel(
             pinned = pinnedAutoIsfValues(values.map { it.key }),
             expanded = preferences.get(BooleanNonKey.OverviewAutoIsfChipExpanded),
             apsPluginClassName = activePlugin.activeAPS?.let { it::class.simpleName },
-            version = loop.lastRun?.request?.oapsProfileAutoIsf?.autoISF_version.orEmpty()
+            version = loop.lastRun?.request?.oapsProfileAutoIsf?.autoISF_version.orEmpty(),
+            cr = crBadge()
         )
+    }
+
+    /**
+     * Our addition (dynamic CR): the CR of the last loop run and the profile CR behind it. The loop wrote the multiplier
+     * it used (1.0 when off) and the one the learner gives (also when off) in the same run.
+     */
+    private fun crBadge(): CrBadge? {
+        val used = loop.lastRun?.request?.oapsProfileAutoIsf?.carb_ratio?.takeIf { it.isFinite() && it > 0.0 } ?: return null
+        val live = preferences.get(BooleanKey.ApsAutoIsfDynamicCr)
+        val usedMultiplier = preferences.get(DoubleNonKey.DynamicCrMultiplier).takeIf { live && it.isFinite() && it > 0.0 } ?: 1.0
+        val profile = used / usedMultiplier
+        val now = if (live) used else profile * (preferences.get(DoubleNonKey.DynamicCrPreview).takeIf { it.isFinite() && it > 0.0 } ?: 1.0)
+        // A smaller CR is more insulin: the same tone as an AutoISF factor that makes the ISF stronger.
+        val tone = AutoIsfTone.of(if (now > 0.0) profile / now else null)
+        return CrBadge(decimalFormatter.to1Decimal(profile), decimalFormatter.to1Decimal(now), live, tone)
     }
 
     /** The pinned keys in their saved order, only those that exist, at most [AUTOISF_MAX_PINNED]. */

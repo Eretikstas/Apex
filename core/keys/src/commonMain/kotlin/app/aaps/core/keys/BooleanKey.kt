@@ -322,6 +322,10 @@ enum class BooleanKey(
     LearnerAimiBasal("learner_aimi_basal", defaultValue = false, title = KeysStrings.pref_title_learner_aimi_basal, summary = KeysStrings.pref_summary_learner_aimi_basal),
     // Our addition (docs/OUR_CHANGES.md, user 11.12): a fast rise (maxDelta) cuts the SMB to half under 5.0 mmol/L instead of stopping it; from 5.0 not cut.
     ApsAutoIsfSoftMaxDelta("autoisf_soft_max_delta", defaultValue = true, title = KeysStrings.pref_title_autoisf_soft_max_delta, summary = KeysStrings.pref_summary_autoisf_soft_max_delta),
+    /** Our addition (docs/OUR_CHANGES.md): dynamic CR from the learner by part of the day, in the loop and in the bolus wizard. */
+    ApsAutoIsfDynamicCr("autoisf_dynamic_cr", defaultValue = false, title = KeysStrings.pref_title_autoisf_dynamic_cr, summary = KeysStrings.pref_summary_autoisf_dynamic_cr),
+    /** Our addition: the dynamic CR may also get stronger (more insulin). Off by default. */
+    ApsAutoIsfDynamicCrStronger("autoisf_dynamic_cr_stronger", defaultValue = false, title = KeysStrings.pref_title_autoisf_dynamic_cr_stronger, summary = KeysStrings.pref_summary_autoisf_dynamic_cr_stronger),
     // Our addition (docs/OUR_CHANGES.md): the AIMI peak / DIA learner writes the learned insulin curve into the profile. Off by default.
     LearnerAimiPeakDia("learner_aimi_peak_dia", defaultValue = false, title = KeysStrings.pref_title_learner_aimi_peak_dia, summary = KeysStrings.pref_summary_learner_aimi_peak_dia),
 

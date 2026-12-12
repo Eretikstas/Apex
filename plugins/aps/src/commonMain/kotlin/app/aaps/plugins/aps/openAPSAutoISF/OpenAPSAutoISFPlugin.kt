@@ -57,6 +57,7 @@ import app.aaps.core.objects.extensions.convertedToAbsolute
 import app.aaps.core.objects.extensions.plannedRemainingMinutes
 import app.aaps.core.objects.extensions.target
 import app.aaps.core.objects.profile.ProfileSealed
+import app.aaps.core.objects.wizard.DynamicCr
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcPluginOpenAPS
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
@@ -311,6 +312,28 @@ open class OpenAPSAutoISFPlugin(
             variableSensitivity = autoISF(profile, autosensResult.ratio, activity, noLift = calm != CalmReason.NONE)
         }
 
+        // Our addition (docs/OUR_CHANGES.md): dynamic CR from the learner, by part of the day (core/objects DynamicCr).
+        // Worked out on every run, also with the switch off (then only shown); used only with the switch on.
+        // A stronger CR needs its own switch and is off after a low and while a calm rule is on.
+        val profileCr = profile.getIc()
+        val crLearned = DynamicCr.forHour(
+            hourly = DynamicCr.learned(preferences),
+            hour = hourOfDay,
+            profileCr = profileCr,
+            learnedAt = preferences.get(LongNonKey.LearnerCrLiveAt),
+            now = now,
+            allowStronger = preferences.get(BooleanKey.ApsAutoIsfDynamicCrStronger) && calm == CalmReason.NONE,
+            minutesSinceLow = guardInput.minutesSinceLow
+        )
+        val crLive = preferences.get(BooleanKey.ApsAutoIsfDynamicCr)
+        val crMultiplier = if (crLive) crLearned.multiplier else 1.0
+        DynamicCr.store(preferences, crMultiplier, crLearned.multiplier, now)
+        if (crLearned.multiplier != 1.0 || crLearned.reason.isNotEmpty()) {
+            val what = if (crLive) "Dynamic CR" else "Dynamic CR preview (not used)"
+            val why = if (crLearned.reason.isNotEmpty()) " (${crLearned.reason})" else ""
+            consoleError.add("$what x${round(crLearned.multiplier, 2)}: CR ${round(profileCr, 1)} -> ${round(profileCr * crLearned.multiplier, 1)}$why; ")
+        }
+
         val oapsProfile = OapsProfileAutoIsf(
             dia = 0.0, // not used
             min_5m_carbimpact = 0.0, // not used
@@ -320,7 +343,7 @@ open class OpenAPSAutoISFPlugin(
             min_bg = minBg,
             max_bg = maxBg,
             target_bg = targetBg,
-            carb_ratio = profile.getIc(),
+            carb_ratio = profileCr * crMultiplier,
             sens = sens,
             autosens_adjust_targets = false, // not used
             max_daily_safety_multiplier = preferences.get(DoubleKey.ApsMaxDailyMultiplier),
@@ -1131,6 +1154,8 @@ open class OpenAPSAutoISFPlugin(
             BooleanKey.ApsUseSmbWithLowTt,
             BooleanKey.ApsUseSmbAfterCarbs,
             BooleanKey.ApsAutoIsfSoftMaxDelta,
+            BooleanKey.ApsAutoIsfDynamicCr,
+            BooleanKey.ApsAutoIsfDynamicCrStronger,
             PreferenceSubScreenDef(
                 key = "autoisf_aimi_protections",
                 title = KeysStrings.pref_title_autoisf_aimi_protections,

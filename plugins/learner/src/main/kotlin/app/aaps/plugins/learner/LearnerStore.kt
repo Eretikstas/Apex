@@ -224,6 +224,11 @@ class LearnerStore(private val preferences: Preferences) {
         get() = read().optLong(KEY_AUDIT_NOTIFIED, 0L)
         set(value) = edit { put(KEY_AUDIT_NOTIFIED, value) }
 
+    /** When a dynamic CR multiplier last moved (`DynamicCrEngine.GAP_MS` between moves). */
+    var crLiveChangedAt: Long
+        get() = read().optLong(KEY_CR_LIVE_CHANGED, 0L)
+        set(value) = edit { put(KEY_CR_LIVE_CHANGED, value) }
+
     /** A waiting CR proposal (the CR card). */
     var crProposal: CrProposal?
         get() = read().optJSONObject(KEY_CR)?.let { o ->
@@ -264,5 +269,6 @@ class LearnerStore(private val preferences: Preferences) {
         const val KEY_PCT_DAY = "pct_day"
         const val KEY_PCT_APPLIED = "pct_applied_at"
         const val KEY_AUDIT_NOTIFIED = "audit_notified_at"
+        const val KEY_CR_LIVE_CHANGED = "cr_live_changed_at"
     }
 }

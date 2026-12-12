@@ -81,6 +81,8 @@ enum class StringNonKey(
 
     // AutoISF fork: which AutoISF values the closed AutoISF chip on the overview shows, comma separated keys.
     OverviewAutoIsfChipPinned("overview_autoisf_chip_pinned", "final,iobth"),
+    /** Our addition (docs/OUR_CHANGES.md): the learner's CR multiplier and the profile CR it learned against, per hour (`DynamicCr`). */
+    LearnerCrLive("learner_cr_live", ""),
     // The tab the Statistics screen opens on: the last one used (per-device UI state, not a user-facing preference)
     StatsTab(key = "stats_tab", defaultValue = "", exportable = false),
     // The last searches made in the overview search bar, newest first, as a JSON array of strings.
