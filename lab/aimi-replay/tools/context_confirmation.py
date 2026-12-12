@@ -9,12 +9,13 @@ from weight_evidence import checked
 from weight_trace_exam import replace
 
 SEEDS = (263, 269, 271, 277, 281, 283, 293, 307, 311)
+REPLICATION = (313, 317, 331, 337, 347, 349, 353, 359, 367)
 OUTCOMES = ("hit", "miss", "false", "clear")
 
 
-def matrix(root):
+def matrix(root, seeds=SEEDS):
     template = list(context_matrix(root))
-    for seed in SEEDS:
+    for seed in seeds:
         for kind, _, scenario, _, tokens in template:
             if kind == "shadow" and scenario in ("", "UNLOG_30"):
                 yield ("reference" if not scenario else "negative", seed, scenario, "",
@@ -22,20 +23,23 @@ def matrix(root):
     yield template[-1]
 
 
-def method(situation):
+def method(situation, all_trends=False):
     # Only the pre-decision stratum is used. Retain every original trend alert.
     # Suppress the extra IOB flag in the post-meal rising SMB-only stratum.
     if not re.fullmatch(r"(absorbing|postmeal|fasting)-(rise|fall|turn|flat)-(active|mixed|nonpositive)-(manual|smb|both|none)", situation):
         raise ValueError(f"Unknown situation {situation}")
+    food, _, insulin, bolus = situation.split("-")
+    if all_trends and (food, insulin, bolus) == ("postmeal", "active", "smb"):
+        return "trend"
     if situation == "postmeal-rise-active-smb":
         return "trend"
     return "context"
 
 
-def score_group(groups):
+def score_group(groups, all_trends=False):
     counts = Counter()
     for (_, situation), values in groups.items():
-        choice = method(situation)
+        choice = method(situation, all_trends)
         if values["trend-hit"] > values["context-hit"] or values["trend-false"] > values["context-false"]:
             raise ValueError("Base trend alerts missing from the IOB method")
         for outcome in OUTCOMES:
@@ -43,7 +47,7 @@ def score_group(groups):
     return counts
 
 
-def evaluate(path, rows):
+def evaluate(path, rows, all_trends=False):
     checked(path, rows)
     sections = re.split(r"^## Job ", path.read_text(), flags=re.M)[1:]
     by_job = {int(section.split()[0]): section for section in sections}
@@ -54,22 +58,22 @@ def evaluate(path, rows):
                 raise ValueError("Context records on legacy control")
             continue
         totals, groups = verify(by_job[i])
-        candidate = score_group(groups)
+        candidate = score_group(groups, all_trends)
         if sum(candidate.values()) != totals["complete"] or candidate["miss"] < totals["context-miss"]:
             raise ValueError("Changing denominators or inconsistent misses")
         results.append((seed, scenario, totals, candidate))
     return results
 
 
-def report(results):
+def report(results, all_trends=False):
     totals = Counter()
     candidate = Counter()
     improved = set()
     print("# Проверка дополнительных тревог AutoISF\n")
-    print("Гипотеза из серии 251. Если углеводы уже усвоены по оценке COB, после еды глюкоза растёт, "
-          "активны IOB и действие инсулина, а из недавних болюсов есть только SMB, "
-          "сравниваем прогноз с инсулином с прогнозом по тренду. В этой группе новый вариант "
-          "учитывает только тревоги тренда. Во всех остальных сохраняет оба сигнала.\n")
+    scope = "при любом направлении глюкозы" if all_trends else "при росте глюкозы"
+    print(f"Проверка {scope} после еды при COB = 0, положительных IOB и активности инсулина "
+          "и только SMB среди недавних болюсов. В этой группе новый вариант учитывает только "
+          "тревоги тренда. Во всех остальных сохраняет оба сигнала.\n")
     print("В каждой строке пропуски и ложные тревоги показаны в порядке «тренд / с инсулином / новый вариант». "
           "Оцениваем первое снижение ниже 70 мг/дл в течение часа.\n")
     print("| Серия | Условия | Оценено | Прервано | Снижений | Пропуски | Ложные тревоги |")
@@ -104,10 +108,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--all-trends", action="store_true")
     args = parser.parse_args()
-    rows = list(matrix(args.root))
+    rows = list(matrix(args.root, REPLICATION if args.all_trends else SEEDS))
     if args.report:
-        report(evaluate(args.report, rows))
+        report(evaluate(args.report, rows, args.all_trends), args.all_trends)
     else:
         print("# Frozen one-hour context comparison. Nine new seeds x two synthetic scenarios plus CTRL13A.")
         print("|".join(",".join(row[-1]) for row in rows))
