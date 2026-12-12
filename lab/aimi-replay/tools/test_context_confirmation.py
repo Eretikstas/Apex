@@ -2,7 +2,7 @@ from collections import Counter
 from pathlib import Path
 from unittest import TestCase
 
-from context_confirmation import SEEDS, matrix, method, score_group
+from context_confirmation import REPLICATION, SEEDS, matrix, method, score_group
 
 
 class ConfirmationTest(TestCase):
@@ -36,3 +36,17 @@ class ConfirmationTest(TestCase):
         counts["trend-hit"] = 3
         with self.assertRaises(ValueError):
             score_group({("PP", "postmeal-rise-active-smb"): counts})
+
+    def test_replication_is_disjoint_and_changes_only_the_trend_condition(self):
+        self.assertFalse(set(SEEDS + (251,)) & set(REPLICATION))
+        self.assertEqual(len(set(REPLICATION)), 9)
+        root = Path(__file__).resolve().parents[1] / "results"
+        for first, second in zip(matrix(root), matrix(root, REPLICATION), strict=True):
+            self.assertEqual(first[0], second[0])
+            self.assertEqual([x for x in first[-1] if not x.startswith("SEED_")],
+                             [x for x in second[-1] if not x.startswith("SEED_")])
+        for trend in ("fall", "rise", "turn", "flat"):
+            self.assertEqual(method(f"postmeal-{trend}-active-smb", True), "trend")
+            self.assertEqual(method(f"postmeal-{trend}-active-both", True), "context")
+            self.assertEqual(method(f"fasting-{trend}-active-smb", True), "context")
+            self.assertEqual(method(f"absorbing-{trend}-active-smb", True), "context")
