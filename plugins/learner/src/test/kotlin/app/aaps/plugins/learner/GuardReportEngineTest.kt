@@ -34,4 +34,18 @@ class GuardReportEngineTest {
         assertThat(brake.lowsAfter).isEqualTo(0)
         assertThat(stats.single { it.kind == GuardKind.BASAL_STOP }.episodes).isEqualTo(0)
     }
+
+    @Test
+    fun `the interaction controller counts runs where a protection and a boost both acted`() {
+        val reasons = listOf(
+            0L to "Calm after low: no SMB; NGR basal 0.6;",
+            5 * min to "NGR SMB 0.2;",
+            10 * min to "Boosts off: calm; Calm after low: no SMB;",
+            15 * min to "Stacking brake: SMB 0.1; NGR max IOB 3.0;",
+        )
+        assertThat(GuardReportEngine.conflicts(reasons)).isEqualTo(2)
+        val stats = GuardReportEngine.stats(reasons, steps(lowAtMin = emptyList()))
+        assertThat(stats.single { it.kind == GuardKind.NGR_BOOST }.episodes).isEqualTo(1)
+        assertThat(stats.single { it.kind == GuardKind.BOOSTS_OFF }.episodes).isEqualTo(1)
+    }
 }

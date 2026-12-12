@@ -166,7 +166,7 @@
     <string name="learner_cr_rule" formatted="false">Настоящий CR = углеводы / нужный инсулин за 4 ч после еды (инсулин сверх базала плюс то, что просит глюкоза в конце). Углеводы на гипо после еды считаются съеденными, поэтому еда, кончившаяся низкой, говорит «инсулина было много». Не берётся: другая еда за 3 ч до или во время, гипо за 2 ч до, пропуски, катетер. Шаг 10 %, от 4 приёмов и разницы от 10 %. Меньший CR (больше инсулина) не предлагается, если 20 % приёмов и больше кончились низкой.</string>
     <string name="learner_cr_change">Предложение на %1$s: настоящий CR %2$.1f против %3$.1f (%4$d приёмов)</string>
     <string name="learner_cr_hour">%1$02d:00  CR %2$.1f → %3$.1f</string>
-    <string name="learner_guards_title">Защиты AIMI за 7 дней</string>
+    <string name="learner_guards_title">Защиты и усиления за 7 дней</string>
     <string name="learner_guards_none">Ни одна защита не срабатывала (или все выключены: настройки AutoISF, «Защиты AIMI»).</string>
     <string name="learner_guards_row">%1$s: %2$d раз, гипо после %3$d</string>
     <string name="learner_guards_rule">Раз = подряд идущие циклы петли (перерыв меньше 30 мин), когда защита правда изменила дозу. «Гипо после» = глюкоза ниже 3,9 в течение 3 ч. Показывает, вовремя ли защита, но не доказывает, что она помогла. Только отчёт.</string>
@@ -185,4 +185,35 @@
     <string name="learner_learned_cr">Настоящий CR %1$s: %2$.1f, в работе %3$.1f</string>
     <string name="learner_learned_cr_none">Настоящий CR: пока мало чистых приёмов</string>
     <string name="learner_learned_rule">Оценки рядом с тем, что сейчас в работе. Только просмотр: здесь ничего не меняется. Изменения приходят только предложениями с «Внести».</string>
+    <string name="learner_guard_ngr">Ночная поддержка роста (больше инсулина)</string>
+    <string name="learner_guard_boosts_off">Усиления остановлены защитой</string>
+    <string name="learner_guard_ceiling">Потолок базала ×1,3</string>
+    <string name="learner_guards_conflicts">Конфликтов (защита и усиление в одном расчёте): %1$d</string>
+    <string name="learner_conf_low">уверенность низкая</string>
+    <string name="learner_conf_medium">уверенность средняя</string>
+    <string name="learner_conf_high">уверенность высокая</string>
+    <string name="learner_check_row">Проверка: %1$s · разброс %2$.0f %% · %3$s</string>
+    <string name="learner_check_confirmed">новые еды подтверждают (ошибка %1$.1f → %2$.1f ед)</string>
+    <string name="learner_check_not_confirmed">новые еды не подтверждают (ошибка %1$.1f → %2$.1f ед): предложения нет</string>
+    <string name="learner_check_few">мало еды для проверки</string>
+    <string name="learner_check_drift">Новые еды отличаются от старых больше чем на 25 %. Организм сейчас меняется: предложения нет, пока не устоится.</string>
+    <string name="learner_check_profile_changed">УК в профиле за эти дни менялся: каждая еда сравнивается с УК, который действовал тогда.</string>
+    <string name="learner_selfcheck_title">Самопроверка</string>
+    <string name="learner_selfcheck_rule">Только отчёт, здесь ничего не меняется. Изменение оценивается: 5 дней до против 5 дней после. Прогноз: глюкоза, которую цикл ждал через 30 мин, против датчика. Проверка помпы сравнивает, что цикл заказал, с историей помпы (открытый или остановленный цикл тоже даёт «не найдено»).</string>
+    <string name="learner_audit_none">За 30 дней ученик ничего не менял, проверять нечего.</string>
+    <string name="learner_audit_change">Последнее изменение: %1$s. Дней после: %2$.1f</string>
+    <string name="learner_audit_numbers">В диапазоне %1$.0f %% → %2$.0f %%, ниже 3,9 %3$.1f %% → %4$.1f %%</string>
+    <string name="learner_audit_wait">Рано судить: нужно 3 дня после изменения.</string>
+    <string name="learner_audit_better">После изменения стало лучше.</string>
+    <string name="learner_audit_same">Явной разницы нет.</string>
+    <string name="learner_audit_worse">После изменения стало хуже. Подумай об отмене в журнале ниже.</string>
+    <string name="learner_audit_notice">Ученик: после последнего изменения глюкоза хуже. Смотри «Самопроверку» на экране ученика, отменить можно в журнале.</string>
+    <string name="learner_pred_none">Проверка прогноза: пока мало расчётов с прогнозом.</string>
+    <string name="learner_pred_row">Прогноз на 30 мин: ошибка %1$.1f ммоль/л, в среднем %2$+.1f ммоль/л к датчику (%3$d расчётов, 7 дней)</string>
+    <string name="learner_pred_high">Цикл ждёт глюкозу выше, чем она бывает на деле: может давать лишний инсулин.</string>
+    <string name="learner_pred_low">Цикл ждёт глюкозу ниже, чем она бывает на деле: может недодавать инсулин.</string>
+    <string name="learner_delivery_none">Проверка помпы: пока нет данных.</string>
+    <string name="learner_delivery_row">Проверка помпы, %1$d дн. SMB: заказано %2$d, не найдено %3$d, без заказа %4$d. Временный базал: заказано %5$d, не найдено %6$d</string>
+    <string name="learner_delivery_ok">Всё, что заказал цикл, дошло до помпы.</string>
+    <string name="learner_delivery_problem">Не всё дошло до помпы. Проверь связь с помпой и режим цикла.</string>
 </resources>

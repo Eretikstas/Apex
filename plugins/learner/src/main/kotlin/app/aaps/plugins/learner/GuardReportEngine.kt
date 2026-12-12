@@ -4,11 +4,17 @@ package app.aaps.plugins.learner
  * The AIMI protections of AutoISF and the text they write into the loop's reason (see `guard/AimiGuards.kt` and
  * `DetermineBasalAutoISF`). A reason holds the text only when the protection really changed the dose.
  */
-enum class GuardKind(val marker: String) {
-    CALM_AFTER_LOW("Calm after low"),
-    CALM_AFTER_MEAL("Calm after meal"),
-    STACKING_BRAKE("Stacking brake"),
-    BASAL_STOP("Basal stop at IOB"),
+enum class GuardKind(val protection: Boolean, vararg val markers: String) {
+    CALM_AFTER_LOW(true, "Calm after low"),
+    CALM_AFTER_MEAL(true, "Calm after meal"),
+    STACKING_BRAKE(true, "Stacking brake"),
+    BASAL_STOP(true, "Basal stop at IOB"),
+    // Boosts and the rules between them (guard/BoostPolicy.kt): the interaction controller.
+    NGR_BOOST(false, "NGR basal", "NGR SMB", "NGR max IOB"),
+    BOOSTS_OFF(false, "Boosts off"),
+    BASAL_CEILING(false, "Basal ceiling");
+
+    fun foundIn(reason: String): Boolean = markers.any { reason.contains(it) }
 }
 
 /** One protection over the report days: how many times it acted (episodes) and after how many glucose went under 70. */
@@ -32,11 +38,18 @@ object GuardReportEngine {
         val sorted = results.sortedBy { it.first }
         val lows = steps.filter { (it.bgMgdl ?: Double.MAX_VALUE) < LOW_MGDL }.map { it.time }
         return GuardKind.entries.map { kind ->
-            val times = sorted.filter { it.second.contains(kind.marker) }.map { it.first }
+            val times = sorted.filter { kind.foundIn(it.second) }.map { it.first }
             val episodes = episodes(times)
             GuardStat(kind, episodes.size, episodes.count { (_, end) -> lows.any { it > end && it <= end + AFTER_MS } })
         }
     }
+
+    /**
+     * The interaction controller: loop runs where a protection and a boost both acted. The rules in
+     * `guard/BoostPolicy.kt` should keep this at 0; any other number is a bug to report.
+     */
+    fun conflicts(results: List<Pair<Long, String>>): Int =
+        results.count { (_, reason) -> GuardKind.NGR_BOOST.foundIn(reason) && GuardKind.entries.any { it.protection && it.foundIn(reason) } }
 
     /** Start and end of each run of times closer than [GAP_MS]. */
     fun episodes(times: List<Long>): List<Pair<Long, Long>> {

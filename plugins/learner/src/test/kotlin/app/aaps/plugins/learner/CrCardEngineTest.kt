@@ -104,4 +104,54 @@ class CrCardEngineTest {
         assertThat(CrCardEngine.meals(steps, basal, isf, skipped)).isEmpty()
         assertThat(skipped[CrSkip.CANNULA]).isEqualTo(6)
     }
+
+    // Self-check (user 12.12).
+
+    private fun meal(i: Int, ratio: Double) = CrCardEngine.Meal(i, 13, 30.0, 25.0 * ratio, false, usedCr = 25.0, needU = 30.0 / (25.0 * ratio), eatenG = 30.0)
+
+    @Test
+    fun `the same result on the older and the newer meals is confirmed`() {
+        val check = CrCardEngine.check(List(6) { meal(it, 0.8) })
+        assertThat(check.confirmed).isTrue()
+        assertThat(check.drift).isFalse()
+        assertThat(check.confidence).isEqualTo(Confidence.MEDIUM)
+        assertThat(check.errLearnedU).isLessThan(check.errUsedU)
+        assertThat(CrCardEngine.check(List(8) { meal(it, 0.8) }).confidence).isEqualTo(Confidence.HIGH)
+    }
+
+    @Test
+    fun `a result the newer meals do not support is not confirmed`() {
+        val check = CrCardEngine.check(List(3) { meal(it, 1.2) } + List(3) { meal(it + 3, 0.85) })
+        assertThat(check.confirmed).isFalse()
+        assertThat(check.drift).isTrue()
+    }
+
+    @Test
+    fun `too few meals give low confidence and no verdict`() {
+        val check = CrCardEngine.check(List(3) { meal(it, 0.8) })
+        assertThat(check.confirmed).isNull()
+        assertThat(check.confidence).isEqualTo(Confidence.LOW)
+    }
+
+    @Test
+    fun `each meal is compared with the profile CR in effect then`() {
+        // Real CR 20 g/U all the time. Days 0-2 ran with CR 30, days 3-5 with CR 20 (the CR of today): the profile
+        // was already fixed. Today's profile alone would say "fine"; the old meals say "much too big". The learner
+        // sees the change (drift) and proposes nothing until the new CR is judged on its own.
+        val steps = days(6) { k, s -> meals(30.0, 1.5)(k, s).copy(icG = if (k < 3 * 288) 30.0 else 20.0) }
+        val card = CrCardEngine.card(steps, basal, DoubleArray(24) { 20.0 }, isf)
+        card.groups.forEach {
+            assertThat(it.check.profileChanged).isTrue()
+            assertThat(it.check.drift).isTrue()
+            assertThat(it.factor).isEqualTo(1.0)
+        }
+    }
+
+    @Test
+    fun `the basal and ISF in effect then are used for the insulin needed`() {
+        // The basal in effect was 0.6 U/h, not today's 0.3: the extra insulin above it is the bolus only.
+        val steps = days(2) { k, s -> meals(30.0, 1.5)(k, s).let { m -> m.copy(insulinU = m.insulinU + 0.025, profileBasalU = 0.6) } }
+        val meal = CrCardEngine.meals(steps, basal, isf, HashMap()).single { it.index == 288 + 13 * 12 }
+        assertThat(meal.realCr).isWithin(1e-6).of(20.0)
+    }
 }

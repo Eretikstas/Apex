@@ -81,15 +81,41 @@ class LearnerHistory(
                 insulinU = rate * 5.0 / 60.0 + bolusU[k],
                 mealG = mealG[k], hypoG = hypoG[k],
                 cannulaAgeH = lastChange?.let { (t - it) / 3_600_000.0 },
-                smbU = smbOnly[k], bolusU = bolusU[k] - smbOnly[k]
+                smbU = smbOnly[k], bolusU = bolusU[k] - smbOnly[k],
+                icG = profile?.let { p -> runCatching { p.getIc(t) }.getOrNull() },
+                isfMgdl = profile?.let { p -> runCatching { p.getIsfMgdlTimeFromMidnight(z.toLocalTime().toSecondOfDay()) }.getOrNull() },
+                profileBasalU = profile?.let { p -> runCatching { p.getBasal(t) }.getOrNull() }
             )
         }
         return out
     }
 
     /** Time and reason text of the loop runs of the last [days] days (for the protection report). */
-    suspend fun apsReasons(now: Long, days: Int): List<Pair<Long, String>> =
-        persistenceLayer.getApsResults(now - days * 86_400_000L, now).map { it.date to it.reason }
+    suspend fun apsReasons(now: Long, days: Int): List<Pair<Long, String>> = apsRuns(now, days, predictions = false).map { it.time to it.reason }
+
+    /** The loop runs of the last [days] days: what they asked for, and (with [predictions]) the glucose they predicted. */
+    suspend fun apsRuns(now: Long, days: Int, predictions: Boolean = true): List<ApsRun> =
+        persistenceLayer.getApsResults(now - days * 86_400_000L, now).map { r ->
+            ApsRun(
+                time = r.date,
+                reason = r.reason,
+                smbU = r.smb,
+                tempRequested = r.isTempBasalRequested,
+                rate = r.rate,
+                durationMin = r.duration,
+                predicted30Mgdl = if (predictions) runCatching { PredictionErrorEngine.predicted30(r.date, r.predictionsAsGv.map { it.timestamp to it.value }) }.getOrNull() else null
+            )
+        }
+
+    /** Boluses (no priming) and temp basals of the last [days] days, as the pump history holds them. */
+    suspend fun deliveries(now: Long, days: Int): Pair<List<BolusRecord>, List<TbrRecord>> {
+        val start = now - days * 86_400_000L
+        val boluses = persistenceLayer.getBolusesFromTimeToTime(start, now, true).filter { it.type != BS.Type.PRIMING }
+            .map { BolusRecord(it.timestamp, it.amount, it.type == BS.Type.SMB) }
+        val tbrs = persistenceLayer.getTemporaryBasalsStartingFromTimeToTime(start - 3_600_000L, now, true)
+            .map { TbrRecord(it.timestamp, it.duration, it.rate, it.isAbsolute) }
+        return boluses to tbrs
+    }
 
     private companion object {
 

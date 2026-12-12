@@ -219,6 +219,11 @@ class LearnerStore(private val preferences: Preferences) {
         get() = read().optLong(KEY_PCT_APPLIED, 0L)
         set(value) = edit { put(KEY_PCT_APPLIED, value) }
 
+    /** Time of the change whose "worse" audit was already notified (once per change). */
+    var auditNotifiedAt: Long
+        get() = read().optLong(KEY_AUDIT_NOTIFIED, 0L)
+        set(value) = edit { put(KEY_AUDIT_NOTIFIED, value) }
+
     /** A waiting CR proposal (the CR card). */
     var crProposal: CrProposal?
         get() = read().optJSONObject(KEY_CR)?.let { o ->
@@ -258,5 +263,6 @@ class LearnerStore(private val preferences: Preferences) {
         const val KEY_LAST_PCT = "last_pct"
         const val KEY_PCT_DAY = "pct_day"
         const val KEY_PCT_APPLIED = "pct_applied_at"
+        const val KEY_AUDIT_NOTIFIED = "audit_notified_at"
     }
 }

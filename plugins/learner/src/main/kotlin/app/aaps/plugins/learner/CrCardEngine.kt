@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** A part of the day the CR card looks at. Hours [fromHour] until [toHour] (not included). */
 enum class CrSlot(val fromHour: Int, val toHour: Int) { MORNING(6, 11), DAY(11, 17), EVENING(17, 22) }
@@ -16,7 +17,30 @@ enum class CrSkip { SMALL, NO_BOLUS, OVERLAP, AFTER_LOW, GAPS, CANNULA, NO_MEASU
  * median real CR (g/U) and the CR the loop used (profile at the running percentage). [factor] is the proposed change
  * of the profile CR in this part of the day (1.0 = none).
  */
-data class CrGroup(val slot: CrSlot, val meals: Int, val lowMeals: Int, val realCr: Double?, val usedCr: Double, val factor: Double)
+data class CrGroup(
+    val slot: CrSlot, val meals: Int, val lowMeals: Int, val realCr: Double?, val usedCr: Double, val factor: Double,
+    val check: CrCheck = CrCheck(),
+)
+
+enum class Confidence { LOW, MEDIUM, HIGH }
+
+/**
+ * The learner checks its own result (user 12.12, "self-check"):
+ * - [confidence] from the number of meals and how much their CR differs (the spread),
+ * - validation: the CR learned from the older half of the meals must predict the insulin of the newer half better than
+ *   the CR the loop used ([errUsedU], [errLearnedU]: mean error in units); [confirmed] null when too few meals,
+ * - [drift]: the newer half differs from the older half by more than 25 % (the body changes now: no proposal yet),
+ * - [profileChanged]: the profile CR was not the same for all meals (each meal is compared with its own).
+ */
+data class CrCheck(
+    val confidence: Confidence = Confidence.LOW,
+    val spreadPct: Double = 0.0,
+    val confirmed: Boolean? = null,
+    val errUsedU: Double = 0.0,
+    val errLearnedU: Double = 0.0,
+    val drift: Boolean = false,
+    val profileChanged: Boolean = false,
+)
 
 data class CrCard(val groups: List<CrGroup>, val used: Int, val skipped: Map<CrSkip, Int>) {
 
@@ -60,14 +84,22 @@ object CrCardEngine {
     private const val MAX_CANNULA_H = 72.0
     private const val MIN_NEED_U = 0.3
 
-    data class Meal(val index: Int, val hour: Int, val carbsG: Double, val realCr: Double, val lowAfter: Boolean)
+    /** [usedCr]: the CR of the profile in effect at the meal; [needU] the insulin it really needed; [eatenG] all carbs. */
+    data class Meal(
+        val index: Int, val hour: Int, val carbsG: Double, val realCr: Double, val lowAfter: Boolean,
+        val usedCr: Double = 0.0, val needU: Double = 0.0, val eatenG: Double = 0.0,
+    ) {
+
+        /** Real CR / used CR: above 1 = the profile CR was too small (too much insulin). */
+        val ratio: Double get() = if (usedCr > 0.0) realCr / usedCr else 1.0
+    }
 
     /**
      * @param profileBasal the basal of the running profile per hour (at the running percentage), U/h
      * @param usedCr the CR the loop used per hour (profile CR at the running percentage), g/U
      * @param isfMgdl the ISF of the running profile, mg/dL per U
      */
-    fun meals(steps: List<LearnerStep>, profileBasal: DoubleArray, isfMgdl: Double, skipped: MutableMap<CrSkip, Int>): List<Meal> {
+    fun meals(steps: List<LearnerStep>, profileBasal: DoubleArray, isfMgdl: Double, skipped: MutableMap<CrSkip, Int>, usedCr: DoubleArray? = null): List<Meal> {
         val out = ArrayList<Meal>()
         fun skip(r: CrSkip) { skipped[r] = (skipped[r] ?: 0) + 1 }
         var i = 0
@@ -92,11 +124,14 @@ object CrCardEngine {
                     if (missing > WINDOW / 4 || start == null || end == null) skip(CrSkip.GAPS)
                     else {
                         val from = i - BEFORE
-                        val extra = (from until i + WINDOW).sumOf { s -> steps[s].insulinU - profileBasal[steps[s].hour] * STEP_MIN / 60.0 }
-                        val need = extra + (end - start) / isfMgdl
+                        // The basal and ISF in effect then (profile history), today's profile only when not known.
+                        val extra = (from until i + WINDOW).sumOf { s -> steps[s].insulinU - (steps[s].profileBasalU ?: profileBasal[steps[s].hour]) * STEP_MIN / 60.0 }
+                        val isf = steps[i].isfMgdl?.takeIf { it > 0.0 } ?: isfMgdl
+                        val need = extra + (end - start) / isf
                         val eaten = carbs + window.sumOf { it.hypoG }
+                        val used = steps[i].icG?.takeIf { it > 0.0 } ?: usedCr?.get(steps[i].hour) ?: 0.0
                         if (need < MIN_NEED_U) skip(CrSkip.NO_MEASURE)
-                        else out += Meal(i, steps[i].hour, carbs, eaten / need, window.any { (it.bgMgdl ?: 999.0) < LOW_MGDL })
+                        else out += Meal(i, steps[i].hour, carbs, eaten / need, window.any { (it.bgMgdl ?: 999.0) < LOW_MGDL }, used, need, eaten)
                     }
                 }
             }
@@ -114,15 +149,51 @@ object CrCardEngine {
 
     fun card(steps: List<LearnerStep>, profileBasal: DoubleArray, usedCr: DoubleArray, isfMgdl: Double): CrCard {
         val skipped = HashMap<CrSkip, Int>()
-        val meals = meals(steps, profileBasal, isfMgdl, skipped)
+        val meals = meals(steps, profileBasal, isfMgdl, skipped, usedCr)
         val groups = CrSlot.entries.map { slot ->
             val inSlot = meals.filter { it.hour >= slot.fromHour && it.hour < slot.toHour }
             val used = (slot.fromHour until slot.toHour).map { usedCr[it] }.average()
             val real = median(inSlot.map { it.realCr })
             val lows = inSlot.count { it.lowAfter }
-            CrGroup(slot, inSlot.size, lows, real, used, factor(inSlot.size, lows, real, used))
+            // Each meal against the CR in effect then: the change is real CR / used CR, applied to today's CR.
+            val ratio = median(inSlot.map { it.ratio })
+            val check = check(inSlot)
+            val base = factor(inSlot.size, lows, ratio?.let { it * used }, used)
+            // A proposal only when the learner's own check agrees: confirmed on the newer meals, no drift, not low confidence.
+            val gated = if (base != 1.0 && (check.confirmed != true || check.drift || check.confidence == Confidence.LOW)) 1.0 else base
+            CrGroup(slot, inSlot.size, lows, real, used, gated, check)
         }
         return CrCard(groups, meals.size, skipped)
+    }
+
+    const val DRIFT = 0.25
+    private const val SPREAD_HIGH = 0.25
+    private const val SPREAD_MEDIUM = 0.40
+    private const val MIN_HIGH = 8
+
+    /** The self-check of one part of the day (see [CrCheck]). [meals] in time order. */
+    fun check(meals: List<Meal>): CrCheck {
+        val profileChanged = meals.map { it.usedCr }.let { u -> u.isNotEmpty() && (u.max() - u.min()) > 0.05 * u.max() }
+        if (meals.size < MIN_MEALS) return CrCheck(profileChanged = profileChanged)
+        val ratios = meals.map { it.ratio }
+        val mean = ratios.average()
+        val spread = if (mean > 0.0) sqrt(ratios.sumOf { (it - mean) * (it - mean) } / ratios.size) / mean else 1.0
+        val older = meals.take(meals.size / 2)
+        val newer = meals.drop(meals.size / 2)
+        val learned = median(older.map { it.ratio }) ?: 1.0
+        val errUsed = newer.map { abs(it.eatenG / it.usedCr - it.needU) }.average()
+        val errLearned = newer.map { abs(it.eatenG / (it.usedCr * learned) - it.needU) }.average()
+        val all = median(ratios) ?: 1.0
+        val sameSide = (learned - 1.0) * (all - 1.0) > 0.0
+        val confirmed = sameSide && errLearned < errUsed * 0.95
+        val newerRatio = median(newer.map { it.ratio }) ?: learned
+        val drift = learned > 0.0 && abs(newerRatio / learned - 1.0) > DRIFT
+        val confidence = when {
+            meals.size >= MIN_HIGH && spread < SPREAD_HIGH && confirmed -> Confidence.HIGH
+            spread < SPREAD_MEDIUM                                      -> Confidence.MEDIUM
+            else                                                        -> Confidence.LOW
+        }
+        return CrCheck(confidence, spread * 100.0, confirmed, errUsed, errLearned, drift, profileChanged)
     }
 
     /** The proposed change of the CR (new = old x factor), or 1.0. */

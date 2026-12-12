@@ -34,7 +34,10 @@ import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.ToolbarConfig
+import app.aaps.plugins.learner.AuditVerdict
 import app.aaps.plugins.learner.BasalChange
+import app.aaps.plugins.learner.Confidence
+import app.aaps.plugins.learner.CrCheck
 import app.aaps.plugins.learner.DayScore
 import app.aaps.plugins.learner.HighCause
 import app.aaps.plugins.learner.HighEvent
@@ -53,6 +56,7 @@ import app.aaps.plugins.learner.CrSlot
 import app.aaps.plugins.learner.GuardKind
 import app.aaps.plugins.learner.GuardStat
 import app.aaps.plugins.learner.ObservedIsf
+import app.aaps.plugins.learner.PredictionErrorEngine
 import app.aaps.plugins.learner.R
 import app.aaps.plugins.learner.aimi.AimiBasalStatus
 import java.time.LocalDate
@@ -176,7 +180,8 @@ internal fun LearnerScreenContent(
         HintsSection(status.hints)
         HyposSection(status.hypos)
         HighsSection(status.highs)
-        GuardsSection(status.guards)
+        GuardsSection(status.guards, status.conflicts)
+        SelfCheckSection(status)
         ObservedIsfSection(status.observedIsf)
         DayScoreSection(status.dayScores)
         JournalSection(status.journal, status.busy, onUndo)
@@ -475,6 +480,78 @@ private fun guardName(kind: GuardKind): Int = when (kind) {
     GuardKind.CALM_AFTER_MEAL -> R.string.learner_guard_calm_meal
     GuardKind.STACKING_BRAKE  -> R.string.learner_guard_stacking
     GuardKind.BASAL_STOP      -> R.string.learner_guard_basal_stop
+    GuardKind.NGR_BOOST       -> R.string.learner_guard_ngr
+    GuardKind.BOOSTS_OFF      -> R.string.learner_guard_boosts_off
+    GuardKind.BASAL_CEILING   -> R.string.learner_guard_ceiling
+}
+
+private fun confidenceName(c: Confidence): Int = when (c) {
+    Confidence.LOW    -> R.string.learner_conf_low
+    Confidence.MEDIUM -> R.string.learner_conf_medium
+    Confidence.HIGH   -> R.string.learner_conf_high
+}
+
+/** The learner's check of one CR result: confidence, spread, the check on the newer meals, drift, profile history. */
+@Composable
+private fun CrCheckLines(check: CrCheck) {
+    val verdict = when (check.confirmed) {
+        true  -> stringResource(R.string.learner_check_confirmed, check.errUsedU, check.errLearnedU)
+        false -> stringResource(R.string.learner_check_not_confirmed, check.errUsedU, check.errLearnedU)
+        null  -> stringResource(R.string.learner_check_few)
+    }
+    Text(stringResource(R.string.learner_check_row, stringResource(confidenceName(check.confidence)), check.spreadPct, verdict), style = MaterialTheme.typography.bodySmall)
+    if (check.drift) Text(stringResource(R.string.learner_check_drift), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    if (check.profileChanged) Text(stringResource(R.string.learner_check_profile_changed), style = MaterialTheme.typography.bodySmall)
+}
+
+/** Self-check (user 12.12), report only: change audit, prediction error, delivery observer. */
+@Composable
+private fun SelfCheckSection(status: Status) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_selfcheck_title), style = MaterialTheme.typography.titleMedium)
+            // Change audit
+            val audit = status.audit
+            if (audit == null) Text(stringResource(R.string.learner_audit_none), style = MaterialTheme.typography.bodyMedium)
+            else {
+                val b = audit.before
+                val a = audit.after
+                Text(stringResource(R.string.learner_audit_change, journalText(audit.entry), audit.daysAfter), style = MaterialTheme.typography.bodyMedium)
+                if (b != null && a != null) Text(stringResource(R.string.learner_audit_numbers, b.inRangePct, a.inRangePct, b.lowPct, a.lowPct), style = MaterialTheme.typography.bodySmall)
+                val verdictText = when (audit.verdict) {
+                    AuditVerdict.WAIT   -> R.string.learner_audit_wait
+                    AuditVerdict.BETTER -> R.string.learner_audit_better
+                    AuditVerdict.SAME   -> R.string.learner_audit_same
+                    AuditVerdict.WORSE  -> R.string.learner_audit_worse
+                }
+                Text(
+                    stringResource(verdictText), style = MaterialTheme.typography.bodyMedium,
+                    color = if (audit.verdict == AuditVerdict.WORSE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                )
+            }
+            // Prediction error
+            val pred = status.prediction
+            if (pred == null) Text(stringResource(R.string.learner_pred_none), style = MaterialTheme.typography.bodyMedium)
+            else {
+                Text(stringResource(R.string.learner_pred_row, pred.maeMgdl / MGDL_PER_MMOL, pred.biasMgdl / MGDL_PER_MMOL, pred.n), style = MaterialTheme.typography.bodyMedium)
+                when {
+                    pred.biasMgdl >= PredictionErrorEngine.BIAS_HINT_MGDL  -> Text(stringResource(R.string.learner_pred_high), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    pred.biasMgdl <= -PredictionErrorEngine.BIAS_HINT_MGDL -> Text(stringResource(R.string.learner_pred_low), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            // Delivery observer
+            val d = status.delivery
+            if (d == null) Text(stringResource(R.string.learner_delivery_none), style = MaterialTheme.typography.bodyMedium)
+            else {
+                Text(stringResource(R.string.learner_delivery_row, d.days, d.smbAsked, d.smbMissed, d.smbExtra, d.tbrAsked, d.tbrMissed), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(if (d.problem) R.string.learner_delivery_problem else R.string.learner_delivery_ok), style = MaterialTheme.typography.bodySmall,
+                    color = if (d.problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Text(stringResource(R.string.learner_selfcheck_rule), style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }
 
 /**
@@ -494,6 +571,7 @@ private fun CrSection(status: Status, onAccept: () -> Unit, onRefuse: () -> Unit
                     val real = g.realCr
                     if (real == null || g.meals < 4) Text(stringResource(R.string.learner_cr_row_few, stringResource(crSlotName(g.slot)), g.meals, g.usedCr), style = MaterialTheme.typography.bodyMedium)
                     else Text(stringResource(R.string.learner_cr_row, stringResource(crSlotName(g.slot)), real, g.usedCr, g.meals, g.lowMeals), style = MaterialTheme.typography.bodyMedium)
+                    if (g.meals > 0) CrCheckLines(g.check)
                 }
                 Text(crSkippedText(card), style = MaterialTheme.typography.bodySmall)
             }
@@ -536,12 +614,16 @@ private fun crSkippedText(card: CrCard): String {
 
 /** How often each AIMI protection acted in the last 7 days, and how often a low followed within 3 h. Report only. */
 @Composable
-private fun GuardsSection(guards: List<GuardStat>) {
+private fun GuardsSection(guards: List<GuardStat>, conflicts: Int) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
             Text(stringResource(R.string.learner_guards_title), style = MaterialTheme.typography.titleMedium)
             if (guards.none { it.episodes > 0 }) Text(stringResource(R.string.learner_guards_none), style = MaterialTheme.typography.bodyMedium)
             else guards.forEach { g -> Text(stringResource(R.string.learner_guards_row, stringResource(guardName(g.kind)), g.episodes, g.lowsAfter), style = MaterialTheme.typography.bodyMedium) }
+            Text(
+                stringResource(R.string.learner_guards_conflicts, conflicts), style = MaterialTheme.typography.bodyMedium,
+                color = if (conflicts > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+            )
             Text(stringResource(R.string.learner_guards_rule), style = MaterialTheme.typography.bodySmall)
         }
     }

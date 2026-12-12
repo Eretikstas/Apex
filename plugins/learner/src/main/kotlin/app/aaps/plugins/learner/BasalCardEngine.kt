@@ -22,6 +22,13 @@ data class LearnerStep(
     val smbU: Double = 0.0,
     /** Of [insulinU]: normal (meal or correction) boluses given in these 5 minutes, units. */
     val bolusU: Double = 0.0,
+    /**
+     * The profile that was in effect at this step (the switch percentage in it), null when not known. A card that
+     * looks back over days compares with these, not with today's profile: a change made in between is counted right.
+     */
+    val icG: Double? = null,
+    val isfMgdl: Double? = null,
+    val profileBasalU: Double? = null,
 )
 
 /** How an hour's basal was found. */

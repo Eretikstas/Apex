@@ -166,7 +166,7 @@
     <string name="learner_cr_rule" formatted="false">Real CR = carbs / insulin needed in the 4 h after the meal (insulin above the basal, plus what the glucose at the end asks for). Hypo carbs eaten after count, so a meal that ended low says "too much insulin". Not used: another meal 3 h before or during, a low in the 2 h before, gaps, cannula. A change of 10 % at a time, from 4 meals and a difference of 10 %. A smaller CR (more insulin) is never proposed when 20 % or more of the meals ended low.</string>
     <string name="learner_cr_change" comment="%1$s=part of the day, %2$.1f=real CR, %3$.1f=used CR, %4$d=meals">Proposal for %1$s: real CR %2$.1f against %3$.1f (%4$d meals)</string>
     <string name="learner_cr_hour" comment="%1$d=hour, %2$.1f=old CR, %3$.1f=new CR. Example: 07:00 20.0 -> 22.0">%1$02d:00  CR %2$.1f → %3$.1f</string>
-    <string name="learner_guards_title">AIMI protections in 7 days</string>
+    <string name="learner_guards_title">Protections and boosts in 7 days</string>
     <string name="learner_guards_none">No protection acted (or all are off: AutoISF settings, AIMI protections).</string>
     <string name="learner_guards_row" comment="%1$s=protection, %2$d=times it acted, %3$d=times a low followed within 3 h">%1$s: %2$d times, low after %3$d</string>
     <string name="learner_guards_rule">A time = loop runs in a row (gaps under 30 min) when the protection really changed the dose. "Low after" = glucose under 3.9 within 3 h. It shows if a protection is in time; it does not prove it helped. Report only.</string>
@@ -185,4 +185,35 @@
     <string name="learner_learned_cr" comment="%1$s=part of the day, %2$.1f=real CR, %3$.1f=used CR">Real CR %1$s: %2$.1f, used %3$.1f</string>
     <string name="learner_learned_cr_none">Real CR: not enough clean meals yet</string>
     <string name="learner_learned_rule">Estimates next to what is in force. View only: nothing changes here. Changes come only as proposals with «Внести».</string>
+    <string name="learner_guard_ngr">Night growth support (more insulin)</string>
+    <string name="learner_guard_boosts_off">Boosts held back by a protection</string>
+    <string name="learner_guard_ceiling">Basal ceiling x1.3</string>
+    <string name="learner_guards_conflicts" comment="%1$d=number of loop runs, should be 0">Conflicts (a protection and a boost in the same loop run): %1$d</string>
+    <string name="learner_conf_low">low confidence</string>
+    <string name="learner_conf_medium">medium confidence</string>
+    <string name="learner_conf_high">high confidence</string>
+    <string name="learner_check_row" comment="%1$s=confidence (e.g. medium confidence), %2$.0f=spread in percent, %3$s=check result text">Check: %1$s · spread %2$.0f %% · %3$s</string>
+    <string name="learner_check_confirmed" comment="%1$.1f=error with the CR used, %2$.1f=error with the learned CR, units of insulin">newer meals confirm it (error %1$.1f → %2$.1f U)</string>
+    <string name="learner_check_not_confirmed" comment="%1$.1f=error with the CR used, %2$.1f=error with the learned CR, units of insulin">newer meals do not confirm it (error %1$.1f → %2$.1f U): no proposal</string>
+    <string name="learner_check_few">too few meals to check</string>
+    <string name="learner_check_drift">The newer meals differ from the older ones by more than 25 %. The body changes now: no proposal until it settles.</string>
+    <string name="learner_check_profile_changed">The profile CR changed in these days: each meal is compared with the CR that was in effect then.</string>
+    <string name="learner_selfcheck_title">Self-check</string>
+    <string name="learner_selfcheck_rule">Report only, nothing is changed here. A change is judged 5 days before against 5 days after. The prediction is the loop\'s glucose 30 min ahead against the sensor. The pump check compares what the loop asked with the pump history (an open or stopped loop also shows as not found).</string>
+    <string name="learner_audit_none">No change by the learner in the last 30 days to check.</string>
+    <string name="learner_audit_change" comment="%1$s=the change (text from the journal), %2$.1f=days since the change">Last change: %1$s. Days after: %2$.1f</string>
+    <string name="learner_audit_numbers" comment="%1$.0f, %2$.0f=time in range before and after (percent); %3$.1f, %4$.1f=time under 3.9 before and after (percent)">In range %1$.0f %% → %2$.0f %%, under 3.9 %3$.1f %% → %4$.1f %%</string>
+    <string name="learner_audit_wait">Too early to judge: 3 days after the change are needed.</string>
+    <string name="learner_audit_better">Better after the change.</string>
+    <string name="learner_audit_same">No clear difference.</string>
+    <string name="learner_audit_worse">Worse after the change. Think about undoing it in the journal below.</string>
+    <string name="learner_audit_notice">Learner: glucose is worse since the last change. See the self-check on the learner screen; the journal can undo it.</string>
+    <string name="learner_pred_none">Prediction check: not enough loop runs with a prediction yet.</string>
+    <string name="learner_pred_row" comment="%1$.1f=mean error mmol/L, %2$.1f=mean of prediction minus sensor mmol/L, %3$d=number of loop runs">Prediction 30 min ahead: error %1$.1f mmol/L, on average %2$+.1f mmol/L against the sensor (%3$d runs, 7 days)</string>
+    <string name="learner_pred_high">The loop predicts higher than glucose really goes: it may give too much insulin.</string>
+    <string name="learner_pred_low">The loop predicts lower than glucose really goes: it may give too little insulin.</string>
+    <string name="learner_delivery_none">Pump check: no data yet.</string>
+    <string name="learner_delivery_row" comment="%1$d=days; SMB: %2$d asked, %3$d not found, %4$d without a request; temp basal: %5$d asked, %6$d not found">Pump check, %1$d days. SMB: asked %2$d, not found %3$d, without a request %4$d. Temp basal: asked %5$d, not found %6$d</string>
+    <string name="learner_delivery_ok">What the loop asked for reached the pump.</string>
+    <string name="learner_delivery_problem">Not all of it reached the pump. Check the connection with the pump and the loop mode.</string>
 </resources>

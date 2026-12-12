@@ -116,6 +116,12 @@ class LearnerPlugin(
         val crProposal: CrProposal? = null,
         /** How often each AIMI protection acted in the last 7 days, and lows after. Report only. */
         val guards: List<GuardStat> = emptyList(),
+        /** Self-check (user 12.12), report only: protection and boost in one run (should be 0), prediction error,
+         *  what the pump really did against what the loop asked, and the audit of the last applied change. */
+        val conflicts: Int = 0,
+        val prediction: PredictionCheck? = null,
+        val delivery: DeliveryCheck? = null,
+        val audit: ChangeAudit? = null,
     )
 
     private val store = LearnerStore(prefs)
@@ -131,6 +137,10 @@ class LearnerPlugin(
     @Volatile private var highs: List<HighEvent> = emptyList()
     @Volatile private var cr: CrCard? = null
     @Volatile private var guards: List<GuardStat> = emptyList()
+    @Volatile private var conflicts: Int = 0
+    @Volatile private var prediction: PredictionCheck? = null
+    @Volatile private var delivery: DeliveryCheck? = null
+    @Volatile private var audit: ChangeAudit? = null
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
 
@@ -509,11 +519,39 @@ class LearnerPlugin(
         dayScores = DayScoreEngine.scores(steps, days)
         hints = LearnerHintsEngine.hints(steps)
         highs = HighCauseEngine.events(steps)
-        guards = runCatching { GuardReportEngine.stats(history.apsReasons(now, GuardReportEngine.DAYS), steps) }
+        val runs = runCatching { history.apsRuns(now, GuardReportEngine.DAYS) }
+            .onFailure { aapsLogger.error(LTag.APS, "Learner: loop runs not read", it) }.getOrDefault(emptyList())
+        val reasons = runs.map { it.time to it.reason }
+        guards = runCatching { GuardReportEngine.stats(reasons, steps) }
             .onFailure { aapsLogger.error(LTag.APS, "Learner: protection report failed", it) }.getOrDefault(emptyList())
+        conflicts = GuardReportEngine.conflicts(reasons)
+        if (conflicts > 0) aapsLogger.error(LTag.APS, "Learner: $conflicts loop runs with a protection and a boost at the same time")
+        prediction = runCatching { PredictionErrorEngine.check(runs, steps) }
+            .onFailure { aapsLogger.error(LTag.APS, "Learner: prediction check failed", it) }.getOrNull()
+        delivery = runCatching {
+            val from = now - DeliveryCheckEngine.DAYS * 86_400_000L
+            val (boluses, tbrs) = history.deliveries(now, DeliveryCheckEngine.DAYS)
+            // The last 15 min are left out: what the loop asked just now may still be on its way to the pump.
+            DeliveryCheckEngine.check(runs.filter { it.time in from..(now - 900_000L) }, boluses.filter { it.time <= now - 900_000L }, tbrs)
+        }.onFailure { aapsLogger.error(LTag.APS, "Learner: delivery check failed", it) }.getOrNull()
+        audit = runCatching { changeAudit(now) }.onFailure { aapsLogger.error(LTag.APS, "Learner: change audit failed", it) }.getOrNull()
         cr = runCatching { crCard(history.steps(now, CrCardEngine.DAYS))?.second }.onFailure { aapsLogger.error(LTag.APS, "Learner: CR card failed", it) }.getOrNull()
         observedIsf = runCatching { observedIsf(steps) }.onFailure { aapsLogger.error(LTag.APS, "Learner: observed ISF failed", it) }.getOrNull()
         refresh()
+    }
+
+    /** The audit of the last applied change; a "worse" verdict is notified once per change. */
+    private suspend fun changeAudit(now: Long): ChangeAudit? {
+        val entry = ChangeAuditEngine.lastChange(store.journal, now) ?: return null
+        // A finished audit does not change any more: no need to read up to 36 days of history again.
+        audit?.let { if (it.entry == entry && it.daysAfter >= ChangeAuditEngine.DAYS) return it }
+        val days = ((now - entry.at) / 86_400_000L).toInt() + ChangeAuditEngine.DAYS + 1
+        val result = ChangeAuditEngine.audit(entry, history.steps(now, days.coerceAtMost(ChangeAuditEngine.MAX_AGE_DAYS + ChangeAuditEngine.DAYS + 1)), now)
+        if (result.verdict == AuditVerdict.WORSE && store.auditNotifiedAt != entry.at) {
+            store.auditNotifiedAt = entry.at
+            notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_audit_notice), level = NotificationLevel.INFO)
+        }
+        return result
     }
 
     /** The AIMI real ISF meter over the history, compared with the ISF of the profile in force (with its percentage). */
@@ -777,6 +815,10 @@ class LearnerPlugin(
             cr = cr,
             crProposal = store.crProposal,
             guards = guards,
+            conflicts = conflicts,
+            prediction = prediction,
+            delivery = delivery,
+            audit = audit,
             journal = store.journal,
             dura = prefs.get(DoubleKey.ApsAutoIsfDuraWeight),
             hours = store.lastHours,
