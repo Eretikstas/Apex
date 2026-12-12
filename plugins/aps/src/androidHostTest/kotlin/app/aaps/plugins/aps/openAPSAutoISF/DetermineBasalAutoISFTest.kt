@@ -40,14 +40,14 @@ class DetermineBasalAutoISFTest : TestBaseWithProfile() {
         date = currentTime
     )
 
-    private fun iobArray(iob: Double = 1.0) = Array(48) { i ->
+    private fun iobArray(iob: Double = 1.0, activity: Double = 0.0) = Array(48) { i ->
         val time = currentTime + i * 5 * 60000L
         IobTotal(
             time = time,
             iob = iob,
-            activity = 0.0,
+            activity = activity,
             lastBolusTime = currentTime - 3600000L,
-            iobWithZeroTemp = IobTotal(time = time, iob = iob, activity = 0.0)
+            iobWithZeroTemp = IobTotal(time = time, iob = iob, activity = activity)
         )
     }
 
@@ -360,12 +360,13 @@ class DetermineBasalAutoISFTest : TestBaseWithProfile() {
         guards: AutoIsfGuardInput = AutoIsfGuardInput(),
         bg: Double = 150.0,
         delta: Double = 5.0,
-        iob: Double = 1.0
+        iob: Double = 1.0,
+        activity: Double = 0.0
     ): RT =
         sut.determine_basal(
             glucose_status = GlucoseStatusSMB(glucose = bg, noise = 0.0, delta = delta, shortAvgDelta = delta, longAvgDelta = delta, date = currentTime),
             currenttemp = CurrentTemp(0, 0.0, null),
-            iob_data_array = iobArray(iob),
+            iob_data_array = iobArray(iob, activity),
             profile = profile().copy(current_basal = 1.0, aimi_basal_multiplier = aimiMultiplier),
             autosens_data = AutosensResult(ratio = autosens),
             meal_data = noMeal(),
@@ -442,7 +443,8 @@ class DetermineBasalAutoISFTest : TestBaseWithProfile() {
 
     @Test
     fun `the stacking brake takes back a basal boost`() {
-        val rt = runBoost(aimiMultiplier = 1.2, guards = AutoIsfGuardInput(stackingBrakeOn = true), bg = 150.0, delta = 1.0, iob = 2.0)
+        // 2 U on board and acting (-5 mg/dL per 5 min): the prediction falls under glucose, a slow rise only.
+        val rt = runBoost(aimiMultiplier = 1.2, guards = AutoIsfGuardInput(stackingBrakeOn = true), bg = 150.0, delta = 1.0, iob = 2.0, activity = 0.02)
         assertThat(rt.console()).contains("AIMI basal learner x1.2")
         assertThat(rt.console()).contains("Basal boost off (stacking brake)")
         assertThat(rt.reason.toString()).contains("Boosts off: stacking brake")
@@ -450,14 +452,14 @@ class DetermineBasalAutoISFTest : TestBaseWithProfile() {
 
     @Test
     fun `without the stacking brake switch the basal boost stays`() {
-        val rt = runBoost(aimiMultiplier = 1.2, bg = 150.0, delta = 1.0, iob = 2.0)
+        val rt = runBoost(aimiMultiplier = 1.2, bg = 150.0, delta = 1.0, iob = 2.0, activity = 0.02)
         assertThat(rt.console()).doesNotContain("Basal boost off")
         assertThat(rt.reason.toString()).doesNotContain("Boosts off")
     }
 
     @Test
     fun `the stacking brake does nothing when no boost was applied`() {
-        val rt = runBoost(aimiMultiplier = 1.0, guards = AutoIsfGuardInput(stackingBrakeOn = true), bg = 150.0, delta = 1.0, iob = 2.0)
+        val rt = runBoost(aimiMultiplier = 1.0, guards = AutoIsfGuardInput(stackingBrakeOn = true), bg = 150.0, delta = 1.0, iob = 2.0, activity = 0.02)
         assertThat(rt.console()).doesNotContain("Basal boost off")
         assertThat(rt.reason.toString()).doesNotContain("Boosts off")
     }
