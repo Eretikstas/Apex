@@ -36,4 +36,23 @@
     <string name="sibionics_other_device">%1$s · %2$s (%3$d дБм), не имя Sibionics 2</string>
     <string name="sibionics_no_name">(без имени)</string>
     <string name="sibionics_not_seen_hint">Сенсора Sibionics в эфире нет. Сенсор работает с одним приложением: пока к нему подключён JugglucoNG (или приложение Sibionics), другие его не видят. Проверьте и разрешение «Устройства поблизости».</string>
+    <string name="sibionics_algo_title">Алгоритм датчика</string>
+    <string name="sibionics_algo_warning">Это меняет глюкозу, которую получает цикл. Последние 6 часов пересчитываются. Новый выбор сначала проверь на запасном датчике.</string>
+    <string name="sibionics_algo_stock">Sibionics по умолчанию</string>
+    <string name="sibionics_algo_stock_desc">Точный алгоритм датчика Sibionics</string>
+    <string name="sibionics_algo_responsive">Быстрый отклик</string>
+    <string name="sibionics_algo_responsive_desc">Исходная модель уровня и скорости изменения глюкозы</string>
+    <string name="sibionics_algo_balanced">Лёгкое сглаживание</string>
+    <string name="sibionics_algo_balanced_desc">Ограниченное подавление шума с близким следованием штатной модели</string>
+    <string name="sibionics_algo_state">Адаптивная коррекция</string>
+    <string name="sibionics_algo_state_desc">Компенсация дрейфа датчика, физиологической задержки и артефактов</string>
+    <string name="sibionics_algo_v2">Adaptive V2 (экспериментально)</string>
+    <string name="sibionics_algo_v2_desc">Новая модель, которая использует замеры из пальца напрямую</string>
+    <string name="sibionics_algo_calibration">Калибровка</string>
+    <string name="sibionics_algo_calibration_desc">Использовать калибровки внутри алгоритма</string>
+    <string name="sibionics_algo_sensitivity">Чувствительность</string>
+    <string name="sibionics_algo_sensor_value">Значение датчика: %1$s</string>
+    <string name="sibionics_algo_sensitivity_bad">Чувствительность должна быть от 0,8 до 2,5</string>
+    <string name="sibionics_algo_sensitivity_save">Применить чувствительность</string>
+    <string name="sibionics_algo_sensitivity_sensor">Значение датчика</string>
 </resources>

@@ -41,6 +41,13 @@ import app.aaps.plugins.sibionics.SibionicsFoundDevice
 import app.aaps.plugins.sibionics.SibionicsPlugin
 import app.aaps.plugins.sibionics.SibionicsSession
 import java.util.Locale
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.text.input.KeyboardType
+import tk.glucodata.drivers.sibionics.SibionicsAlgorithmSelection
+import tk.glucodata.drivers.sibionics.SibionicsCustomAlgorithmModel
+import java.text.NumberFormat
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Switch
 import androidx.compose.ui.Alignment
@@ -73,7 +80,8 @@ private fun SibionicsScreen(plugin: SibionicsPlugin) {
         status = status, found = found, scanning = scanning, initialCode = plugin.sensorCode(),
         hasPermission = plugin.hasBluetoothPermission(),
         formatGlucose = plugin::formatGlucose, formatTime = plugin::formatTime,
-        onSetCode = plugin::setSensorCode, onScan = { all -> plugin.scan(all) }, onChoose = plugin::choose, onForget = plugin::forget
+        onSetCode = plugin::setSensorCode, onScan = { all -> plugin.scan(all) }, onChoose = plugin::choose, onForget = plugin::forget,
+        onAlgorithm = plugin::setAlgorithm, onSensitivity = plugin::setSensitivity
     )
 }
 
@@ -90,7 +98,9 @@ internal fun SibionicsScreenContent(
     onSetCode: (String) -> Boolean,
     onScan: (Boolean) -> Unit,
     onChoose: (SibionicsFoundDevice) -> Unit,
-    onForget: () -> Unit
+    onForget: () -> Unit,
+    onAlgorithm: (SibionicsAlgorithmSelection) -> Unit = {},
+    onSensitivity: (Float?) -> Boolean = { true }
 ) {
     var code by remember { mutableStateOf(initialCode) }
     var codeError by remember { mutableStateOf(false) }
@@ -148,6 +158,8 @@ internal fun SibionicsScreenContent(
             }
         }
 
+        AlgorithmCard(status, onAlgorithm, onSensitivity)
+
         if (status.bleName.isEmpty()) {
             Text(stringResource(R.string.sibionics_step_search), style = MaterialTheme.typography.titleMedium)
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -204,4 +216,72 @@ private fun phaseText(phase: SibionicsSession.Phase, connected: Boolean): Int = 
     phase != SibionicsSession.Phase.IDLE      -> R.string.sibionics_state_handshake
     connected                                 -> R.string.sibionics_state_connected
     else                                      -> R.string.sibionics_state_searching
+}
+
+/** The JugglucoNG models in the order JugglucoNG shows them. */
+private val models = listOf(
+    SibionicsCustomAlgorithmModel.STOCK to (R.string.sibionics_algo_stock to R.string.sibionics_algo_stock_desc),
+    SibionicsCustomAlgorithmModel.RESPONSIVE_ESTIMATOR to (R.string.sibionics_algo_responsive to R.string.sibionics_algo_responsive_desc),
+    SibionicsCustomAlgorithmModel.BALANCED_TRACKER to (R.string.sibionics_algo_balanced to R.string.sibionics_algo_balanced_desc),
+    SibionicsCustomAlgorithmModel.STATE_MODEL to (R.string.sibionics_algo_state to R.string.sibionics_algo_state_desc),
+    SibionicsCustomAlgorithmModel.ADAPTIVE_V2 to (R.string.sibionics_algo_v2 to R.string.sibionics_algo_v2_desc)
+)
+
+/** Sensor algorithm: the glucose model, calibrations inside it and the sensitivity, as in JugglucoNG. */
+@Composable
+private fun AlgorithmCard(
+    status: SibionicsPlugin.Status,
+    onAlgorithm: (SibionicsAlgorithmSelection) -> Unit,
+    onSensitivity: (Float?) -> Boolean
+) {
+    var sensitivityText by remember(status.sensitivityUsed) { mutableStateOf(String.format(Locale.getDefault(), "%.2f", status.sensitivityUsed)) }
+    var sensitivityError by remember { mutableStateOf(false) }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.sibionics_algo_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.sibionics_algo_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            models.forEach { (model, texts) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(selected = status.algorithm.model == model, onClick = { onAlgorithm(status.algorithm.withModel(model)) }),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = status.algorithm.model == model, onClick = null)
+                    Column(modifier = Modifier.padding(start = AapsSpacing.medium)) {
+                        Text(stringResource(texts.first))
+                        Text(stringResource(texts.second), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.sibionics_algo_calibration))
+                    Text(stringResource(R.string.sibionics_algo_calibration_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = status.algorithm.calibrationEnabled, onCheckedChange = { onAlgorithm(status.algorithm.withCalibration(it)) })
+            }
+            OutlinedTextField(
+                value = sensitivityText,
+                onValueChange = { sensitivityText = it; sensitivityError = false },
+                label = { Text(stringResource(R.string.sibionics_algo_sensitivity)) },
+                supportingText = { Text(stringResource(R.string.sibionics_algo_sensor_value, String.format(Locale.getDefault(), "%.2f", status.sensitivity))) },
+                isError = sensitivityError,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (sensitivityError) Text(stringResource(R.string.sibionics_algo_sensitivity_bad), color = MaterialTheme.colorScheme.error)
+            Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+                OutlinedButton(onClick = {
+                    val value = NumberFormat.getInstance(Locale.getDefault()).runCatching { parse(sensitivityText.trim())?.toFloat() }.getOrNull()
+                    sensitivityError = value == null || !onSensitivity(value)
+                }) { Text(stringResource(R.string.sibionics_algo_sensitivity_save)) }
+                if (status.sensitivityByHand) TextButton(onClick = {
+                    sensitivityError = false
+                    onSensitivity(null)
+                }) { Text(stringResource(R.string.sibionics_algo_sensitivity_sensor)) }
+            }
+        }
+    }
 }

@@ -3,6 +3,7 @@ package app.aaps.plugins.sibionics
 import android.content.Context
 import app.aaps.core.keys.interfaces.Preferences
 import org.json.JSONObject
+import tk.glucodata.drivers.sibionics.SibionicsAlgorithmSelection
 import tk.glucodata.drivers.sibionics.SibionicsSampleJournal
 import tk.glucodata.drivers.sibionics.SibionicsSourceSample
 import java.io.File
@@ -43,6 +44,16 @@ internal class SibionicsStore(context: Context, private val preferences: Prefere
         get() = read().optString(KEY_BLE_NAME)
         set(value) = update { put(KEY_BLE_NAME, value) }
 
+    /** Glucose model and calibration inside it (JugglucoNG "Sensor algorithm"). Kept when the sensor is forgotten. */
+    var algorithm: SibionicsAlgorithmSelection
+        get() = read().optInt(KEY_ALGORITHM, -1).let { if (it < 0) SibionicsAlgorithmSelection.DEFAULT else SibionicsAlgorithmSelection.fromStorage(it) }
+        set(value) = update { put(KEY_ALGORITHM, value.storageId) }
+
+    /** Sensitivity set by hand for this sensor, null to use the one of the sensor code. Forgotten with the sensor. */
+    var sensitivityOverride: Float?
+        get() = read().optDouble(KEY_SENSITIVITY, Double.NaN).takeIf { it.isFinite() && it > 0.0 }?.toFloat()
+        set(value) = update { if (value == null) remove(KEY_SENSITIVITY) else put(KEY_SENSITIVITY, value.toDouble()) }
+
     fun identity(): SibionicsIdentity? = SibionicsIdentityParser.parse(sensorCode.ifBlank { null })
 
     /** Session state of [identity]'s sensor. */
@@ -51,7 +62,9 @@ internal class SibionicsStore(context: Context, private val preferences: Prefere
     /** Forget the sensor: its code, address and session files. */
     fun forget() {
         identity()?.let { SessionFiles(it.sensorId).clearAll() }
+        val keep = algorithm
         preferences.put(SibionicsStringNonKey.State, "")
+        algorithm = keep
     }
 
     private inner class SessionFiles(sensorId: String) : SibionicsSessionStore {
@@ -89,6 +102,8 @@ internal class SibionicsStore(context: Context, private val preferences: Prefere
         const val KEY_CODE = "sensor_code"
         const val KEY_ADDRESS = "address"
         const val KEY_BLE_NAME = "ble_name"
+        const val KEY_ALGORITHM = "algorithm"
+        const val KEY_SENSITIVITY = "sensitivity_override"
         const val KEY_START = "session_start_"
         const val KEY_LAST_SEEN = "last_seen_"
     }

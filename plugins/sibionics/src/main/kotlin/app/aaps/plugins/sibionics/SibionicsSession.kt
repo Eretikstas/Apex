@@ -1,6 +1,5 @@
 package app.aaps.plugins.sibionics
 
-import tk.glucodata.drivers.sibionics.SibionicsAdaptiveAlgorithmContext
 import tk.glucodata.drivers.sibionics.SibionicsAlgorithmContext
 import tk.glucodata.drivers.sibionics.SibionicsAlgorithmMode
 import tk.glucodata.drivers.sibionics.SibionicsAlgorithmSelection
@@ -85,6 +84,10 @@ internal class SibionicsSession(
     private val listener: SibionicsSessionListener,
     /** Finger-stick calibrations of this session: stock value at pairing and finger value, both mmol/L. */
     private val anchors: () -> List<SibionicsCalibrationAnchor> = { emptyList() },
+    /** Glucose model and whether calibrations are used inside it, as in JugglucoNG "Sensor algorithm". */
+    private val selection: SibionicsAlgorithmSelection = SibionicsAlgorithmSelection.STOCK_CALIBRATED,
+    /** Sensitivity set by hand, or null to use the one of the sensor code. */
+    private val sensitivityOverride: Float? = null,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
 
@@ -101,11 +104,14 @@ internal class SibionicsSession(
         val authFailed: Boolean
     )
 
+    // Plain Stock: a finger stick is paired with this value, so a calibration never depends on the chosen model.
     private val algorithm = SibionicsAlgorithmContext(identity.sensorId)
 
-    // Only its calibration formula is used (JugglucoNG "integrated calibration", Stock calibrated): it keeps no state.
-    // The algorithm itself stays on plain Stock, so the journal replay never depends on calibrations.
-    private val calibrator = SibionicsAdaptiveAlgorithmContext()
+    // The chosen model, fed the same minutes. It runs its own Stock inside (same sensitivity, same mode), then the
+    // calibration and the model on top. Its value is the one AAPS gets.
+    private val model = SibionicsAlgorithmContext(identity.sensorId)
+
+    private val sensitivity: Float get() = sensitivityOverride ?: identity.sensitivity
     private var phase = Phase.IDLE
 
     /** Next index to ask the sensor for: everything below it was processed. */
@@ -292,7 +298,7 @@ internal class SibionicsSession(
                 impedance = entry.rawImpedance.toFloat(),
                 variantId = SibionicsIdentity.VARIANT.ordinal
             )
-            val glucoseMmol = runAlgorithm(entry.index, entry.rawMmol, entry.temperatureC, entry.rawImpedance.toFloat(), time)
+            val (glucoseMmol, modelMmol) = runAlgorithm(entry.index, entry.rawMmol, entry.temperatureC, entry.rawImpedance.toFloat(), time)
             nextIndex = entry.index + 1
             if (live) lastLiveIndex = entry.index
             if (time > lastSeen) lastSeen = time
@@ -301,7 +307,7 @@ internal class SibionicsSession(
                 io.log("invalid glucose idx=${entry.index} value=$stockMgdl raw=${entry.rawMgdl}")
                 continue
             }
-            readings += reading(entry.index, glucoseMmol, entry.rawMgdl.toDouble(), time, live)
+            readings += reading(entry.index, glucoseMmol, modelMmol, entry.rawMgdl.toDouble(), time, live)
         }
         // The raw minutes are stored before anything is reported: a restart then rebuilds the same state.
         if (journal.isNotEmpty()) store.appendJournal(journal)
@@ -347,6 +353,7 @@ internal class SibionicsSession(
 
     private fun resetState(keepSessionStart: Boolean) {
         algorithm.reset()
+        model.reset()
         store.clearJournal()
         nextIndex = 0
         lastLiveIndex = -1
@@ -359,13 +366,17 @@ internal class SibionicsSession(
         }
     }
 
-    private fun runAlgorithm(index: Int, rawMmol: Float, temperatureC: Float, impedance: Float, time: Long): Float {
-        if (index <= 1) algorithm.reset()
+    /** One minute through Stock and through the chosen model: (Stock, model value), both mmol/L. */
+    private fun runAlgorithm(index: Int, rawMmol: Float, temperatureC: Float, impedance: Float, time: Long): Pair<Float, Float> {
+        if (index <= 1) {
+            algorithm.reset()
+            model.reset()
+        }
         // Always the REPLAY mode, also for live minutes. Between two exact refreshes the vendor wrapper reuses the last
         // correction, but it keeps one for LIVE and one for REPLAY: minutes read back after a link loss then started
         // without any correction (up to 1.4 mmol/L off in the tests). One mode for all gives the same value for a minute
         // whether it came live, after a link loss or from the journal after an app restart.
-        return algorithm.process(
+        val stock = algorithm.process(
             rawMmol = rawMmol,
             temperatureC = temperatureC,
             index = index,
@@ -373,37 +384,44 @@ internal class SibionicsSession(
             impedance = impedance,
             eventTimeMs = time
         )
+        // Calibrations count from the time they were made: the model applies only those made up to [time].
+        val list = if (selection.calibrationEnabled) anchors().filter { it.timestampMs >= sessionStart } else emptyList()
+        val value = model.process(
+            rawMmol = rawMmol,
+            temperatureC = temperatureC,
+            index = index,
+            mode = SibionicsAlgorithmMode.REPLAY,
+            impedance = impedance,
+            eventTimeMs = time,
+            calibrationAnchors = list
+        )
+        return stock to value
     }
 
-    /** The reading for one processed minute: Stock, and the value with the calibrations made up to [time]. */
-    private fun reading(index: Int, stockMmol: Float, rawMgdl: Double, time: Long, live: Boolean): SibionicsReading {
+    /** The reading for one processed minute: Stock, and the value of the chosen model (with the calibrations made up to [time]). */
+    private fun reading(index: Int, stockMmol: Float, modelMmol: Float, rawMgdl: Double, time: Long, live: Boolean): SibionicsReading {
         val stockMgdl = stockMmol * SibionicsConstants.MGDL_PER_MMOLL
-        val calibratedMgdl = calibrate(stockMmol, time) * SibionicsConstants.MGDL_PER_MMOLL
+        val modelMgdl = modelMmol * SibionicsConstants.MGDL_PER_MMOLL
         val glucoseMgdl = when {
-            !calibratedMgdl.isFinite() -> {
-                io.log("calibration gave no number idx=$index, Stock $stockMgdl used")
+            !modelMgdl.isFinite() -> {
+                io.log("model ${selection.name} gave no number idx=$index, Stock $stockMgdl used")
                 stockMgdl
             }
-            // A calibration may not push a value out of what the sensor can show: it is held at the edge, not
-            // silently replaced by the uncalibrated value.
-            calibratedMgdl < MIN_CALIBRATED_MGDL || calibratedMgdl > SibionicsConstants.MAX_ALGORITHM_GLUCOSE_MGDL -> {
-                io.log("calibrated value $calibratedMgdl idx=$index out of range, held at the edge")
-                calibratedMgdl.coerceIn(MIN_CALIBRATED_MGDL, SibionicsConstants.MAX_ALGORITHM_GLUCOSE_MGDL)
+            // A calibration or a model may not push a value out of what the sensor can show: it is held at the edge,
+            // not silently replaced by the Stock value.
+            modelMgdl < MIN_CALIBRATED_MGDL || modelMgdl > SibionicsConstants.MAX_ALGORITHM_GLUCOSE_MGDL -> {
+                io.log("model value $modelMgdl idx=$index out of range, held at the edge")
+                modelMgdl.coerceIn(MIN_CALIBRATED_MGDL, SibionicsConstants.MAX_ALGORITHM_GLUCOSE_MGDL)
             }
-            else -> calibratedMgdl
+            else -> modelMgdl
         }
         return SibionicsReading(time, glucoseMgdl.toDouble(), stockMgdl.toDouble(), rawMgdl, index, live)
     }
 
-    /** Stock value [stockMmol] at [time] with the calibrations made up to then; Stock itself when there are none. */
-    private fun calibrate(stockMmol: Float, time: Long): Float {
-        val list = anchors().filter { it.timestampMs >= sessionStart }
-        if (list.isEmpty()) return stockMmol
-        return calibrator.applyIntegratedCalibration(stockMmol, time, list)
-    }
-
     private fun configureAlgorithm() {
-        algorithm.configure(identity.shortCode, identity.sensitivity, SibionicsIdentity.VARIANT, SibionicsAlgorithmSelection.STOCK)
+        algorithm.configure(identity.shortCode, sensitivity, SibionicsIdentity.VARIANT, SibionicsAlgorithmSelection.STOCK)
+        model.configure(identity.shortCode, sensitivity, SibionicsIdentity.VARIANT, selection)
+        io.log("algorithm ${selection.name}, sensitivity $sensitivity${if (sensitivityOverride != null) " (set by hand)" else ""}")
     }
 
     /**
@@ -421,18 +439,19 @@ internal class SibionicsSession(
             store.clearJournal()
             return
         }
-        var last: Float? = null
+        var last: Double? = null
         val recent = mutableListOf<SibionicsReading>()
         val reportFrom = clock() - RESTORE_REPORT_MS
         for (sample in samples) {
-            val value = runAlgorithm(sample.index, sample.rawMmol, sample.temperatureC, sample.impedance, sample.timestampMs)
-            if (value.isFinite()) last = value
+            val (value, modelValue) = runAlgorithm(sample.index, sample.rawMmol, sample.temperatureC, sample.impedance, sample.timestampMs)
             val valueMgdl = value * SibionicsConstants.MGDL_PER_MMOLL
-            if (sample.timestampMs >= reportFrom && SibionicsConstants.isValidAlgorithmGlucoseMgdl(valueMgdl))
-                recent += reading(sample.index, value, (sample.rawMmol * SibionicsConstants.MGDL_PER_MMOLL).toDouble(), sample.timestampMs, live = false)
+            if (!SibionicsConstants.isValidAlgorithmGlucoseMgdl(valueMgdl)) continue
+            val reading = reading(sample.index, value, modelValue, (sample.rawMmol * SibionicsConstants.MGDL_PER_MMOLL).toDouble(), sample.timestampMs, live = false)
+            last = reading.glucoseMgdl
+            if (sample.timestampMs >= reportFrom) recent += reading
         }
         nextIndex = samples.last().index + 1
-        lastGlucose = last?.let { (it * SibionicsConstants.MGDL_PER_MMOLL).toDouble() }
+        lastGlucose = last
         io.log("algorithm rebuilt from ${samples.size} journal minutes, next idx=$nextIndex")
         // The journal is written before the values reach the database. If the app was stopped in between, those
         // values would be lost for good (the cursor is already past them). So the recent ones are given again:

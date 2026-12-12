@@ -36,4 +36,23 @@
     <string name="sibionics_other_device" comment="%1$s=Bluetooth name, %2$s=address, %3$d=signal in dBm">%1$s · %2$s (%3$d dBm), not a Sibionics 2 name</string>
     <string name="sibionics_no_name">(no name)</string>
     <string name="sibionics_not_seen_hint">No Sibionics sensor on the air. A sensor talks to one app at a time: while JugglucoNG (or the Sibionics app) is connected to it, other apps do not see it. Check also the "Nearby devices" permission.</string>
+    <string name="sibionics_algo_title">Sensor algorithm</string>
+    <string name="sibionics_algo_warning">This changes the glucose the loop gets. The last 6 hours are computed again. Try a new choice on a spare sensor first.</string>
+    <string name="sibionics_algo_stock">Sibionics default</string>
+    <string name="sibionics_algo_stock_desc">Exact Sibionics sensor algorithm</string>
+    <string name="sibionics_algo_responsive">Fast response</string>
+    <string name="sibionics_algo_responsive_desc">Original glucose level and speed model</string>
+    <string name="sibionics_algo_balanced">Light smoothing</string>
+    <string name="sibionics_algo_balanced_desc">Limited noise reduction that stays close to the stock model</string>
+    <string name="sibionics_algo_state">Adaptive correction</string>
+    <string name="sibionics_algo_state_desc">Corrects sensor drift, body delay and artifacts</string>
+    <string name="sibionics_algo_v2">Adaptive V2 (experimental)</string>
+    <string name="sibionics_algo_v2_desc">New model that uses finger sticks directly</string>
+    <string name="sibionics_algo_calibration">Calibration</string>
+    <string name="sibionics_algo_calibration_desc">Use calibrations inside the algorithm</string>
+    <string name="sibionics_algo_sensitivity">Sensitivity</string>
+    <string name="sibionics_algo_sensor_value" comment="%1$s=sensitivity from the sensor code, e.g. 1.70">Sensor value: %1$s</string>
+    <string name="sibionics_algo_sensitivity_bad">Sensitivity must be from 0.8 to 2.5</string>
+    <string name="sibionics_algo_sensitivity_save">Use this sensitivity</string>
+    <string name="sibionics_algo_sensitivity_sensor">Use sensor value</string>
 </resources>

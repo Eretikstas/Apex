@@ -5,7 +5,11 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import tk.glucodata.drivers.sibionics.SibionicsAlgorithmSelection
 import tk.glucodata.drivers.sibionics.SibionicsCalibrationAnchor
+import tk.glucodata.drivers.sibionics.SibionicsConstants
 import tk.glucodata.drivers.sibionics.SibionicsProtocol
 import tk.glucodata.drivers.sibionics.SibionicsSourceSample
 
@@ -82,8 +86,13 @@ class SibionicsSessionTest {
 
     private fun session(
         store: FakeStore, io: FakeIo, listener: FakeListener,
-        anchors: List<SibionicsCalibrationAnchor> = emptyList()
-    ) = SibionicsSession(identity, "AA:BB:CC:DD:EE:FF", store, io, listener, anchors = { anchors }, clock = { now })
+        anchors: List<SibionicsCalibrationAnchor> = emptyList(),
+        selection: SibionicsAlgorithmSelection = SibionicsAlgorithmSelection.STOCK_CALIBRATED,
+        sensitivity: Float? = null
+    ) = SibionicsSession(
+        identity, "AA:BB:CC:DD:EE:FF", store, io, listener, anchors = { anchors },
+        selection = selection, sensitivityOverride = sensitivity, clock = { now }
+    )
 
     /** Handshake up to the data request, then one page ending with the live minute. */
     private fun runFirstLink(s: SibionicsSession, io: FakeIo, count: Int = 6) {
@@ -181,7 +190,57 @@ class SibionicsSessionTest {
         val after = calibrated.readings.last()
         assertEquals(before.stockMgdl, after.stockMgdl, 0.0001)
         assertTrue(after.glucoseMgdl > after.stockMgdl, "offset +1 mmol/L must raise the value")
-        assertTrue(after.glucoseMgdl - after.stockMgdl <= 18.0 + 0.0001, "never more than the finger-stick difference")
+        // The calibrated value is rounded to 0.1 mmol/L like the vendor value (1.8 mg/dL).
+        assertTrue(after.glucoseMgdl - after.stockMgdl <= 18.0 + 1.8, "never more than the finger-stick difference")
+    }
+
+    @Test
+    fun `Sibionics default without calibration ignores finger sticks`() {
+        val anchor = SibionicsCalibrationAnchor(sensorMmol = 6.0f, referenceMmol = 7.0f, timestampMs = now - 2 * 60_000L)
+        val listener = FakeListener()
+        val io = FakeIo()
+        runFirstLink(session(FakeStore(), io, listener, listOf(anchor), SibionicsAlgorithmSelection.STOCK), io)
+        assertEquals(6, listener.readings.size)
+        listener.readings.forEach { assertEquals(it.stockMgdl, it.glucoseMgdl, 0.0001) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+    fun `every algorithm gives values in range and the same values again after a restart`(storageId: Int) {
+        val selection = SibionicsAlgorithmSelection.fromStorage(storageId)
+        assertEquals(storageId, selection.storageId)
+        val anchor = SibionicsCalibrationAnchor(sensorMmol = 6.0f, referenceMmol = 6.5f, timestampMs = now - 3 * 60_000L)
+        val store = FakeStore()
+        val live = FakeListener()
+        FakeIo().let { io -> runFirstLink(session(store, io, live, listOf(anchor), selection), io, count = 25) }
+        assertEquals(25, live.readings.size)
+        live.readings.forEach {
+            assertTrue(it.glucoseMgdl.isFinite() && it.glucoseMgdl in 39.0..SibionicsConstants.MAX_ALGORITHM_GLUCOSE_MGDL.toDouble(), "${selection.name} gave ${it.glucoseMgdl}")
+        }
+        val again = FakeListener()
+        session(store, FakeIo(), again, listOf(anchor), selection)
+        assertEquals(live.readings.map { it.timestamp to it.glucoseMgdl }, again.readings.map { it.timestamp to it.glucoseMgdl })
+    }
+
+    @Test
+    fun `a changed algorithm rebuilds the stored minutes with the new model`() {
+        val store = FakeStore()
+        val first = FakeListener()
+        FakeIo().let { io -> runFirstLink(session(store, io, first, selection = SibionicsAlgorithmSelection.STOCK), io, count = 25) }
+        val rebuilt = FakeListener()
+        session(store, FakeIo(), rebuilt, selection = SibionicsAlgorithmSelection.BALANCED_TRACKER)
+        assertEquals(first.readings.map { it.timestamp }, rebuilt.readings.map { it.timestamp })
+        // Stock stays the same: a finger stick keeps its pairing whatever model is chosen.
+        assertEquals(first.readings.map { it.stockMgdl }, rebuilt.readings.map { it.stockMgdl })
+    }
+
+    @Test
+    fun `a sensitivity set by hand changes the values`() {
+        val plain = FakeListener()
+        FakeIo().let { io -> runFirstLink(session(FakeStore(), io, plain, selection = SibionicsAlgorithmSelection.STOCK), io, count = 25) }
+        val manual = FakeListener()
+        FakeIo().let { io -> runFirstLink(session(FakeStore(), io, manual, selection = SibionicsAlgorithmSelection.STOCK, sensitivity = identity.sensitivity * 1.5f), io, count = 25) }
+        assertTrue(plain.readings.map { it.stockMgdl } != manual.readings.map { it.stockMgdl }, "another sensitivity must change Stock")
     }
 
     @Test

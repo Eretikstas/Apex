@@ -44,8 +44,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import tk.glucodata.drivers.sibionics.SibionicsAlgorithmSelection
 import tk.glucodata.drivers.sibionics.SibionicsCalibrationAnchor
 import tk.glucodata.drivers.sibionics.SibionicsConstants
+import tk.glucodata.drivers.sibionics.SibionicsSensitivity
 
 /**
  * Sibionics 2 read by AAPS itself over Bluetooth, no other app in between. The vendor's own algorithm (V116A,
@@ -83,6 +85,10 @@ class SibionicsPlugin(
         val sensorName: String = "",
         val sensitivity: Float = 0f,
         val sensitivityFromCode: Boolean = false,
+        /** Sensitivity the algorithm uses: set by hand, or [sensitivity]. */
+        val sensitivityUsed: Float = 0f,
+        val sensitivityByHand: Boolean = false,
+        val algorithm: SibionicsAlgorithmSelection = SibionicsAlgorithmSelection.DEFAULT,
         val bleName: String = "",
         val connected: Boolean = false,
         val phase: SibionicsSession.Phase = SibionicsSession.Phase.IDLE,
@@ -197,6 +203,30 @@ class SibionicsPlugin(
 
     fun sensorCode(): String = store.sensorCode
 
+    /**
+     * Use [selection] for the glucose AAPS gets. The link is started again: the session rebuilds the model from the
+     * stored minutes and gives the last hours again with the new values, which the database updates.
+     */
+    internal fun setAlgorithm(selection: SibionicsAlgorithmSelection) {
+        if (store.algorithm == selection) return
+        store.algorithm = selection
+        aapsLogger.debug(LTag.BGSOURCE, "Sibionics: algorithm ${selection.name}")
+        startLink()
+    }
+
+    /**
+     * Use [value] as the sensitivity of this sensor, or the one of the sensor code when null.
+     * @return false when [value] is not a sensitivity a sensor can have (0.8 to 2.5)
+     */
+    fun setSensitivity(value: Float?): Boolean {
+        if (value != null && !SibionicsSensitivity.isSupported(value)) return false
+        if (store.sensitivityOverride == value) return true
+        store.sensitivityOverride = value
+        aapsLogger.debug(LTag.BGSOURCE, "Sibionics: sensitivity ${value ?: "from the sensor code"}")
+        startLink()
+        return true
+    }
+
     /** Start of the current sensor session (ms), 0 when not known. */
     fun sessionStart(): Long = store.identity()?.let { store.sessionStore(it).sessionStart } ?: 0L
 
@@ -207,7 +237,10 @@ class SibionicsPlugin(
         if (identity == null || address.isBlank() || !isEnabled()) return
         aapsLogger.debug(LTag.BGSOURCE, "Sibionics: starting ${identity.displayName} at $address")
         radio.start(address) { io ->
-            SibionicsSession(identity, address, store.sessionStore(identity), io, sessionListener, anchors = { anchors })
+            SibionicsSession(
+                identity, address, store.sessionStore(identity), io, sessionListener, anchors = { anchors },
+                selection = store.algorithm, sensitivityOverride = store.sensitivityOverride
+            )
         }
     }
 
@@ -217,6 +250,9 @@ class SibionicsPlugin(
             sensorName = identity?.displayName.orEmpty(),
             sensitivity = identity?.sensitivity ?: 0f,
             sensitivityFromCode = identity?.sensitivityFromCode ?: false,
+            sensitivityUsed = store.sensitivityOverride ?: identity?.sensitivity ?: 0f,
+            sensitivityByHand = store.sensitivityOverride != null,
+            algorithm = store.algorithm,
             bleName = store.bleName,
             connected = radio.connected,
             phase = state?.phase ?: _status.value.phase,
