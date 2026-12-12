@@ -54,7 +54,7 @@ def exam(reference, seeds, paired=False, compatibility=None):
         yield ("compatibility", 1, "", "", legacy)
 
 
-def score(report, rows):
+def read_report(report):
     summaries = {}
     diagnostics = {}
     controls = {}
@@ -86,6 +86,11 @@ def score(report, rows):
             if index is None:
                 raise ValueError("No report job heading before WTRACE")
             diagnostics.setdefault(index, {})[match[1]] = (int(match[2]), int(match[3]), match[4])
+    return summaries, diagnostics, controls, tokens, schedules, body_safety, ticks
+
+
+def score(report, rows):
+    summaries, diagnostics, controls, tokens, schedules, body_safety, ticks = read_report(report)
     if len(summaries) != len(rows):
         raise ValueError(f"Expected {len(rows)} successful jobs, got {len(summaries)}")
     refs = {seed: i for i, (kind, seed, *_) in enumerate(rows) if kind == "reference"}
@@ -140,21 +145,69 @@ def score(report, rows):
     print(f"References and negative controls with all cards withheld: {silent}/{len(clean)}.")
 
 
+
+def shadow_exam(reference, seeds, compatibility):
+    for kind, seed, setting, direction, tokens in exam(reference, seeds, True, compatibility):
+        if kind == "compatibility":
+            yield (kind, seed, setting, direction, tokens)
+            continue
+        selected = kind == "reference" or (setting, direction) in (("PP", "up"), ("MAX", "down"))
+        selected |= kind == "negative" and setting in ("UNLOG_30", "COMPRESS_2")
+        if selected:
+            yield ("original", seed, setting, direction, tokens)
+            yield ("shadow", seed, setting, direction, tokens + ["WSHADOW"])
+
+
+def score_shadow(report, rows):
+    summaries, diagnostics, controls, tokens, schedules, body_safety, ticks = read_report(report)
+    if len(summaries) != len(rows):
+        raise ValueError(f"Expected {len(rows)} successful jobs, got {len(summaries)}")
+    pairs = 0
+    withheld = 0
+    for i, (kind, seed, setting, _, expected) in enumerate(rows):
+        if ticks.get(i) != (56 * 288, 0) or tokens.get(i) != expected[1:]:
+            raise ValueError(f"Wrong inputs or incomplete ticks for job {i}")
+        if kind == "compatibility":
+            if controls.get(i) != "PASS":
+                raise ValueError("Repository CTRL13A compatibility control failed")
+            continue
+        if set(diagnostics.get(i, {})) != set(SETTINGS) or schedules.get(i, (0,))[0] != 56 * 1440:
+            raise ValueError(f"Missing command or disturbance evidence for job {i}")
+        if body_safety.get(i, (0,))[0] != 28 * 288:
+            raise ValueError(f"Missing true-glucose evidence for job {i}")
+        if kind == "shadow":
+            if rows[i - 1][-1] != expected[:-1]:
+                raise ValueError(f"Unmatched reference for shadow job {i}")
+            if any(field[i] != field[i - 1] for field in (summaries, schedules, body_safety)):
+                raise ValueError(f"Shadow changed the paired replay for seed {seed}, case {setting or 'reference'}")
+            pairs += 1
+            base = {k: v[2] for k, v in diagnostics[i-1].items() if v[2] != "withheld"}
+            trial = {k: v[2] for k, v in diagnostics[i].items() if v[2] != "withheld"}
+            if any(base.get(k) != direction for k, direction in trial.items()):
+                raise ValueError(f"Shadow created unsupported attribution in job {i}")
+            withheld += not trial
+    blocked = re.findall(r"^AIMI audit WTRACE episodes: .*blocked-shadow-command-mismatch=(\d+)", report, re.M)
+    print(f"Exact outcome agreement in {pairs}/{pairs} original/shadow pairs; compatibility control passed.")
+    print(f"Shadow cases with all cards withheld: {withheld}/{pairs}.")
+    print(f"Crossings blocked by command mismatch: {sum(map(int, blocked))} across {len(blocked)} jobs.")
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seeds", default="1,2,3")
     parser.add_argument("--report", type=Path)
     parser.add_argument("--paired", action="store_true")
+    parser.add_argument("--shadow", action="store_true")
     args = parser.parse_args()
     seeds = [int(value) for value in args.seeds.split(",")]
     if not seeds or len(set(seeds)) != len(seeds) or not all(seed > 0 for seed in seeds):
         parser.error("Use a unique list of positive seed numbers.")
     results = Path(__file__).resolve().parents[1] / "results"
     reference = (results / "run-46451196096.md").read_text()
-    compatibility = (results / "run-48139709901.md").read_text() if args.paired else None
-    rows = list(exam(reference, seeds, args.paired, compatibility))
+    compatibility = (results / "run-48139709901.md").read_text() if args.paired or args.shadow else None
+    rows = list(shadow_exam(reference, seeds, compatibility) if args.shadow else exam(reference, seeds, args.paired, compatibility))
     if args.report:
-        score(args.report.read_text(), rows)
+        evaluate = score_shadow if args.shadow else score
+        evaluate(args.report.read_text(), rows)
     else:
         print("# WTRACE lab exam: fixed weights, on/off controls, synthetic only.")
         print("|".join(",".join(row[-1]) for row in rows))
