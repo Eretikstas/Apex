@@ -10,6 +10,7 @@ from weight_trace_exam import replace
 
 SEEDS = (263, 269, 271, 277, 281, 283, 293, 307, 311)
 REPLICATION = (313, 317, 331, 337, 347, 349, 353, 359, 367)
+DURATION = (373, 379, 383, 389, 397, 401, 409, 419, 421)
 OUTCOMES = ("hit", "miss", "false", "clear")
 
 
@@ -36,10 +37,12 @@ def method(situation, all_trends=False):
     return "context"
 
 
-def score_group(groups, all_trends=False):
+def score_group(groups, all_trends=False, duration=False):
     counts = Counter()
-    for (_, situation), values in groups.items():
+    for (key, situation), values in groups.items():
         choice = method(situation, all_trends)
+        if duration:
+            choice = "trend" if key == "DURA" and situation == "absorbing-fall-active-both" else "context"
         if values["trend-hit"] > values["context-hit"] or values["trend-false"] > values["context-false"]:
             raise ValueError("Base trend alerts missing from the IOB method")
         for outcome in OUTCOMES:
@@ -47,7 +50,7 @@ def score_group(groups, all_trends=False):
     return counts
 
 
-def evaluate(path, rows, all_trends=False):
+def evaluate(path, rows, all_trends=False, duration=False):
     checked(path, rows)
     sections = re.split(r"^## Job ", path.read_text(), flags=re.M)[1:]
     by_job = {int(section.split()[0]): section for section in sections}
@@ -58,22 +61,27 @@ def evaluate(path, rows, all_trends=False):
                 raise ValueError("Context records on legacy control")
             continue
         totals, groups = verify(by_job[i])
-        candidate = score_group(groups, all_trends)
+        candidate = score_group(groups, all_trends, duration)
         if sum(candidate.values()) != totals["complete"] or candidate["miss"] < totals["context-miss"]:
             raise ValueError("Changing denominators or inconsistent misses")
         results.append((seed, scenario, totals, candidate))
     return results
 
 
-def report(results, all_trends=False):
+def report(results, all_trends=False, duration=False):
     totals = Counter()
     candidate = Counter()
     improved = set()
     print("# Проверка дополнительных тревог AutoISF\n")
-    scope = "при любом направлении глюкозы" if all_trends else "при росте глюкозы"
-    print(f"Проверка {scope} после еды при COB = 0, положительных IOB и активности инсулина "
-          "и только SMB среди недавних болюсов. В этой группе новый вариант учитывает только "
-          "тревоги тренда. Во всех остальных сохраняет оба сигнала.\n")
+    if duration:
+        print("Проверка только для DURA при положительных COB, IOB и активности инсулина, "
+              "падении глюкозы и наличии ручного болюса и SMB за предыдущие три часа. "
+              "В этой группе учитываются тревоги тренда. Во всех остальных сохранены оба сигнала.\n")
+    else:
+        scope = "при любом направлении глюкозы" if all_trends else "при росте глюкозы"
+        print(f"Проверка {scope} после еды при COB = 0, положительных IOB и активности инсулина "
+              "и только SMB среди недавних болюсов. В этой группе новый вариант учитывает только "
+              "тревоги тренда. Во всех остальных сохраняет оба сигнала.\n")
     print("В каждой строке пропуски и ложные тревоги показаны в порядке «тренд / с инсулином / новый вариант». "
           "Оцениваем первое снижение ниже 70 мг/дл в течение часа.\n")
     print("| Серия | Условия | Оценено | Прервано | Снижений | Пропуски | Ложные тревоги |")
@@ -108,11 +116,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--report", type=Path)
-    parser.add_argument("--all-trends", action="store_true")
+    variant = parser.add_mutually_exclusive_group()
+    variant.add_argument("--all-trends", action="store_true")
+    variant.add_argument("--duration", action="store_true")
     args = parser.parse_args()
-    rows = list(matrix(args.root, REPLICATION if args.all_trends else SEEDS))
+    seeds = DURATION if args.duration else REPLICATION if args.all_trends else SEEDS
+    rows = list(matrix(args.root, seeds))
     if args.report:
-        report(evaluate(args.report, rows, args.all_trends), args.all_trends)
+        report(evaluate(args.report, rows, args.all_trends, args.duration), args.all_trends, args.duration)
     else:
         print("# Frozen one-hour context comparison. Nine new seeds x two synthetic scenarios plus CTRL13A.")
         print("|".join(",".join(row[-1]) for row in rows))
