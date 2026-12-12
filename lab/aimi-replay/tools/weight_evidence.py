@@ -56,10 +56,12 @@ def checked(path, rows, shadow=False):
     if shadow:
         references = {seed: i for i, (kind, seed, key, *_) in enumerate(rows)
                       if kind == "shadow" and not key}
-        for i, (kind, seed, _, _, _) in enumerate(rows):
+        for i, (kind, seed, scenario, _, _) in enumerate(rows):
             if kind != "shadow":
                 continue
-            if schedules[i] != schedules[references[seed]]:
+            # The fingerprint includes scaled body noise. score_shadow already
+            # requires identical draws within each original/shadow pair.
+            if not scenario.startswith("NOISE_") and schedules[i] != schedules[references[seed]]:
                 raise ValueError(f"Different disturbances across scenarios in job {i}")
             for key in SETTINGS:
                 if any(diagnostics[i][key][j] > diagnostics[i - 1][key][j] for j in (0, 1)):
