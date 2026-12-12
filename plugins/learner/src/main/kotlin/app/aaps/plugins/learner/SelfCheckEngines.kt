@@ -14,6 +14,8 @@ data class ApsRun(
     val rate: Double = 0.0,
     val durationMin: Int = 0,
     val predicted30Mgdl: Double? = null,
+    /** The ISF the loop really used in this run (AutoISF / autosens in it), mg/dL per U, null when not stored. */
+    val variableSensMgdl: Double? = null,
 )
 
 /** A temp basal as the pump history has it. [rate] is U/h when [absolute], else percent. */

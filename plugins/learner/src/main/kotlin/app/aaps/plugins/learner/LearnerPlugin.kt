@@ -536,7 +536,7 @@ class LearnerPlugin(
         }.onFailure { aapsLogger.error(LTag.APS, "Learner: delivery check failed", it) }.getOrNull()
         audit = runCatching { changeAudit(now) }.onFailure { aapsLogger.error(LTag.APS, "Learner: change audit failed", it) }.getOrNull()
         cr = runCatching { crCard(history.steps(now, CrCardEngine.DAYS))?.second }.onFailure { aapsLogger.error(LTag.APS, "Learner: CR card failed", it) }.getOrNull()
-        observedIsf = runCatching { observedIsf(steps) }.onFailure { aapsLogger.error(LTag.APS, "Learner: observed ISF failed", it) }.getOrNull()
+        observedIsf = runCatching { observedIsf(steps, runs) }.onFailure { aapsLogger.error(LTag.APS, "Learner: observed ISF failed", it) }.getOrNull()
         refresh()
     }
 
@@ -555,7 +555,7 @@ class LearnerPlugin(
     }
 
     /** The AIMI real ISF meter over the history, compared with the ISF of the profile in force (with its percentage). */
-    private suspend fun observedIsf(steps: List<LearnerStep>): ObservedIsf? {
+    private suspend fun observedIsf(steps: List<LearnerStep>, runs: List<ApsRun>): ObservedIsf? {
         val profile = profileFunction.getProfile() ?: return null
         val single = profileRepository.profiles.value.firstOrNull { it.name == profileFunction.getOriginalProfileName() } ?: return null
         val pct = (profileFunction.getRequestedProfile()?.percentage ?: 100).coerceAtLeast(1) / 100.0
@@ -566,6 +566,7 @@ class LearnerPlugin(
             profileIsfMgdl = profile.getIsfMgdl("Learner"),
             peakMin = profile.iCfg.insulinPeakTime / 60_000.0,
             diaH = profile.iCfg.insulinEndTime / 3_600_000.0,
+            runs = runs,
         )
     }
 

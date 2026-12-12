@@ -321,6 +321,10 @@ private fun ObservedIsfSection(isf: ObservedIsf?) {
             else Text(stringResource(R.string.learner_isf_value, median / MGDL_PER_MMOL, isf.profileMgdl / MGDL_PER_MMOL, isf.windows), fontWeight = FontWeight.SemiBold)
             isf.nightMedianMgdl?.let { Text(stringResource(R.string.learner_isf_night, it / MGDL_PER_MMOL, isf.nightWindows), style = MaterialTheme.typography.bodySmall) }
             isf.dayMedianMgdl?.let { Text(stringResource(R.string.learner_isf_day, it / MGDL_PER_MMOL, isf.dayWindows), style = MaterialTheme.typography.bodySmall) }
+            // The real ISF for today's profile: each fall against the profile ISF in effect then.
+            isf.ratio?.let { Text(stringResource(R.string.learner_isf_today, it * isf.profileMgdl / MGDL_PER_MMOL, it * 100.0), style = MaterialTheme.typography.bodyMedium) }
+            if (isf.excludedAutoIsf > 0) Text(stringResource(R.string.learner_isf_excluded, isf.excludedAutoIsf), style = MaterialTheme.typography.bodySmall)
+            if (isf.windows > 0) CheckLines(isf.check, isf = true)
             Text(stringResource(R.string.learner_isf_rule), style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -493,15 +497,17 @@ private fun confidenceName(c: Confidence): Int = when (c) {
 
 /** The learner's check of one CR result: confidence, spread, the check on the newer meals, drift, profile history. */
 @Composable
-private fun CheckLines(check: LearnCheck) {
+private fun CheckLines(check: LearnCheck, isf: Boolean = false) {
+    // The CR check counts its error in units of insulin, the ISF check in mg/dL (shown in mmol/L).
+    val scale = if (isf) MGDL_PER_MMOL else 1.0
     val verdict = when (check.confirmed) {
-        true  -> stringResource(R.string.learner_check_confirmed, check.errUsedU, check.errLearnedU)
-        false -> stringResource(R.string.learner_check_not_confirmed, check.errUsedU, check.errLearnedU)
-        null  -> stringResource(R.string.learner_check_few)
+        true  -> stringResource(if (isf) R.string.learner_isf_check_confirmed else R.string.learner_check_confirmed, check.errUsedU / scale, check.errLearnedU / scale)
+        false -> stringResource(if (isf) R.string.learner_isf_check_not_confirmed else R.string.learner_check_not_confirmed, check.errUsedU / scale, check.errLearnedU / scale)
+        null  -> stringResource(if (isf) R.string.learner_isf_check_few else R.string.learner_check_few)
     }
     Text(stringResource(R.string.learner_check_row, stringResource(confidenceName(check.confidence)), check.spreadPct, verdict), style = MaterialTheme.typography.bodySmall)
-    if (check.drift) Text(stringResource(R.string.learner_check_drift), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-    if (check.profileChanged) Text(stringResource(R.string.learner_check_profile_changed), style = MaterialTheme.typography.bodySmall)
+    if (check.drift) Text(stringResource(if (isf) R.string.learner_isf_check_drift else R.string.learner_check_drift), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    if (check.profileChanged) Text(stringResource(if (isf) R.string.learner_isf_check_profile_changed else R.string.learner_check_profile_changed), style = MaterialTheme.typography.bodySmall)
 }
 
 /** Self-check (user 12.12), report only: change audit, prediction error, delivery observer. */

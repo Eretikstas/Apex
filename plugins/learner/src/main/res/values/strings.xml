@@ -216,4 +216,11 @@
     <string name="learner_delivery_row" comment="%1$d=days; SMB: %2$d asked, %3$d not found, %4$d without a request; temp basal: %5$d asked, %6$d not found">Pump check, %1$d days. SMB: asked %2$d, not found %3$d, without a request %4$d. Temp basal: asked %5$d, not found %6$d</string>
     <string name="learner_delivery_ok">What the loop asked for reached the pump.</string>
     <string name="learner_delivery_problem">Not all of it reached the pump. Check the connection with the pump and the loop mode.</string>
+    <string name="learner_isf_check_confirmed" comment="%1$.1f=error with the profile ISF, %2$.1f=error with the learned ISF, mmol/L">newer falls confirm it (error %1$.1f → %2$.1f mmol/L)</string>
+    <string name="learner_isf_check_not_confirmed" comment="%1$.1f=error with the profile ISF, %2$.1f=error with the learned ISF, mmol/L">newer falls do not confirm it (error %1$.1f → %2$.1f mmol/L)</string>
+    <string name="learner_isf_check_few">too few falls to check</string>
+    <string name="learner_isf_check_drift">The newer falls differ from the older ones by more than 25 %. The body changes now: wait before changing the ISF.</string>
+    <string name="learner_isf_check_profile_changed">The profile ISF changed in these days: each fall is compared with the ISF that was in effect then.</string>
+    <string name="learner_isf_today" comment="%1$.1f=real ISF for today's profile in mmol/L per U, %2$.0f=that ISF in percent of the profile ISF">For today\'s profile: %1$.1f mmol/L per U (%2$.0f %% of the profile ISF)</string>
+    <string name="learner_isf_excluded" comment="%1$d=number of falls">%1$d falls left out: the loop used another ISF then (AutoISF or autosens). Only falls on the profile ISF count, so AutoISF is not counted twice.</string>
 </resources>

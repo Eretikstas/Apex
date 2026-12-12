@@ -216,4 +216,11 @@
     <string name="learner_delivery_row">Проверка помпы, %1$d дн. SMB: заказано %2$d, не найдено %3$d, без заказа %4$d. Временный базал: заказано %5$d, не найдено %6$d</string>
     <string name="learner_delivery_ok">Всё, что заказал цикл, дошло до помпы.</string>
     <string name="learner_delivery_problem">Не всё дошло до помпы. Проверь связь с помпой и режим цикла.</string>
+    <string name="learner_isf_check_confirmed">новые снижения подтверждают (ошибка %1$.1f → %2$.1f ммоль/л)</string>
+    <string name="learner_isf_check_not_confirmed">новые снижения не подтверждают (ошибка %1$.1f → %2$.1f ммоль/л)</string>
+    <string name="learner_isf_check_few">мало снижений для проверки</string>
+    <string name="learner_isf_check_drift">Новые снижения отличаются от старых больше чем на 25 %. Организм сейчас меняется: с ФЧИ лучше подождать.</string>
+    <string name="learner_isf_check_profile_changed">ФЧИ в профиле за эти дни менялся: каждое снижение сравнивается с ФЧИ, который действовал тогда.</string>
+    <string name="learner_isf_today">Для сегодняшнего профиля: %1$.1f ммоль/л на ед (%2$.0f %% от ФЧИ профиля)</string>
+    <string name="learner_isf_excluded">%1$d снижений не учтено: цикл тогда считал с другим ФЧИ (AutoISF или autosens). Учитываются только снижения на ФЧИ профиля, чтобы AutoISF не считался дважды.</string>
 </resources>

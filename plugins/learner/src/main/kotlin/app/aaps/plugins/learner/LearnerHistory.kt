@@ -103,6 +103,7 @@ class LearnerHistory(
                 tempRequested = r.isTempBasalRequested,
                 rate = r.rate,
                 durationMin = r.duration,
+                variableSensMgdl = r.variableSens?.takeIf { it.isFinite() && it > 0.0 },
                 predicted30Mgdl = if (predictions) runCatching { PredictionErrorEngine.predicted30(r.date, r.predictionsAsGv.map { it.timestamp to it.value }) }.getOrNull() else null
             )
         }

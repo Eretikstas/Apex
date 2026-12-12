@@ -48,4 +48,42 @@ class ObservedIsfAndHintsTest {
         assertThat(highs.map { it.kind }).containsExactly(LearnerHintKind.MANY_HIGHS)
         assertThat(LearnerHintsEngine.hints((0 until 100).map { step(it, 60.0) })).isEmpty()
     }
+
+    // ISF self-check (user 12.12).
+
+    @Test
+    fun `falls while the loop used another ISF are left out`() {
+        val steps = week(meal = false)
+        val plain = ObservedIsfEngine.card(steps, DoubleArray(24) { 0.3 }, 90.0, 60.0, 6.0)
+        // The loop ran on 90 x 1.3 (AutoISF made the ISF weaker) all the time: no fall counts.
+        val runs = steps.map { ApsRun(it.time, "", variableSensMgdl = 90.0 * 1.3) }
+        val autoIsf = ObservedIsfEngine.card(steps, DoubleArray(24) { 0.3 }, 90.0, 60.0, 6.0, runs)
+        assertThat(autoIsf.windows).isEqualTo(0)
+        assertThat(autoIsf.excludedAutoIsf).isEqualTo(plain.windows)
+        // On the profile ISF (within 5 %) every fall counts.
+        val same = ObservedIsfEngine.card(steps, DoubleArray(24) { 0.3 }, 90.0, 60.0, 6.0, steps.map { ApsRun(it.time, "", variableSensMgdl = 92.0) })
+        assertThat(same.windows).isEqualTo(plain.windows)
+    }
+
+    @Test
+    fun `each fall is compared with the profile ISF in effect then`() {
+        val steps = week(meal = false).map { it.copy(isfMgdl = 50.0) }
+        val isf = ObservedIsfEngine.card(steps, DoubleArray(24) { 0.3 }, 90.0, 60.0, 6.0)
+        // Real about 100 against 50 in effect then: about twice the profile ISF.
+        assertThat(isf.ratio!!).isWithin(0.5).of(2.0)
+        assertThat(isf.check.profileChanged).isFalse()
+    }
+
+    private fun fall(i: Int, ratio: Double) = IsfWindow(i * 3_600_000L, 90.0 * ratio, 90.0, 1.0, 90.0 * ratio, night = false)
+
+    @Test
+    fun `the ISF check confirms a steady result and flags a drift`() {
+        val steady = ObservedIsfEngine.check(List(8) { fall(it, 1.2) })
+        assertThat(steady.confirmed).isTrue()
+        assertThat(steady.confidence).isEqualTo(Confidence.HIGH)
+        val drift = ObservedIsfEngine.check(List(3) { fall(it, 1.2) } + List(3) { fall(it + 3, 0.8) })
+        assertThat(drift.drift).isTrue()
+        assertThat(drift.confirmed).isFalse()
+        assertThat(ObservedIsfEngine.check(List(3) { fall(it, 1.2) }).confirmed).isNull()
+    }
 }
