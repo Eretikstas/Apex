@@ -200,6 +200,7 @@ def outcomes(rows, measures, body, trace, training):
           "Стрелка показывает переход от искусственного отклонения к исходной настройке. "
           "Значения — число пятиминутных отсчётов модели за последние 28 дней. "
           "Пороговые значения глюкозы указаны в мг/дл.\n")
+    reasons = []
     print("| Серия | Параметр | Ниже 70 | Ниже 54 | Выше 180 | Улучшение по всем условиям | Распознано и подтверждено исходами |")
     print("|---|---|---|---|---|---|---|")
     refs = {seed: i for i, (kind, seed, key, *_) in enumerate(rows) if kind == "shadow" and not key}
@@ -210,8 +211,27 @@ def outcomes(rows, measures, body, trace, training):
         improved = restoration(measures[i], measures[ref], body[i], body[ref])
         candidates = predictions_for_pair(i, seed, trace, training)
         agreed = all(item == ("planted", key, direction) for item in candidates)
+        vetoes = []
+        for data, indices, names, origin in (
+            (measures, (0, 1, 2, 4), ("ниже 70", "ниже 54", "выше 180", "углеводы"), "сенсор и журнал"),
+            (body, range(1, 7), ("ниже 70", "ниже 54", "выше 180", "эпизоды ниже 70",
+                                "длина серии ниже 54", "углеводы"), "модель"),
+        ):
+            for j, name in zip(indices, names, strict=True):
+                if data[ref][j] > data[i][j]:
+                    vetoes.append(f"{name} ({origin}, {data[i][j]} → {data[ref][j]})")
+        if not agreed:
+            vetoes.append("два расчёта не подтвердили заданное отклонение")
+        if not improved and not vetoes:
+            vetoes.append("нет одновременного улучшения в модели и по сенсору")
+        if vetoes:
+            reasons.append(f"- **{seed}, {key}** — " + ", ".join(vetoes) + ".")
         cells = " | ".join(f"{body[i][j]} → {body[ref][j]}" for j in (1, 2, 3))
         print(f"| {seed} | {key} | {cells} | {'да' if improved else 'нет'} | {'да' if improved and agreed else 'нет'} |")
+    print("\n### Что помешало подтвердить результат\n")
+    print("\n".join(reasons))
+    print("\nДля сенсора приведены проценты времени, для модели — число отсчётов или эпизодов. "
+          "Углеводы в журнале указаны в граммах за день, в модели — за весь интервал.")
     print("\nУсловия сравнения требуют улучшения хотя бы одного показателя и отсутствия ухудшений "
           "отдельно по сенсору и по модели. Учтены также количество эпизодов ниже 70, самая длинная серия "
           "ниже 54 и объём углеводов на купирование гипогликемии.")
