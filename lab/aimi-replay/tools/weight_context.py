@@ -99,7 +99,19 @@ def evaluate(path, rows):
         if trace[i] != trace[i - 1]:
             raise ValueError("Context changed the weight trace")
         results[scenario] = verify(by_job[i])
+    names = {"": "Исходный", "ACT_10": "Физическая активность", "ILL_30": "Болезнь",
+             "UNLOG_30": "Незаписанная еда", "COMPRESS_3": "Сдавление сенсора", "NOISE_0.12": "Колебания модели"}
+    reasons_ru = {"shadow-command-mismatch": "расхождение команд при сверке",
+                  "unexplained-rise": "необъяснённый рост", "meal-entry": "еда или болюс",
+                  "sensor": "сомнительные данные сенсора"}
+    overall = Counter()
+    for totals, _ in results.values():
+        overall.update(totals)
     print("# Ситуационный анализ AutoISF\n")
+    print(f"Из {overall['started']} окон удалось оценить {overall['complete']}. "
+          f"Снижение зарегистрировано в {overall['trend-hit'] + overall['trend-miss']} окнах. "
+          f"При учёте инсулина число пропусков изменилось с {overall['trend-miss']} до {overall['context-miss']}, "
+          f"ложных тревог — с {overall['trend-false']} до {overall['context-false']}.\n")
     print("Окна начинаются при изменении команды ровно одним параметром. "
           "Исход — первое снижение ниже 70 мг/дл в ближайший час. Прерванные окна исключены из оценки. "
           "Окна пересекаются и могут относиться к одному снижению.\n")
@@ -107,7 +119,7 @@ def evaluate(path, rows):
     print("|---|---:|---:|---:|---:|---:|---:|")
     for scenario, (t, _) in results.items():
         low = t["trend-hit"] + t["trend-miss"]
-        print(f"| {scenario or 'Исходный'} | {t['started']} | {t['censored']} | {t['complete']} | {low} | "
+        print(f"| {names[scenario]} | {t['started']} | {t['censored']} | {t['complete']} | {low} | "
               f"{t['trend-miss']} / {t['context-miss']} | {t['trend-false']} / {t['context-false']} |")
     print("\n## Исходный сценарий по параметрам\n")
     print("| Параметр | Оценено | Прервано | Снижений | Пропуски с инсулином | Ложные тревоги с инсулином |")
@@ -125,8 +137,12 @@ def evaluate(path, rows):
           "счётчик учитывает первую сработавшую проверку.\n")
     for scenario, (totals, _) in results.items():
         stops = Counter({k[5:]: v for k, v in totals.items() if k.startswith("stop-")})
-        reasons = ", ".join(f"{k} ({v})" for k, v in stops.most_common(3))
-        print(f"- {scenario or 'Исходный'} — {reasons or 'нет прерываний'}")
+        reasons = ", ".join(f"{reasons_ru.get(k, k)} ({v})" for k, v in stops.most_common(3))
+        print(f"- {names[scenario]} — {reasons or 'нет прерываний'}")
+    print("\nБазовый прогноз продолжает краткосрочный тренд на час. Второй дополнительно учитывает "
+          "активный инсулин и его текущую активность. Еда, COB и история болюсов используются для "
+          "группировки и отбора окон. Активность и болезнь задаются симулятором. В последнем сценарии "
+          "повышена вариабельность модели глюкозы. Шум измерений сенсора задаётся отдельно.")
     print("\nОдна синтетическая последовательность с разными помехами. Влияние параметра на команду "
           "не устанавливает причину последующего снижения. Результат не предназначен для выбора дозы.")
 
