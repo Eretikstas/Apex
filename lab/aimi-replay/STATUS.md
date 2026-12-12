@@ -1,3 +1,10 @@
+### 2026-12-12 — Offline recognition across synthetic runs
+
+- [Frozen screen ced5f885](https://github.com/Eretikstas/Apex/commit/ced5f8853107470eb4ab806be0280d7f4cba63f0) compares the relative counts of ISF changes and proposed command changes. The matching function uses no preference values, outcomes or scenario names from the query. It excludes the query seed and requires agreement and separation across training seeds. The method was selected after exploring the development set. Four regression tests cover ambiguity, held-out seeds, missing commands and safety vetoes.
+- [Detailed report](results/weight-evidence-48983772201.md) records 11 correct identifications, zero wrong and 37 withheld across 48 development perturbations. Transfer to the earlier simulator produced 8 correct, zero wrong and 40 withheld. The 27 and 18 controls had no tags. The two qualified development cases were recognized before command screening. Only PP remained after screening on seed 73.
+- [Confirmation run 48983772201](results/run-48983772201.md) completed 19/19 synthetic jobs. All nine pairs matched on published outcomes, exact model safety counters and disturbances. CTRL13A passed. Three references were silent. Two of six PP/MAX perturbations were identified by both calculations, both on seed 197. Restoration worsened the modeled count below 54 in both. The only qualifying restoration (PP on seed 173) was missed. **0/6 jointly confirmed.** The offline screen can support laboratory debugging. Patient-facing attribution remains unvalidated.
+- Reproduce with `python3 -B lab/aimi-replay/tools/weight_evidence.py lab/aimi-replay/results` on this branch. The Russian report includes case-level reasons for withholding. The paired outcomes are simulation checks that require a known reference arm.
+
 ### 2026-12-12 — Repeat with the conflict veto complete
 
 - [Compile check 48979864721](results/compile-6e74f5b4.md) succeeded on retry after the dependency server throttling. This covered source compilation, weight boundaries, replay helpers including the eight isolated one-step cases and the conflicting-repeat regression, status tests and laboratory APK assembly.
