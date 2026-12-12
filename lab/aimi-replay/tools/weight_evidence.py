@@ -52,13 +52,35 @@ def checked(path, rows, shadow=False):
     report = path.read_text()
     with redirect_stdout(StringIO()):
         (score_shadow if shadow else score)(report, rows)
-    summaries, diagnostics, _, _, _, safety, _ = read_report(report)
+    summaries, diagnostics, _, _, schedules, safety, _ = read_report(report)
+    if shadow:
+        references = {seed: i for i, (kind, seed, key, *_) in enumerate(rows)
+                      if kind == "shadow" and not key}
+        for i, (kind, seed, _, _, _) in enumerate(rows):
+            if kind != "shadow":
+                continue
+            if schedules[i] != schedules[references[seed]]:
+                raise ValueError(f"Different disturbances across scenarios in job {i}")
+            for key in SETTINGS:
+                if any(diagnostics[i][key][j] > diagnostics[i - 1][key][j] for j in (0, 1)):
+                    raise ValueError(f"Shadow added evidence for {key} in job {i}")
     # Reject duplicate or malformed data that the aggregate parser could overwrite.
     headings = re.findall(r"^## Job (\d+)\b", report, re.M)
     if sorted(map(int, headings)) != list(range(len(rows))):
         raise ValueError("Missing or repeated jobs")
+    summary_ids = re.findall(r"^\|\s*(\d+)\s*\|", report, re.M)
+    if sorted(map(int, summary_ids)) != list(range(len(rows))):
+        raise ValueError("Missing or repeated outcome summaries")
     for section in re.split(r"^## Job ", report, flags=re.M)[1:]:
         index = int(section.split()[0])
+        for prefix in ("Tokens: ", "AIMI replay: ", "AIMI audit WPAIR minutes=", "AIMI audit WPAIR safety:"):
+            if "WPAIR" not in rows[index][-1] and "WPAIR" in prefix:
+                continue
+            matching = [line for line in section.splitlines() if line.startswith(prefix)]
+            if prefix == "AIMI replay: ":
+                matching = [line for line in matching if re.match(r"AIMI replay: \d+ ticks,", line)]
+            if len(matching) != 1:
+                raise ValueError(f"Missing or duplicate {prefix} in job {index}")
         if index not in diagnostics:
             continue
         keys = re.findall(r"^AIMI audit WTRACE (\w+): isfCycles=", section, re.M)
@@ -156,19 +178,48 @@ def main():
                   for kind in ("original", "shadow")]
         print(f"| {key} | {counts[0]} | {counts[1]} |")
     compare_pairs(pairs, trace, training, "Проверка на двух последовательностях")
-    confirm = root / "run-confirm.md"
+    confirm = root / "run-48983772201.md"
     if confirm.exists():
         holdout = [row for row in shadow_exam(source, [151, 173, 197], compatibility)
                    if row[2] in ("", "PP", "MAX")]
-        _, counts, _ = checked(confirm, holdout, shadow=True)
+        measures, counts, body = checked(confirm, holdout, shadow=True)
         compare_pairs(holdout, counts, training, "Новые последовательности")
+        outcomes(holdout, measures, body, counts, training)
     print("\nСерии содержат повторные наблюдения одних и тех же сценариев. Выбор метода учитывал основную серию. "
           "Применимость к данным пациента и безопасность изменения настроек не установлены.")
 
 
+def predictions_for_pair(index, seed, trace, training):
+    library = [cases for other, cases in training.items() if seed != other]
+    return tuple(identify(signature(trace[j]), library) for j in (index - 1, index))
+
+
+def outcomes(rows, measures, body, trace, training):
+    print("\n## Как изменялись исходы на новых последовательностях\n")
+    print("Сравнение с исходной настройкой при одинаковых внешних воздействиях. "
+          "Стрелка показывает переход от искусственного отклонения к исходной настройке. "
+          "Значения — число пятиминутных отсчётов модели за последние 28 дней. "
+          "Пороговые значения глюкозы указаны в мг/дл.\n")
+    print("| Серия | Параметр | Ниже 70 | Ниже 54 | Выше 180 | Улучшение по всем условиям | Распознано и подтверждено исходами |")
+    print("|---|---|---|---|---|---|---|")
+    refs = {seed: i for i, (kind, seed, key, *_) in enumerate(rows) if kind == "shadow" and not key}
+    for i, (kind, seed, key, direction, _) in enumerate(rows):
+        if kind != "shadow" or not direction:
+            continue
+        ref = refs[seed]
+        improved = restoration(measures[i], measures[ref], body[i], body[ref])
+        candidates = predictions_for_pair(i, seed, trace, training)
+        agreed = all(item == ("planted", key, direction) for item in candidates)
+        cells = " | ".join(f"{body[i][j]} → {body[ref][j]}" for j in (1, 2, 3))
+        print(f"| {seed} | {key} | {cells} | {'да' if improved else 'нет'} | {'да' if improved and agreed else 'нет'} |")
+    print("\nУсловия сравнения требуют улучшения хотя бы одного показателя и отсутствия ухудшений "
+          "отдельно по сенсору и по модели. Учтены также количество эпизодов ниже 70, самая длинная серия "
+          "ниже 54 и объём углеводов на купирование гипогликемии.")
+
+
 def compare_pairs(rows, trace, training, title):
     print(f"\n## {title}\n")
-    print("Кандидат проходит сверку, только когда оба расчёта независимо указывают на один параметр и сторону отклонения. "
+    print("Кандидат проходит сверку, только когда оба расчёта указывают на один параметр и сторону отклонения. "
           "Несовпадение блокирует вывод.\n")
     print("| Последовательность | Проверка | Исходный расчёт | Сверка | Совпадение с заданием |")
     print("|---|---|---|---|---|")
@@ -176,8 +227,7 @@ def compare_pairs(rows, trace, training, title):
     for i, (kind, seed, setting, direction, _) in enumerate(rows):
         if kind != "shadow":
             continue
-        library = [cases for other, cases in training.items() if seed != other]
-        original, shadow = [identify(signature(trace[j]), library) for j in (i - 1, i)]
+        original, shadow = predictions_for_pair(i, seed, trace, training)
         candidate = original if original == shadow else None
         if candidate is None:
             result = "отказ" if direction else "контроль пройден"
