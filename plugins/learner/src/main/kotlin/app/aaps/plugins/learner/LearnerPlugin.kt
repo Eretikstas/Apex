@@ -224,11 +224,17 @@ class LearnerPlugin(
             crCard.proposal?.let { g -> CrProposal(crName, now, g.slot, CrCardEngine.changes(g.slot, ic, g.factor), g.meals, g.realCr ?: 0.0, g.usedCr) }
         }
         aapsLogger.debug(LTag.APS, "Learner: CR card ${crResult?.second}")
-        // One change at a time: the basal first; nothing new while the last applied change is still judged.
-        val judging = store.lastAppliedAt > 0 && now - store.lastAppliedAt < CARD_EVERY_MS - 2 * 3_600_000L
+        // One change at a time: the basal first; nothing new while the last applied change is still judged
+        // (a basal, dura or CR change, and also a percentage change: one pause for all of them).
+        val judging = store.lastAppliedAt > 0 && now - store.lastAppliedAt < CARD_EVERY_MS - 2 * 3_600_000L ||
+            store.lastPctAppliedAt > 0 && now - store.lastPctAppliedAt < CHANGE_GAP_MS
+        // The live AIMI basal learner already scales the basal in the loop. The history the basal card reads has that
+        // scaling in it, so a basal proposal on top would count it twice: no basal proposal while it is on.
+        val liveBasal = prefs.get(BooleanKey.LearnerAimiBasal)
+        if (liveBasal && card.changes.isNotEmpty()) aapsLogger.debug(LTag.APS, "Learner: basal card held back, the live AIMI basal learner is on")
         when {
             judging                     -> note(rh.gs(R.string.learner_why_judging), now, NOTE_SHORT_MS)
-            card.changes.isNotEmpty()   -> {
+            card.changes.isNotEmpty() && !liveBasal -> {
                 store.proposal = BasalProposal(name, now, card.changes)
                 store.duraProposal = null
                 store.crProposal = null
@@ -247,6 +253,8 @@ class LearnerPlugin(
                 store.crProposal = crProposal
                 notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_notice_cr), level = NotificationLevel.INFO)
             }
+
+            card.changes.isNotEmpty()   -> note(rh.gs(R.string.learner_why_basal_live), now, NOTE_LONG_MS)
 
             else                        -> note(rh.gs(R.string.learner_why_no_change), now, NOTE_SHORT_MS)
         }
@@ -578,6 +586,8 @@ class LearnerPlugin(
         store.lastPctDay = today
         if (store.proposal != null || store.duraProposal != null || store.pctProposal != null || store.crProposal != null) return
         if (now - store.lastPctAppliedAt < PCT_GAP_MS) return
+        // One pause for all changes: no percentage card while another applied change is still judged.
+        if (store.lastAppliedAt > 0 && now - store.lastAppliedAt < CHANGE_GAP_MS) return
         val nowPct = running?.percentage ?: 100
         val card = PctCardEngine.card(history.steps(now, PctCardEngine.DAYS), nowPct)
         store.lastPct = Triple(card.highPct, card.lowPct, card.hintUp)
@@ -811,6 +821,9 @@ class LearnerPlugin(
         const val PROPOSAL_NOTE_MS = 7 * 86_400_000L
         const val PROPOSAL_MAX_AGE_MS = CARD_EVERY_MS
         const val PCT_GAP_MS = 2 * 86_400_000L
+
+        /** The pause after any applied change before a card of another kind may propose (user 12.12: 3 days). */
+        const val CHANGE_GAP_MS = 3 * 86_400_000L
         const val REPORT_EVERY_MS = 3_600_000L
         const val LIVE_PEAK_STEP_MIN = 1.0
         const val LIVE_DIA_STEP_H = 0.1

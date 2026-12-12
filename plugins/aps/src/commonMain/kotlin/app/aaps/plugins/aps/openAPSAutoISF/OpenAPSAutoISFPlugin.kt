@@ -684,13 +684,13 @@ open class OpenAPSAutoISFPlugin(
         val afterMealOn = preferences.get(BooleanKey.ApsAutoIsfCalmAfterMeal)
         val stackingBrakeOn = preferences.get(BooleanKey.ApsAutoIsfStackingBrake)
         val basalStackCapOn = preferences.get(BooleanKey.ApsAutoIsfBasalStackCap)
-        if (!afterLowOn && !afterMealOn && !stackingBrakeOn && !basalStackCapOn) return AutoIsfGuardInput()
-        val minutesSinceLow = if (afterLowOn) {
-            persistenceLayer.getBgReadingsDataFromTimeToTime(now - T.mins(60).msecs(), now, false)
-                .filter { it.value < AimiGuards.LOW_MGDL && it.timestamp <= now }
-                .maxOfOrNull { it.timestamp }
-                ?.let { (now - it) / 60_000L }
-        } else null
+        // Always read: after a low our boosts (NGR, AIMI basal learner up) are off even when the calm switch is off
+        // (guard/BoostPolicy.kt).
+        val minutesSinceLow = persistenceLayer.getBgReadingsDataFromTimeToTime(now - T.mins(60).msecs(), now, false)
+            .filter { it.value < AimiGuards.LOW_MGDL && it.timestamp <= now }
+            .maxOfOrNull { it.timestamp }
+            ?.let { (now - it) / 60_000L }
+        if (!afterLowOn && !afterMealOn && !stackingBrakeOn && !basalStackCapOn) return AutoIsfGuardInput(minutesSinceLow = minutesSinceLow)
         val carbs = if (afterMealOn || basalStackCapOn) {
             persistenceLayer.getCarbsFromTime(now - T.hours(3).msecs(), false).filter { it.timestamp <= now }
         } else emptyList()

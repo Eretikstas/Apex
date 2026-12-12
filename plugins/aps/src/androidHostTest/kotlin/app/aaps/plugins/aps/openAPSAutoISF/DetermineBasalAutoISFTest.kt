@@ -9,6 +9,7 @@ import app.aaps.core.interfaces.aps.IobTotal
 import app.aaps.core.interfaces.aps.MealData
 import app.aaps.core.interfaces.aps.OapsProfileAutoIsf
 import app.aaps.core.interfaces.aps.RT
+import app.aaps.plugins.aps.openAPSAutoISF.guard.AutoIsfGuardInput
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -348,5 +349,77 @@ class DetermineBasalAutoISFTest : TestBaseWithProfile() {
         assertThat(enableSmbAlwaysWithTempTarget(5.5 * 18.0)).isTrue()
         assertThat(enableSmbAlwaysWithTempTarget(100.0)).isFalse()
         assertThat(enableSmbAlwaysWithTempTarget(5.6 * Constants.MMOLL_TO_MGDL)).isFalse()
+    }
+
+    // Our addition (guard/BoostPolicy.kt): protections first, one ceiling for the boosts.
+
+    private fun runBoost(aimiMultiplier: Double, autosens: Double = 1.0, guards: AutoIsfGuardInput = AutoIsfGuardInput()): RT =
+        sut.determine_basal(
+            glucose_status = GlucoseStatusSMB(glucose = 150.0, noise = 0.0, delta = 5.0, shortAvgDelta = 5.0, longAvgDelta = 5.0, date = currentTime),
+            currenttemp = CurrentTemp(0, 0.0, null),
+            iob_data_array = iobArray(),
+            profile = profile().copy(current_basal = 1.0, aimi_basal_multiplier = aimiMultiplier),
+            autosens_data = AutosensResult(ratio = autosens),
+            meal_data = noMeal(),
+            microBolusAllowed = false,
+            currentTime = currentTime,
+            flatBGsDetected = false,
+            autoIsfMode = false,
+            loop_wanted_smb = "AAPS",
+            profile_percentage = 100,
+            smb_ratio = 0.5,
+            smb_max_range_extension = 1.0,
+            iob_threshold_percent = 100,
+            activity_consoleLog = "",
+            auto_isf_consoleError = mutableListOf(),
+            auto_isf_consoleLog = mutableListOf(),
+            guards = guards
+        )
+
+    @Test
+    fun `the AIMI basal learner raises the basal when nothing holds it back`() {
+        val rt = runBoost(aimiMultiplier = 1.2)
+        assertThat(rt.console()).contains("AIMI basal learner x1.2")
+        assertThat(rt.console()).doesNotContain("AIMI basal learner up off")
+        assertThat(rt.reason.toString()).doesNotContain("Boosts off")
+    }
+
+    @Test
+    fun `after a low the AIMI basal learner does not raise the basal, also with the calm switch off`() {
+        val rt = runBoost(aimiMultiplier = 1.2, guards = AutoIsfGuardInput(minutesSinceLow = 20))
+        assertThat(rt.console()).contains("AIMI basal learner up off (low in the last 45 min)")
+        assertThat(rt.reason.toString()).contains("Boosts off: low in the last 45 min")
+    }
+
+    @Test
+    fun `a low more than 45 minutes ago does not hold the boosts back`() {
+        val rt = runBoost(aimiMultiplier = 1.2, guards = AutoIsfGuardInput(minutesSinceLow = 50))
+        assertThat(rt.console()).doesNotContain("AIMI basal learner up off")
+    }
+
+    @Test
+    fun `calm after a low switches the boosts off and says so`() {
+        val rt = runBoost(aimiMultiplier = 1.2, guards = AutoIsfGuardInput(afterLowOn = true, minutesSinceLow = 10))
+        assertThat(rt.console()).contains("AIMI basal learner up off (calm)")
+        assertThat(rt.reason.toString()).contains("Boosts off: calm")
+    }
+
+    @Test
+    fun `the AIMI basal learner going down is never held back`() {
+        val rt = runBoost(aimiMultiplier = 0.8, guards = AutoIsfGuardInput(afterLowOn = true, minutesSinceLow = 10))
+        assertThat(rt.console()).contains("AIMI basal learner x0.8")
+        assertThat(rt.console()).doesNotContain("up off")
+    }
+
+    @Test
+    fun `autosens and the AIMI basal learner together stop at 1_3 x the profile basal`() {
+        val rt = runBoost(aimiMultiplier = 1.2, autosens = 1.2)
+        assertThat(rt.console()).contains("Basal ceiling x1.3")
+    }
+
+    @Test
+    fun `autosens alone above the ceiling is not cut`() {
+        val rt = runBoost(aimiMultiplier = 1.0, autosens = 1.4)
+        assertThat(rt.console()).doesNotContain("Basal ceiling")
     }
 }

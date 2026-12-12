@@ -32,6 +32,7 @@
     <string name="learner_why_no_change">Ученик: базал проверен сегодня, менять не нужно.</string>
     <string name="learner_why_applied">Ученик: базал изменён (%1$d ч). Оценка — следующие 3–4 дня.</string>
     <string name="learner_why_judging">Ученик: идёт оценка последнего внесённого изменения (3–4 дня). Новых предложений до её конца нет.</string>
+    <string name="learner_why_basal_live">Ученик: карточка базала видит изменение, но включён живой ученик базала AIMI, он уже меняет базал. Пока он включён, предложения по базалу нет.</string>
     <string name="learner_notice_dura">Ученик: готово предложение по весу AutoISF dura. Откройте «Ученик».</string>
     <string name="learner_why_dura_proposal">Ученик: предложение dura %1$.2f → %2$.2f ждёт вашего ответа.</string>
     <string name="learner_why_dura_applied">Ученик: dura изменён %1$.2f → %2$.2f. Оценка — следующие 3–4 дня.</string>

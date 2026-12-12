@@ -97,6 +97,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./gradlew --console=plain :database:impl:testAndroidHostTest --tests '*SyncPumpTemporaryBasalTransactionTest*' --stacktrace
 
+      - name: AutoISF tests (AIMI protections, boost rules, night growth support)
+        if: ${{ !cancelled() }}
+        run: ./gradlew --console=plain :plugins:aps:testAndroidHostTest --tests '*openAPSAutoISF*' --continue --stacktrace
+
       - name: Native Sibionics source tests (and the new SourceSensor entry)
         if: ${{ !cancelled() }}
         run: |

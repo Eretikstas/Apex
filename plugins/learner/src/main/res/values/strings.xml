@@ -32,6 +32,7 @@
     <string name="learner_why_no_change">Learner: basal checked today, no change needed.</string>
     <string name="learner_why_applied" comment="%1$d = number of hours changed. Example: 3">Learner: basal of %1$d hours changed. It is judged over the next 3–4 days.</string>
     <string name="learner_why_judging">Learner: the last applied change is judged now (3–4 days). No new proposal until then.</string>
+    <string name="learner_why_basal_live">Learner: the basal card sees a change, but the live AIMI basal learner is on and already changes the basal. No basal proposal while it is on.</string>
     <string name="learner_notice_dura">Learner: a proposal for the AutoISF weight dura is ready. Open the Learner to see it.</string>
     <string name="learner_why_dura_proposal" comment="%1$.2f=dura now, %2$.2f=dura proposed. Example: 0.50 -> 0.75">Learner: proposal dura %1$.2f → %2$.2f waits for your answer.</string>
     <string name="learner_why_dura_applied" comment="%1$.2f=old dura, %2$.2f=new dura">Learner: dura changed %1$.2f → %2$.2f. It is judged over the next 3–4 days.</string>

@@ -16,6 +16,7 @@ import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.plugins.aps.openAPSAutoISF.guard.AimiGuards
 import app.aaps.plugins.aps.openAPSAutoISF.guard.AutoIsfGuardInput
+import app.aaps.plugins.aps.openAPSAutoISF.guard.BoostPolicy
 import app.aaps.plugins.aps.openAPSAutoISF.guard.CalmReason
 import app.aaps.plugins.aps.openAPSAutoISF.ngr.NGRConfig
 import app.aaps.plugins.aps.openAPSAutoISF.ngr.NightGrowthResistanceLearner
@@ -387,6 +388,8 @@ class DetermineBasalAutoISF(
             iobTH_reduction_ratio = profile_percentage / 100.0 * sensitivityRatio   // exercise_ratio * activityRatio
         }
         basal = profile.current_basal * sensitivityRatio
+        // The basal of stock AutoISF (profile x autosens): what a boost falls back to, and never cut by the ceiling.
+        val autosensBasal = round_basal(basal)
         // Our addition (docs/OUR_CHANGES.md): the live AIMI basal learner scales the basal like autosens does. Never up
         // while a high temp target asks for less (exercise).
         val aimiBasalMultiplier = if (exerciseModeActive) min(1.0, profile.aimi_basal_multiplier) else profile.aimi_basal_multiplier
@@ -847,7 +850,22 @@ class DetermineBasalAutoISF(
             rT.reason.append(ngrResult.reason).append(" ")
             consoleError.add(ngrResult.reason)
         }
-        val ngrAllowed = !profile.temptargetSet
+        // Our addition (guard/BoostPolicy.kt): protection first. While a protection acts, or after a recent low, the
+        // boosts (NGR, AIMI basal learner above 1.0) are off for this run.
+        val boostBlock = BoostPolicy.block(
+            guards,
+            AimiGuards.calm(guards, bg, target_bg, glucose_status.delta),
+            AimiGuards.basalStackCap(guards, bg, iob_data.iob, sens)
+        )
+        if (boostBlock != BoostPolicy.Block.NONE) {
+            val ngrWanted = ngrResult.extraIOBHeadroomU > 0.0 || ngrResult.basalMultiplier > 1.0001 || ngrResult.smbMultiplier > 1.0001
+            if (aimiBasalMultiplier > 1.0 && basal > autosensBasal) {
+                consoleError.add("AIMI basal learner up off (${BoostPolicy.text(boostBlock)}): $basal -> $autosensBasal")
+                basal = autosensBasal
+            }
+            if (ngrWanted || aimiBasalMultiplier > 1.0) rT.reason.append("Boosts off: ${BoostPolicy.text(boostBlock)}; ")
+        }
+        val ngrAllowed = !profile.temptargetSet && boostBlock == BoostPolicy.Block.NONE
         if (ngrAllowed && ngrResult.extraIOBHeadroomU > 0.0) {
             val slotBudget = ngrConfig.extraIobPer30Min * ngrConfig.headroomSlotCap
             val newMaxIob = min(max_iob + ngrResult.extraIOBHeadroomU, max_iob + slotBudget)
@@ -864,6 +882,13 @@ class DetermineBasalAutoISF(
                 rT.reason.append("NGR basal ${round(boosted, 2)}; ")
                 basal = boosted
             }
+        }
+        // Our addition (guard/BoostPolicy.kt): one ceiling for all boosts together, x1.3 of the profile basal.
+        val ceilingBasal = BoostPolicy.capBasal(basal, profile.current_basal, autosensBasal)
+        if (ceilingBasal < basal - 0.001) {
+            consoleError.add("Basal ceiling x${BoostPolicy.MAX_BOOSTED_BASAL}: $basal -> ${round(ceilingBasal, 2)}")
+            rT.reason.append("Basal ceiling ${round(ceilingBasal, 2)}; ")
+            basal = ceilingBasal
         }
 
         // coerceAtLeastFinite, not max(39.0, x): max propagates NaN, so it would not be a floor at all.
@@ -1298,7 +1323,11 @@ class DetermineBasalAutoISF(
                 // Our addition: a fast rise under 5.0 mmol/L cuts the SMB (see soft_max_delta above).
                 if (maxDeltaSmbFactor < 1.0) microBolus = kotlin.math.floor(microBolus * maxDeltaSmbFactor * roundSMBTo) / roundSMBTo
                 // Our addition: night growth support (NGR) boosts the SMB, capped by its own SMB clamp and maxBolus.
-                if (!profile.temptargetSet && ngrResult.smbMultiplier > 1.0001 && maxDeltaSmbFactor >= 1.0 && microBolus > 0.0 &&
+                // Our addition (guard/BoostPolicy.kt): the stacking brake is checked first, so NGR never boosts an SMB the brake cuts.
+                val stackingNow = calm == CalmReason.NONE && microBolus > 0.0 &&
+                    AimiGuards.stacking(guards, bg, glucose_status.delta, glucose_status.shortAvgDelta, target_bg, iob_data.iob, profile.max_iob, eventualBG, minPredBG, meal_data.mealCOB)
+                if (boostBlock == BoostPolicy.Block.NONE && calm == CalmReason.NONE && !stackingNow &&
+                    !profile.temptargetSet && ngrResult.smbMultiplier > 1.0001 && maxDeltaSmbFactor >= 1.0 && microBolus > 0.0 &&
                     eventualBG > target_bg && glucose_status.delta > 0 && bg >= max(NGR_SAFE_BG_MGDL, target_bg)
                 ) {
                     val clamp = min(ngrConfig.maxSMBClampU, maxBolus)
@@ -1314,9 +1343,7 @@ class DetermineBasalAutoISF(
                     consoleError.add("Calm ($calm): SMB $microBolus -> 0")
                     rT.reason.append(if (calm == CalmReason.AFTER_LOW) "Calm after low: no SMB; " else "Calm after meal: no SMB; ")
                     microBolus = 0.0
-                } else if (microBolus > 0.0 &&
-                    AimiGuards.stacking(guards, bg, glucose_status.delta, glucose_status.shortAvgDelta, target_bg, iob_data.iob, profile.max_iob, eventualBG, minPredBG, meal_data.mealCOB)
-                ) {
+                } else if (stackingNow) {
                     val braked = AimiGuards.brakeSmb(microBolus, profile.bolus_increment)
                     consoleError.add("Stacking brake: IOB ${round(iob_data.iob, 2)}, no rise, prediction down. SMB $microBolus -> $braked")
                     rT.reason.append("Stacking brake: SMB $braked; ")
