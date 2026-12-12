@@ -45,6 +45,7 @@ import app.aaps.plugins.learner.HighCause
 import app.aaps.plugins.learner.HighEvent
 import app.aaps.plugins.learner.HourSource
 import app.aaps.plugins.learner.HypoCause
+import app.aaps.plugins.learner.PeakDiaCardEngine
 import app.aaps.plugins.learner.HypoEvent
 import app.aaps.plugins.learner.JournalEntry
 import app.aaps.plugins.learner.JournalKind
@@ -62,7 +63,9 @@ import app.aaps.plugins.learner.PredictionErrorEngine
 import app.aaps.plugins.learner.R
 import app.aaps.plugins.learner.aimi.AimiBasalStatus
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** The learner's screen: the basal proposal with "Внести" / "Отказаться", and what it measured per hour. */
@@ -762,6 +765,15 @@ private fun PeakDiaSection(status: Status, onLive: (Boolean) -> Unit) {
             }
             if (status.peakDiaLiveOn) status.peakDiaLive?.let { l ->
                 Text(stringResource(R.string.learner_peak_dia_live_state, l.peakMin, l.diaH, l.profilePeakMin, l.profileDiaH), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(
+                        R.string.learner_peak_dia_live_progress,
+                        abs(l.peakMin - l.profilePeakMin), PeakDiaCardEngine.LIVE_PEAK_STEP_MIN,
+                        abs(l.diaH - l.profileDiaH), PeakDiaCardEngine.LIVE_DIA_STEP_H,
+                        dateUtil.dateString(LocalDate.ofEpochDay(l.day).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli())
+                    ),
+                    style = MaterialTheme.typography.bodySmall
+                )
                 if (l.appliedAt > 0) Text(stringResource(R.string.learner_peak_dia_live_applied, dateUtil.dateAndTimeString(l.appliedAt)), style = MaterialTheme.typography.bodySmall)
             }
             status.lastPeakDia?.let { r ->

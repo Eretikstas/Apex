@@ -106,8 +106,15 @@ class AimiBasalLearner(state: String = "") {
         shortTermMultiplier = (shortTermMultiplier * 1.10).coerceIn(CLAMP_MIN, CLAMP_MAX)
     }
 
-    /** Pulls a multiplier a small step back to 1.0 on each update, so a cut after a hypo does not stay forever. */
-    private fun converge(value: Double): Double = when {
+    /**
+     * Pulls a multiplier a small step back to 1.0, so a cut after a hypo does not stay forever.
+     *
+     * Our change (docs/OUR_CHANGES.md): AIMI pulled back on EVERY update. The pull (0.02) is bigger than one step
+     * of learning (+1.25 % short, +1.8 % medium after the averaging), so the multiplier always came back to exactly
+     * 1.0 and the learner never changed the basal. Now it pulls back only when the update saw no trend
+     * ([adjustment] 1.0): a steady rise or fall moves the basal, calm glucose brings it back to 1.0.
+     */
+    private fun converge(value: Double, adjustment: Double): Double = if (adjustment != 1.0) value else when {
         value > 1.0 -> max(1.0, value - NEUTRAL_CONVERGENCE_STEP)
         value < 1.0 -> min(1.0, value + NEUTRAL_CONVERGENCE_STEP)
         else        -> value
@@ -125,7 +132,7 @@ class AimiBasalLearner(state: String = "") {
             else                 -> 1.0
         }
         val newValue = shortTermMultiplier * adjustment
-        shortTermMultiplier = converge(ema(shortTermMultiplier, newValue, ALPHA_SHORT)).coerceIn(CLAMP_MIN, CLAMP_MAX)
+        shortTermMultiplier = converge(ema(shortTermMultiplier, newValue, ALPHA_SHORT), adjustment).coerceIn(CLAMP_MIN, CLAMP_MAX)
     }
 
     private fun updateMediumTerm(now: Long) {
@@ -144,7 +151,7 @@ class AimiBasalLearner(state: String = "") {
             else                                 -> 1.0
         }
         val newValue = mediumTermMultiplier * adjustment
-        mediumTermMultiplier = converge(ema(mediumTermMultiplier, newValue, ALPHA_MEDIUM)).coerceIn(CLAMP_MIN, CLAMP_MAX)
+        mediumTermMultiplier = converge(ema(mediumTermMultiplier, newValue, ALPHA_MEDIUM), adjustment).coerceIn(CLAMP_MIN, CLAMP_MAX)
     }
 
     private fun updateLongTerm(tdd7Days: Double, tdd30Days: Double) {
@@ -170,7 +177,7 @@ class AimiBasalLearner(state: String = "") {
             else                                      -> 1.0
         }
         val newValue = longTermMultiplier * adjustment
-        longTermMultiplier = converge(ema(longTermMultiplier, newValue, ALPHA_LONG)).coerceIn(CLAMP_MIN, CLAMP_MAX)
+        longTermMultiplier = converge(ema(longTermMultiplier, newValue, ALPHA_LONG), adjustment).coerceIn(CLAMP_MIN, CLAMP_MAX)
     }
 
     private fun computeWeightedError(buffer: List<TimestampedBg>, now: Long, tau: Double): Double {

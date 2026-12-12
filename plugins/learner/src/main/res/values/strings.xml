@@ -80,6 +80,7 @@
     <string name="learner_peak_dia_live">Write into the profile by itself (as AIMI)</string>
     <string name="learner_peak_dia_live_state" comment="%1$.1f=learned peak min, %2$.2f=learned DIA h, %3$.1f=peak in the profile min, %4$.2f=DIA in the profile h">Learned: peak %1$.1f min, DIA %2$.2f h. In the profile: %3$.1f min, %4$.2f h.</string>
     <string name="learner_peak_dia_live_applied" comment="%1$s=date and time">Last written into the profile: %1$s</string>
+    <string name="learner_peak_dia_live_progress" comment="%1$.1f=how far the learned peak is from the profile min, %2$.1f=the step that writes it min, %3$.2f=the same for DIA h, %4$.2f=the DIA step h, %5$s=date of the last run. Example: To the next write: peak 0.4 of 1.0 min, DIA 0.03 of 0.10 h. Last learned: 12.12.2026">To the next write: peak %1$.1f of %2$.1f min, DIA %3$.2f of %4$.2f h. Last learned: %5$s</string>
     <string name="learner_peak_dia_live_confirm">Once a day from 06:00 the learner learns from the last day and writes the insulin peak and DIA into the profile by itself when they moved 1 min or 0.1 h (peak 35-120 min, DIA 5-8 h). This changes the IOB the loop sees, and so the doses. Test on the bench first. Turn on?</string>
     <string name="learner_why_peak_dia_applied" comment="%1$.1f=old peak min, %2$.1f=new peak min, %3$.2f=old DIA h, %4$.2f=new DIA h">Learner: insulin peak %1$.1f → %2$.1f min, DIA %3$.2f → %4$.2f h.</string>
     <string name="learner_undo">Undo</string>

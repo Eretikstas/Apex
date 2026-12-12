@@ -427,7 +427,7 @@ class LearnerPlugin(
         )
         var state = start.copy(peakMin = result.peakMin, diaH = result.diaH, day = today)
         aapsLogger.debug(LTag.APS, "Learner: live peak / DIA $state, ${result.accepted} steps")
-        if (abs(state.peakMin - curPeak) >= LIVE_PEAK_STEP_MIN || abs(state.diaH - curDia) >= LIVE_DIA_STEP_H) {
+        if (abs(state.peakMin - curPeak) >= PeakDiaCardEngine.LIVE_PEAK_STEP_MIN || abs(state.diaH - curDia) >= PeakDiaCardEngine.LIVE_DIA_STEP_H) {
             val newCfg = iCfg.copy(insulinPeakTime = Math.round(state.peakMin * 60.0) * 1000L, insulinEndTime = Math.round(state.diaH * 3600.0) * 1000L)
             val whyNot = profileFunction.insulinSwitchRefusal(newCfg)
             if (whyNot == null && profileFunction.createProfileSwitchWithNewInsulin(newCfg, Sources.Aaps)) {
@@ -995,8 +995,6 @@ class LearnerPlugin(
         /** The pause after any applied change before a card of another kind may propose (user 12.12: 3 days). */
         const val CHANGE_GAP_MS = 3 * 86_400_000L
         const val REPORT_EVERY_MS = 3_600_000L
-        const val LIVE_PEAK_STEP_MIN = 1.0
-        const val LIVE_DIA_STEP_H = 0.1
         const val PCT_MAX_AGE_MS = 2 * 86_400_000L
     }
 }

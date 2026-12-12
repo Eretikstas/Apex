@@ -33,16 +33,42 @@ class AimiBasalLearnerTest {
     }
 
     /**
-     * A finding about AIMI, kept as a test so a change shows: a slow steady rise does NOT raise it. Each step up
-     * (+1.25 % short, +1.8 % medium after the averaging) is smaller than the pull back to 1.0 (0.02), so it stays at 1.0.
-     * Only the persistent-high event raises it.
+     * Our fix: in AIMI the pull back to 1.0 (0.02) was bigger than each step up, so a steady rise never raised it.
+     * Now the pull back works only when the update saw no trend.
      */
     @Test
-    fun `a steady rise alone does not raise it, a persistent high does`() {
+    fun `a steady rise raises it, a steady fall lowers it`() {
+        val up = AimiBasalLearner()
+        run(up, 288, 160.0, 2.0)
+        assertThat(up.shortTermMultiplier).isGreaterThan(1.05)
+        assertThat(up.mediumTermMultiplier).isGreaterThan(1.0)
+        assertThat(up.getMultiplier()).isGreaterThan(1.03)
+        assertThat(up.getMultiplier()).isAtMost(AimiBasalLearner.CLAMP_MAX)
+
+        val down = AimiBasalLearner()
+        run(down, 288, 110.0, -2.0)
+        assertThat(down.shortTermMultiplier).isLessThan(0.95)
+        assertThat(down.getMultiplier()).isLessThan(0.97)
+    }
+
+    @Test
+    fun `calm glucose after a rise brings it back to 1_0`() {
         val l = AimiBasalLearner()
-        run(l, 576, 160.0, 2.0)
-        assertThat(l.getMultiplier()).isWithin(1e-9).of(1.0)
-        l.onPersistentHyper(576 * step)
+        run(l, 72, 160.0, 2.0)
+        val raised = l.shortTermMultiplier
+        assertThat(raised).isGreaterThan(1.0)
+        var t = 72 * step
+        repeat(288) {
+            l.process(t, 110.0, 0.0, 15.0, 15.0, false)
+            t += step
+        }
+        assertThat(l.shortTermMultiplier).isWithin(1e-9).of(1.0)
+    }
+
+    @Test
+    fun `a persistent high raises the short term`() {
+        val l = AimiBasalLearner()
+        l.onPersistentHyper(10 * 3_600_000L)
         assertThat(l.shortTermMultiplier).isWithin(1e-9).of(1.10)
     }
 

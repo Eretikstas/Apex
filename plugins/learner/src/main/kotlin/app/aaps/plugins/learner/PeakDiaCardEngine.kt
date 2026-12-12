@@ -66,6 +66,10 @@ object PeakDiaCardEngine {
 
     const val DAYS = 14
 
+    /** Live mode writes the learned curve into the profile when it is this far from it. */
+    const val LIVE_PEAK_STEP_MIN = 1.0
+    const val LIVE_DIA_STEP_H = 0.1
+
     /** AIMI bounds (DIA 3-8 h, peak 30-180 min) inside the AAPS free peak insulin limits (DIA from 5 h, peak 35-120 min). */
     const val DIA_MIN_H = 5.0
     const val DIA_MAX_H = 8.0
