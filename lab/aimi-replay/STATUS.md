@@ -1,3 +1,10 @@
+### 2026-12-12 — One-step forecast benchmark
+
+- [Frozen benchmark d807b0af](https://github.com/Eretikstas/Apex/commit/d807b0afd0e9ee08090956129372c6d8673437c1), [RUN 22682b8e](https://github.com/Eretikstas/Apex/commit/22682b8e1398fdd49188112fecffaa49b455157e), [raw report](results/run-48986654689.md) and [forecast tables](results/forecast-48986654689.md). 109/109 jobs completed with 16,128 ticks and zero failures each. CTRL13A and all six paired controls passed. Training used seeds 223/227/229. Held-out seeds 233/239/241 evaluated both sides of each of eight parameters. Each seed has a shared reference.
+- The median paired change missed 24/29 increases in modeled time below 54 mg/dL. Mean absolute error was 75.3 minutes per 28 days versus 48.1 for zero change. No setting direction qualified as a stable improvement. In 47/48 held-out comparisons at least one monitored metric worsened.
+- An exploratory alternative using the median absolute outcome missed zero increases and gave 18/19 false alarms. Across all 20 overlapping three-seed splits the original method beat zero change once and the alternative never did. **Forecast acceptance failed.** This evidence supports withholding all weight advice. Seven offline tests passed.
+- Reproduce with `python3 -B lab/aimi-replay/tools/weight_forecast.py lab/aimi-replay/results --report lab/aimi-replay/results/run-48986654689.md` and `python3 -B lab/aimi-replay/tools/weight_forecast_review.py lab/aimi-replay/results lab/aimi-replay/results/run-48986654689.md`.
+
 ### 2026-12-12 — Offline recognition across synthetic runs
 
 - [Frozen screen ced5f885](https://github.com/Eretikstas/Apex/commit/ced5f8853107470eb4ab806be0280d7f4cba63f0) compares the relative counts of ISF changes and proposed command changes. The matching function uses no preference values, outcomes or scenario names from the query. It excludes the query seed and requires agreement and separation across training seeds. The method was selected after exploring the development set. Four regression tests cover ambiguity, held-out seeds, missing commands and safety vetoes.
