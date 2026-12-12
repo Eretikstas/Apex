@@ -1,3 +1,9 @@
+### 2026-12-12 — Held-out paired weight exam results
+
+- [Run 48956313077](results/run-48956313077.md): **79/79 completed**, 16,128 ticks and zero failed ticks per job. The established CTRL13A check passed. All six published metrics and all exact true-glucose counters matched in 3/3 WTRACE on/off control pairs. The recorded disturbance check matched in comparable arms. The reference and original negative cases plus the added confounder cases withheld all cards in **27/27** jobs.
+- Across 75 traced runs all eight settings changed a proposed command at least once. After fixing treatment timing and the schedule fingerprint, 75 of 35,503 crossings had one setting and direction at that episode. None repeated with enough independent, consistent days to issue a tag. Of 48 planted cases, only PP and MAX had one case each in which restoration met the full matched safety comparison. Correct tags: **0/2**. The other 46 cases are inconclusive under this test, so they cannot be treated as known-cause passes or misses.
+- Attribution acceptance remains **FAIL**. This is stronger evidence for abstention, with low sensitivity measured on only two qualified positive cases. The next check accounts for known PP and brake differences before using a proposed command as weight evidence. No settings change or patient-facing card is supported.
+
 ### 2026-12-12 — Weight replay and application parity check
 
 - Compared the weight calculation from [Apex app `689aa356`](https://github.com/Eretikstas/Apex/blob/689aa356b4abe9219b699f522d52cb43a2197cb8/plugins/aps/src/commonMain/kotlin/app/aaps/plugins/aps/openAPSAutoISF/OpenAPSAutoISFPlugin.kt) (verified source blob `bc79bffeafa711bdefcfc7f70d64f48c445c3597`) with the legacy replay. The lab calculations and the app's weighting body were run in isolated Kotlin 2.4 fixtures with fixed synthetic inputs. Profile, glucose status and optional safety context were stand-ins. This does not establish full app or adapter parity.
