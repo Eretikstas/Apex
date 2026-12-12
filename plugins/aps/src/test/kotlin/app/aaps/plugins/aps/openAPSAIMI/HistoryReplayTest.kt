@@ -887,6 +887,192 @@ class HistoryReplayTest {
         val effects: Map<ProbeChange, Int> = emptyMap(), val treatmentAfterNewLow: Boolean = false
     )
 
+    // Synthetic surveillance only. Inputs below are frozen before the following hour is observed.
+    private data class DecisionContext(
+        val iob: Double, val activity: Double, val cob: Double, val delta: Double, val shortDelta: Double,
+        val longDelta: Double, val sensorAge: Long, val meal: Boolean, val manual: Boolean, val smb: Boolean,
+        val correction: Boolean, val newMeal: Boolean, val treatment: Boolean, val exercise: Boolean,
+        val illness: Boolean, val unreliable: Boolean, val profileIsf: Double
+    ) {
+        fun exclusion(): String? = when {
+            unreliable || sensorAge != 0L -> "sensor"
+            exercise -> "exercise"
+            illness -> "illness"
+            treatment -> "rescue"
+            correction -> "correction"
+            newMeal -> "meal-entry"
+            listOf(iob, activity, cob, delta, shortDelta, longDelta, profileIsf).any { !it.isFinite() } ||
+                cob < 0 || profileIsf <= 0 -> "invalid"
+            cob > 0 && !meal -> "unknown-carbs"
+            else -> null
+        }
+
+        fun situation(): String {
+            val food = when {
+                cob > 0 -> "absorbing"
+                meal -> "postmeal"
+                else -> "fasting"
+            }
+            val trend = when {
+                delta * shortDelta < 0 || shortDelta * longDelta < 0 -> "turn"
+                shortDelta > 0 -> "rise"
+                shortDelta < 0 -> "fall"
+                else -> "flat"
+            }
+            val insulin = when {
+                iob > 0 && activity > 0 -> "active"
+                iob <= 0 && activity <= 0 -> "nonpositive"
+                else -> "mixed"
+            }
+            val history = when {
+                manual && smb -> "both"
+                manual -> "manual"
+                smb -> "smb"
+                else -> "none"
+            }
+            return "$food-$trend-$insulin-$history"
+        }
+    }
+
+    private class SituationAudit {
+        private data class Window(
+            val time: Long, val profile: List<Double>, val key: String, val lowRisk: Boolean,
+            val trendRisk: Boolean, var low: Boolean = false
+        )
+
+        private val pending = ArrayDeque<Window>()
+        private val totals = sortedMapOf<String, Int>()
+        private val outcomes = sortedMapOf<String, MutableMap<String, Int>>()
+        private var previous: Long? = null
+
+        private fun count(key: String) {
+            totals[key] = (totals[key] ?: 0) + 1
+        }
+
+        fun total(key: String) = totals[key] ?: 0
+
+        private fun finish(window: Window, reason: String?) {
+            val result = outcomes.getValue(window.key)
+            fun record(name: String) {
+                result[name] = (result[name] ?: 0) + 1
+            }
+            if (reason != null) {
+                count("censored")
+                count("stop-$reason")
+                record("censored")
+                return
+            }
+            count("complete")
+            record("complete")
+            if (window.low) record("low")
+            for ((method, predicted) in listOf("context" to window.lowRisk, "trend" to window.trendRisk)) {
+                val outcome = when {
+                    predicted && window.low -> "hit"
+                    predicted -> "false"
+                    window.low -> "miss"
+                    else -> "clear"
+                }
+                count("$method-$outcome")
+                record("$method-$outcome")
+            }
+        }
+
+        fun observe(frame: WeightFrame, context: DecisionContext) {
+            val gap = previous?.let { frame.time - it != 300_000L } == true
+            previous = frame.time
+            val bg = frame.bg
+            val invalid = context.exclusion() ?: when {
+                bg == null || !bg.isFinite() || bg <= 0 -> "sensor"
+                frame.treatmentAfterNewLow -> "rescue"
+                else -> frame.blocked
+            }
+            val iterator = pending.iterator()
+            while (iterator.hasNext()) {
+                val window = iterator.next()
+                val reason = when {
+                    gap -> "gap"
+                    window.profile != frame.profile -> "profile"
+                    invalid == "rescue" && frame.treatmentAfterNewLow && frame.blocked == null &&
+                        bg != null && bg < 70 && !context.newMeal && !context.correction -> null
+                    else -> invalid
+                }
+                if (reason == null) {
+                    window.low = window.low || requireNotNull(bg) < 70
+                    if (!window.low && frame.time - window.time < 3_600_000L) continue
+                }
+                finish(window, reason)
+                iterator.remove()
+            }
+            count("seen")
+            val settings = frame.effects.keys.map { it.setting }.distinct()
+            val block = when {
+                invalid != null -> invalid
+                bg == null || bg !in 70.0..180.0 -> "outside"
+                context.manual && !context.meal -> "manual"
+                settings.isEmpty() -> "no-effect"
+                settings.size != 1 || frame.effects.values.any { it !in listOf(-1, 1) } -> "ambiguous"
+                else -> null
+            }
+            if (block != null) {
+                count("skip-$block")
+                return
+            }
+            val glucose = requireNotNull(bg)
+            // Research comparison. Never feed an estimate back to the controller.
+            val trendRisk = glucose + 12 * context.shortDelta < 70
+            val pressure = minOf(context.iob, 60 * context.activity).coerceAtLeast(0.0) * context.profileIsf
+            val risk = trendRisk || glucose - pressure < 70
+            val key = "${settings.single()} ${context.situation()}"
+            outcomes.getOrPut(key) { sortedMapOf() }
+            pending.addLast(Window(frame.time, frame.profile, key, risk, trendRisk))
+            count("started")
+        }
+
+        fun report() {
+            while (pending.isNotEmpty()) finish(pending.removeFirst(), "end")
+            check(total("started") == total("complete") + total("censored"))
+            check(total("seen") == total("started") + totals.filterKeys { it.startsWith("skip-") }.values.sum())
+            for (method in listOf("trend", "context")) {
+                check(listOf("hit", "miss", "false", "clear").sumOf { total("$method-$it") } == total("complete"))
+            }
+            println("AIMI audit WCONTEXT totals " + totals.entries.joinToString(" ") { "${it.key}=${it.value}" })
+            for ((key, values) in outcomes) {
+                println("AIMI audit WCONTEXT $key " + values.entries.joinToString(" ") { "${it.key}=${it.value}" })
+            }
+        }
+    }
+
+    @Test
+    fun `situations freeze predictions and censor competing events`() {
+        val first = DecisionContext(0.5, 0.01, 0.0, 0.0, 0.0, 0.0, 0L, false, false, true,
+            false, false, false, false, false, false, 100.0)
+        val change = ProbeChange(WeightProbe.PP, true)
+        fun run(intervention: DecisionContext = first, gap: Boolean = false, profile: Boolean = false): SituationAudit {
+            val audit = SituationAudit()
+            for (i in 0..12) {
+                if (gap && i == 6) continue
+                audit.observe(WeightFrame(i * 300_000L, if (i == 12) 65.0 else 105.0,
+                    listOf(if (profile && i == 6) 110.0 else 100.0), null,
+                    if (i == 0) mapOf(change to 1) else emptyMap()), if (i == 6) intervention else first)
+            }
+            return audit
+        }
+        val clean = run()
+        assertEquals(1, clean.total("context-hit"))
+        assertEquals(1, clean.total("trend-miss"))
+        assertEquals(1, run(gap = true).total("stop-gap"))
+        assertEquals(1, run(profile = true).total("stop-profile"))
+        for (event in listOf(first.copy(correction = true), first.copy(newMeal = true), first.copy(treatment = true),
+            first.copy(exercise = true), first.copy(illness = true), first.copy(unreliable = true),
+            first.copy(cob = 2.0), first.copy(sensorAge = 60_000L), first.copy(iob = Double.NaN))) {
+            val audit = run(event)
+            assertEquals(1, audit.total("censored"))
+            assertEquals(0, audit.total("complete"))
+        }
+        assertEquals("absorbing-turn-active-both", first.copy(cob = 1.0, meal = true, manual = true,
+            delta = -1.0, shortDelta = 1.0).situation())
+    }
+
     // These are diagnostic candidates. A paired closed-loop safety test is a separate requirement.
     private class WeightTraceAudit(private val start: Long, val beforeShadow: WeightTraceAudit? = null) {
         private val history = ArrayDeque<WeightFrame>()
@@ -1030,7 +1216,8 @@ class HistoryReplayTest {
         baseIsf: Double?, temp: CurrentTemp?, altered: Boolean, noisy: Boolean, mealUncertain: Boolean,
         treatmentAfterNewLow: Boolean, unexplainedRise: Boolean, basalSchedule: List<Double>,
         sensitivity: (AisfWeights, () -> Unit) -> Double, decide: (Double) -> RT,
-        shadow: ((AisfWeights) -> Double)? = null
+        shadow: ((AisfWeights) -> Double)? = null,
+        observeContext: ((WeightFrame) -> Unit)? = null
     ) {
         val time = row.getLong("t")
         val settings = tick.getJSONObject("prof")
@@ -1083,6 +1270,7 @@ class HistoryReplayTest {
             }
         }
         val frame = WeightFrame(time, bg, profile, blocked, effects, treatmentAfterNewLow)
+        observeContext?.invoke(frame)
         audit.observe(frame, uncheckedEffects?.let { frame.copy(blocked = null, effects = it) })
     }
 
@@ -2171,6 +2359,10 @@ class HistoryReplayTest {
         val traceEnabled = "WTRACE" in replayTokens
         require(!weightShadow || traceEnabled) { "WSHADOW needs WTRACE" }
         val weightTrace = if (traceEnabled) WeightTraceAudit(t0, if (weightShadow) WeightTraceAudit(t0) else null) else null
+        val situationAudit = if ("WCONTEXT" in replayTokens) {
+            require(weightShadow) { "WCONTEXT requires WTRACE and WSHADOW" }
+            SituationAudit()
+        } else null
         val weightPair = if ("WPAIR" in replayTokens) WeightExamRandom(tok("SEED", 1.0).toLong(), days * 1440) else null
         require(weightTrace == null || causalFilter && replayTokens.none { it.startsWith("PBFIT_") }) {
             "WTRACE requires LACAUSE and the baseline parabola"
@@ -2895,7 +3087,26 @@ class HistoryReplayTest {
                     { isf -> runTickAutoIsf(weightProbeEngine, tick, meta, t, chained, gs, smbOk, liveVs = isf) },
                     if (weightShadow) { weights ->
                         autoIsf321Sens(winV, winT, t, tick, weights = weights, appSignal = gs)
-                    } else null)
+                    } else null,
+                    observeContext = situationAudit?.let { monitor ->
+                        { frame ->
+                            val insulin = chained.iobArray.first()
+                            val context = DecisionContext(
+                                iob = insulin.iob, activity = insulin.activity, cob = tick.getDouble("cob"),
+                                delta = gs.delta, shortDelta = gs.shortAvgDelta, longDelta = gs.longAvgDelta,
+                                sensorAge = t - gs.date, meal = row.getBoolean("afterMeal"),
+                                manual = row.getBoolean("afterManual"), smb = row.getBoolean("afterSmb"),
+                                correction = row.getBoolean("manualCorrection") || priorEvent(t, 180, "manualCorrection"),
+                                newMeal = row.getDouble("meal") > 0 || row.getDouble("man") > 0,
+                                treatment = row.getDouble("hypo") > 0, exercise = row.getBoolean("activity"),
+                                illness = row.getBoolean("illness"),
+                                unreliable = row.getBoolean("sensorGap") || row.getBoolean("falseLow") ||
+                                    frame.blocked == "noise",
+                                profileIsf = tick.getJSONObject("prof").getDouble("isf")
+                            )
+                            monitor.observe(frame, context)
+                        }
+                    })
             } catch (ex: Exception) {
                 audit.fail(ex)
             }
@@ -3482,6 +3693,7 @@ class HistoryReplayTest {
         write(outPath, out)
         parabolaExperiment.report(out, t0, days, failed)
         weightTrace?.report()
+        situationAudit?.report()
         weightPair?.report(out, t0 + days / 2 * 86_400_000L)
         // RGSHADOW runs only after the completed synthetic replay. It reads rows without mutating them.
         if (replayTokens.contains("RGSHADOW")) {
