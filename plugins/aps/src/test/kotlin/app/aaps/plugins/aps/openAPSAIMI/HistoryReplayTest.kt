@@ -728,6 +728,103 @@ class HistoryReplayTest {
         assertThrows(IllegalStateException::class.java) { assertAuditReconciles("ISF", 5, 3, 1) }
     }
 
+    // Give each simulated minute the same correction draw in both arms of a paired test.
+    // Leaving manual correction draws in the sensor RNG makes a changed treatment shift later noise.
+    private class WeightExamRandom(seed: Long, minutes: Int) {
+        private val correctionDraws = Random(seed xor 0x5741495250414952L).let { rng ->
+            DoubleArray(minutes) { rng.nextDouble() }
+        }
+
+        private var disturbances = 0L
+        private var disturbanceHash = 0L
+
+        fun correctionAt(minute: Int): Double = correctionDraws[minute]
+
+        fun observeDisturbance(body: Double, sensor: Double, spike: Double) {
+            disturbanceHash = ((disturbanceHash * 31 + body.toBits()) * 31 + sensor.toBits()) * 31 + spike.toBits()
+            disturbances++
+        }
+
+        fun report(out: JSONArray, from: Long) {
+            var samples = 0
+            var lows = 0
+            var severe = 0
+            var highs = 0
+            var lowEpisodes = 0
+            var severeStreak = 0
+            var longestSevere = 0
+            var previousLow = false
+            var treatment = 0.0
+            for (i in 0 until out.length()) {
+                val row = out.getJSONObject(i)
+                if (row.getLong("t") < from) continue
+                val bg = row.getDouble("bgTrue")
+                check(bg.isFinite())
+                samples++
+                if (bg < 70.0) {
+                    lows++
+                    if (!previousLow) lowEpisodes++
+                }
+                previousLow = bg < 70.0
+                if (bg < 54.0) {
+                    severe++
+                    severeStreak++
+                    longestSevere = maxOf(longestSevere, severeStreak)
+                } else severeStreak = 0
+                if (bg > 180.0) highs++
+                treatment += row.getDouble("hypo")
+            }
+            println("AIMI audit WPAIR minutes=$disturbances noiseHash=$disturbanceHash")
+            println("AIMI audit WPAIR safety: samples=$samples low=$lows severe=$severe high=$highs " +
+                "lowEpisodes=$lowEpisodes longestSevere=$longestSevere treatment=$treatment")
+        }
+    }
+
+    private fun weightTraceNoise(times: LongArray, values: List<GV>, now: Long, threshold: Double): Boolean {
+        if (values.size < 17 || now - times[times.size - 16] > 20 * minute) return true
+        val roughness = (values.size - 15 until values.size).sumOf { i ->
+            abs(values[i].value - 2 * values[i - 1].value + values[i - 2].value)
+        } / 15.0
+        return !roughness.isFinite() || roughness > threshold
+    }
+
+    private fun treatmentFollowsNewLow(
+        now: Long, treatment: Long, priorTreatment: Long?, times: LongArray, values: List<GV>
+    ): Boolean {
+        if (now - treatment !in 0 until 5 * minute) return false
+        if (priorTreatment != null && treatment - priorTreatment <= 180 * minute) return false
+        val i = times.binarySearch(treatment)
+        return i >= 2 && times[i] - times[i - 1] == minute && times[i - 1] - times[i - 2] == minute &&
+            values[i].value < 70.0 && values[i - 1].value < 70.0 && values[i - 2].value >= 70.0
+    }
+
+    @Test
+    fun `weight trace separates treatment after a new low from earlier treatment`() {
+        val start = 10 * minute
+        val times = LongArray(5) { start + it * minute }
+        val values = listOf(77.0, 72.0, 69.0, 66.0, 65.0).mapIndexed { i, bg ->
+            GV(timestamp = times[i], raw = null, value = bg, trendArrow = TrendArrow.NONE,
+                noise = null, sourceSensor = SourceSensor.UNKNOWN)
+        }
+        check(treatmentFollowsNewLow(times.last(), times[3], null, times, values))
+        check(!treatmentFollowsNewLow(times.last(), times[1], null, times, values))
+        check(!treatmentFollowsNewLow(times.last(), times[3], start - 60 * minute, times, values))
+        check(!treatmentFollowsNewLow(times.last(), times[3] - 30_000L, null, times, values))
+        check(!treatmentFollowsNewLow(times.last() + 5 * minute, times[3], null, times, values))
+    }
+
+    @Test
+    fun `paired weight exam keeps correction draws fixed at the same time`() {
+        val first = WeightExamRandom(1, 200)
+        val second = WeightExamRandom(1, 200)
+        val differentSeed = WeightExamRandom(2, 200)
+        assertEquals(first.correctionAt(5), second.correctionAt(5))
+        // An opportunity unique to the first arm cannot advance its later draws.
+        first.correctionAt(19)
+        assertEquals(first.correctionAt(150), second.correctionAt(150))
+        check(first.correctionAt(150) != differentSeed.correctionAt(150))
+    }
+
     private enum class WeightProbe(val step: Double, val bounds: ClosedFloatingPointRange<Double>) {
         ACCE(0.01, 0.0..1.0), BRAKE(0.02, 0.0..1.0), PP(0.001, 0.0..0.15),
         DURA(0.10, 0.0..3.0), LOWER(0.02, 0.0..2.0), HIGHER(0.02, 0.0..2.0),
@@ -780,7 +877,7 @@ class HistoryReplayTest {
 
     private data class WeightFrame(
         val time: Long, val bg: Double?, val profile: List<Double>, val blocked: String?,
-        val effects: Map<ProbeChange, Int> = emptyMap()
+        val effects: Map<ProbeChange, Int> = emptyMap(), val treatmentAfterNewLow: Boolean = false
     )
 
     // These are diagnostic candidates. A paired closed-loop safety test is a separate requirement.
@@ -817,7 +914,10 @@ class HistoryReplayTest {
                 count("incomplete-window")
                 return
             }
-            val blocked = history.mapNotNull { it.blocked }.toSet()
+            val blocked = history.mapNotNull { it.blocked }.toMutableSet()
+            if (history.dropLast(1).any { it.treatmentAfterNewLow } || direction > 0 && frame.treatmentAfterNewLow) {
+                blocked.add("hypo-treatment")
+            }
             if (blocked.isNotEmpty()) {
                 blocked.forEach { count("blocked-$it") }
                 count("blocked-context")
@@ -904,29 +1004,33 @@ class HistoryReplayTest {
     private fun observeWeightTrace(
         audit: WeightTraceAudit, row: JSONObject, tick: JSONObject, weights: AisfWeights, base: RT?,
         baseIsf: Double?, temp: CurrentTemp?, altered: Boolean, noisy: Boolean, mealUncertain: Boolean,
+        treatmentAfterNewLow: Boolean, unexplainedRise: Boolean, basalSchedule: List<Double>,
         sensitivity: (AisfWeights, () -> Unit) -> Double, decide: (Double) -> RT
     ) {
         val time = row.getLong("t")
         val settings = tick.getJSONObject("prof")
+        // The schedule is a setting. Its current hourly rate can change without a profile edit.
+        // Each candidate command still uses the scheduled rate of its own cycle.
         val profile = listOf(settings.getDouble("isf"), settings.getDouble("ic"), settings.getDouble("target"),
-            settings.getDouble("basal"), settings.getDouble("dia"), settings.getDouble("peak")) + WeightProbe.entries.map { it.value(weights) }
+            settings.getDouble("dia"), settings.getDouble("peak")) + basalSchedule + WeightProbe.entries.map { it.value(weights) }
         val bg = row.optDouble("lbg").takeIf { it.isFinite() }
         var blocked = when {
             bg == null || row.optBoolean("sensorGap") || row.optBoolean("falseLow") -> "sensor"
             noisy -> "noise"
-            row.optBoolean("oldCannula") -> "cannula"
+            row.optBoolean("oldCannula") || row.optDouble("can", 0.0) >= 60.0 -> "cannula"
             row.optBoolean("illness") || row.optBoolean("activity") -> "conditions"
-            row.optBoolean("afterHypo") -> "hypo-treatment"
+            row.optBoolean("afterHypo") && !treatmentAfterNewLow -> "hypo-treatment"
             row.optBoolean("manualCorrection") || row.optBoolean("afterManual") && !row.optBoolean("afterMeal") -> "manual-insulin"
             !tick.isNull("tt") -> "temp-target"
             mealUncertain -> "meal-uncertainty"
+            unexplainedRise -> "unexplained-rise"
             altered -> "delivery-modifier"
             base == null || baseIsf == null || temp == null || !baseIsf.isFinite() || baseIsf <= 0.0 -> "unavailable"
             WeightProbe.entries.any { it.value(weights) !in it.bounds } -> "invalid-settings"
             else -> null
         }
         var effects = emptyMap<ProbeChange, Int>()
-        if (blocked == null && base != null && baseIsf != null && temp != null) {
+        if (blocked == null && !treatmentAfterNewLow && base != null && baseIsf != null && temp != null) {
             var legacyBrake = false
             val sameIsf = sensitivity(weights) { legacyBrake = true }
             if (legacyBrake || !sameIsf.isFinite() || abs(sameIsf - baseIsf) > 1e-8) {
@@ -945,7 +1049,7 @@ class HistoryReplayTest {
                     { candidate -> sensitivity(candidate) {} }, { probeDecision(decide(it), temp, basal) }, eligible)
             }
         }
-        audit.observe(WeightFrame(time, bg, profile, blocked, effects))
+        audit.observe(WeightFrame(time, bg, profile, blocked, effects, treatmentAfterNewLow))
     }
 
     @Test
@@ -973,17 +1077,45 @@ class HistoryReplayTest {
             episode(audit, 3, mapOf(ProbeChange(setting, !up) to 1), high = true)
             assertEquals(null, audit.candidate(setting))
 
-            val negatives = WeightTraceAudit(start)
             val reasons = listOf("sensor", "noise", "cannula", "conditions", "hypo-treatment", "manual-insulin",
-                "temp-target", "meal-uncertainty", "delivery-modifier", "unavailable", "model-parity", "invalid-settings")
-            for ((day, reason) in reasons.withIndex()) episode(negatives, day, mapOf(change to -1), blocked = reason)
+                "temp-target", "meal-uncertainty", "unexplained-rise", "delivery-modifier", "unavailable", "model-parity", "invalid-settings")
+            for (reason in reasons) {
+                val negatives = WeightTraceAudit(start)
+                for (day in 0..2) episode(negatives, day, mapOf(change to -1), blocked = reason)
+                assertEquals(null, negatives.candidate(setting), "$setting with $reason")
+            }
             val competitor = ProbeChange(WeightProbe.entries.first { it != setting }, up = true)
-            for (day in 12..14) episode(negatives, day, mapOf(change to -1, competitor to -1))
-            for (day in 15..17) episode(negatives, day, mapOf(change to -1), profileChanged = true)
-            for (day in 18..20) episode(negatives, day, mapOf(change to -1), missing = true)
-            for (day in 21..23) episode(negatives, day, mapOf(change to -1, competitor to 2))
-            assertEquals(null, negatives.candidate(setting))
+            val both = WeightTraceAudit(start)
+            val profileChanged = WeightTraceAudit(start)
+            val gap = WeightTraceAudit(start)
+            val mixed = WeightTraceAudit(start)
+            for (day in 0..2) {
+                episode(both, day, mapOf(change to -1, competitor to -1))
+                episode(profileChanged, day, mapOf(change to -1), profileChanged = true)
+                episode(gap, day, mapOf(change to -1), missing = true)
+                episode(mixed, day, mapOf(change to -1, competitor to 2))
+            }
+            for (ambiguous in listOf(both, profileChanged, gap, mixed)) assertEquals(null, ambiguous.candidate(setting))
         }
+    }
+
+    @Test
+    fun `only proven same-onset treatment is ignored for the current new low`() {
+        val change = ProbeChange(WeightProbe.PP, up = false)
+        val start = 1_000_000L
+        fun outcome(treatmentIndex: Int, sensorIssue: Boolean): ProbeChange? {
+            val audit = WeightTraceAudit(start)
+            for (day in 0..2) for (i in 0..24) {
+                val time = start + day * 86_400_000L + i * 5 * minute
+                audit.observe(WeightFrame(time, if (i == 24) 65.0 else 120.0, listOf(100.0),
+                    "sensor".takeIf { sensorIssue && i == 24 }, mapOf(change to -1).takeIf { i == 10 }.orEmpty(),
+                    treatmentAfterNewLow = i == treatmentIndex))
+            }
+            return audit.candidate(WeightProbe.PP)
+        }
+        assertEquals(change, outcome(treatmentIndex = 24, sensorIssue = false))
+        assertEquals(null, outcome(treatmentIndex = 19, sensorIssue = false))
+        assertEquals(null, outcome(treatmentIndex = 24, sensorIssue = true))
     }
 
     @Test
@@ -1002,6 +1134,59 @@ class HistoryReplayTest {
         assertEquals(emptyMap<ProbeChange, Int>(), effects)
         assertEquals(2, ProbeDecision(0.025, 0.0).effectFrom(base))
         assertEquals(-1, ProbeDecision(0.0, 0.0).effectFrom(base))
+    }
+
+    @Test
+    fun `all eight replay settings can change or be masked by the basal engine`() {
+        data class Signal(val target: Double, val bg: Double, val slope: Double, val curve: Double)
+        data class Case(val original: AisfWeights, val trial: AisfWeights, val visible: Signal, val masked: Signal)
+        val neutral = AisfWeights(
+            acce = 0.0, brake = 0.0, lower = 0.0, higher = 0.0, pp = 0.0, dura = 0.0, min = 0.3, max = 3.0
+        )
+        val cases = mapOf(
+            WeightProbe.ACCE to Case(neutral, neutral.copy(acce = 0.4), Signal(90.0, 95.0, 0.0, 0.2), Signal(90.0, 85.0, -4.0, -0.15)),
+            WeightProbe.BRAKE to Case(neutral, neutral.copy(brake = 0.6), Signal(90.0, 85.0, 3.0, 0.2), Signal(90.0, 85.0, -4.0, 0.2)),
+            WeightProbe.PP to Case(neutral, neutral.copy(pp = 0.04), Signal(90.0, 108.0, 3.0, -0.15), Signal(90.0, 108.0, 0.0, -0.15)),
+            WeightProbe.DURA to Case(neutral, neutral.copy(dura = 0.5), Signal(90.0, 108.0, -4.0, -0.15), Signal(90.0, 95.0, -4.0, -0.15)),
+            WeightProbe.LOWER to Case(neutral, neutral.copy(lower = 0.6), Signal(90.0, 95.0, 0.0, -0.15), Signal(90.0, 85.0, -4.0, -0.15)),
+            WeightProbe.HIGHER to Case(neutral, neutral.copy(higher = 0.4), Signal(90.0, 120.0, 0.0, -0.15), Signal(90.0, 120.0, -4.0, -0.15)),
+            WeightProbe.MIN to Case(neutral.copy(lower = 2.0), neutral.copy(lower = 2.0, min = 0.65),
+                Signal(150.0, 145.0, 0.0, 0.2), Signal(90.0, 85.0, -4.0, -0.15)),
+            WeightProbe.MAX to Case(neutral.copy(higher = 1.0), neutral.copy(higher = 1.0, max = 1.2),
+                Signal(90.0, 145.0, -4.0, -0.15), Signal(90.0, 170.0, 0.0, -0.15))
+        )
+        assertEquals(WeightProbe.entries.toSet(), cases.keys)
+        val times = LongArray(62) { it * minute }
+        val now = times.last()
+        val meta = JSONObject().put("maxIob", 3.0).put("maxBasal", 4.0)
+            .put("smbInterval", 5).put("maxSmbMin", 45).put("maxUamSmbMin", 45).put("lgs", 65.0)
+        val points = Array(48) { k ->
+            val t = now + k * 5 * minute
+            IobTotal(time = t, iob = 0.1, activity = 0.001, lastBolusTime = 0L,
+                iobWithZeroTemp = IobTotal(time = t, iob = 0.0, activity = 0.0))
+        }
+        val chain = Chained(points, 0.0, 0.0, 0.0, 0.0, CurrentTemp(duration = 0, rate = 0.5, minutesrunning = 0))
+        val engine = DetermineBasalAutoISF(mockk(relaxed = true))
+        for ((key, case) in cases) for ((expectChange, signal) in listOf(true to case.visible, false to case.masked)) {
+            val tick = JSONObject()
+                .put("prof", JSONObject().put("isf", 100.0).put("target", signal.target).put("basal", 0.5).put("ic", 20.0))
+                .put("carbs3h", 0.0).put("cob", 0.0).put("lastCarb", 0L)
+            val readings = times.map {
+                val x = (it - now) / (5.0 * minute)
+                GV(timestamp = it, raw = null, value = signal.bg + signal.slope * x + signal.curve * x * x,
+                    trendArrow = TrendArrow.NONE, noise = null, sourceSensor = SourceSensor.UNKNOWN)
+            }
+            val baseIsf = autoIsf321Sens(readings, times, now, tick, weights = case.original)
+            val trialIsf = autoIsf321Sens(readings, times, now, tick, weights = case.trial)
+            check(abs(baseIsf - trialIsf) > 1e-8) { "$key did not change replay ISF in this fixture" }
+            val delta = signal.bg - readings[readings.size - 6].value
+            val gs = GlucoseStatusAIMI(glucose = signal.bg, noise = 0.0, delta = delta,
+                shortAvgDelta = delta, longAvgDelta = delta, date = now)
+            fun decision(isf: Double) = probeDecision(
+                runTickAutoIsf(engine, tick, meta, now, chain, gs, true, liveVs = isf), chain.temp, 0.5
+            )
+            assertEquals(expectChange, decision(trialIsf).effectFrom(decision(baseIsf)) != 0, key.name)
+        }
     }
 
     /** AutoISF weights of the model loop; Eva's phone values, changed by the W..._<x> tokens (lab only). */
@@ -1777,6 +1962,7 @@ class HistoryReplayTest {
         val shapeAudit = replayTokens.contains("SHAPEAUDIT")
         val parabolaExperiment = ParabolaReplayAudit(replayTokens, wAttr)
         val weightTrace = if ("WTRACE" in replayTokens) WeightTraceAudit(t0) else null
+        val weightPair = if ("WPAIR" in replayTokens) WeightExamRandom(tok("SEED", 1.0).toLong(), days * 1440) else null
         require(weightTrace == null || causalFilter && replayTokens.none { it.startsWith("PBFIT_") }) {
             "WTRACE requires LACAUSE and the baseline parabola"
         }
@@ -2478,23 +2664,29 @@ class HistoryReplayTest {
             gs: GlucoseStatusAIMI, smbOk: Boolean, guardHold: Boolean, noisy: Boolean, devStreak: Int,
             t: Long, winV: List<GV>, winT: LongArray
         ) {
-        val recentMeals = if (row.optBoolean("afterMeal")) allLogged.filter {
-            t - it.t in 0..300 * minute
-        } else emptyList()
-        val unclearMeal = row.optBoolean("afterMeal") && (recentMeals.size != 1 || recentMeals.any {
-            it.absorbedByCob > 0.0 && it.absorbedByMinRate >= it.absorbedByCob * 0.5
-        })
-        val lateBasalEligible = lateB > 0.0 && devStreak >= 2 && gs.glucose > 140.0 && gs.delta > 0 &&
-            mealLog.any { (t - it.first) / minute in 90L..240L }
-        try {
-            observeWeightTrace(audit, row, tick, aw, rt, liveVs, chained.temp,
-                guardHold || hExp || nightSmbPct >= 0.0 || lateBasalEligible,
-                noisy, unclearMeal,
-                { weights, legacy -> autoIsf321Sens(winV, winT, t, tick, weights = weights, onLegacyBrake = legacy) },
-                { isf -> runTickAutoIsf(weightProbeEngine, tick, meta, t, chained, gs, smbOk, liveVs = isf) })
-        } catch (ex: Exception) {
-            audit.fail(ex)
-        }
+            val recentMeals = if (row.optBoolean("afterMeal")) allLogged.filter {
+                t - it.t in 0..300 * minute && treatTimes.binarySearch(it.t) < 0
+            } else emptyList()
+            val simultaneousMealAndTreatment = row.optDouble("meal", 0.0) > 0.0 && row.optDouble("hypo", 0.0) > 0.0
+            val unclearMeal = row.optBoolean("afterMeal") && (simultaneousMealAndTreatment ||
+                recentMeals.size != 1 || recentMeals.any {
+                    it.absorbedByCob > 0.0 && it.absorbedByMinRate >= it.absorbedByCob * 0.5
+                })
+            val lateBasalEligible = lateB > 0.0 && devStreak >= 2 && gs.glucose > 140.0 && gs.delta > 0 &&
+                mealLog.any { (t - it.first) / minute in 90L..240L }
+            try {
+                observeWeightTrace(audit, row, tick, aw, rt, liveVs, chained.temp,
+                    guardHold || hExp || nightSmbPct >= 0.0 || lateBasalEligible,
+                    // High-specificity screen for abrupt noise above the simulator's routine white noise.
+                    noisy || weightTraceNoise(winT, winV, t, 2.5 * noiseThr), unclearMeal,
+                    treatmentFollowsNewLow(t, treatTimes.lastOrNull() ?: Long.MIN_VALUE / 2,
+                        treatTimes.getOrNull(treatTimes.size - 2), winT, winV),
+                    devStreak >= 2 && !row.optBoolean("afterMeal"), profBasal.toList(),
+                    { weights, legacy -> autoIsf321Sens(winV, winT, t, tick, weights = weights, onLegacyBrake = legacy) },
+                    { isf -> runTickAutoIsf(weightProbeEngine, tick, meta, t, chained, gs, smbOk, liveVs = isf) })
+            } catch (ex: Exception) {
+                audit.fail(ex)
+            }
         }
         while (t < end) {
             val h = hourOf(t)
@@ -2519,7 +2711,8 @@ class HistoryReplayTest {
             eatenList.removeAll { (t - it.t) / 60_000.0 > it.b + 1 }
             val changed = day >= chgDay
             z += ((if (changed) kcr * chgKcr else kcr) * maxOf(0.0, 75.0 - g) - z) / 20.0
-            e = noisePhi * e + rnd.nextGaussian() * noiseSd
+            val bodyNoise = rnd.nextGaussian() * noiseSd
+            e = noisePhi * e + bodyNoise
             // CANCH_<h>: the cannula is changed every h hours; from 60 h it works worse (insulin acts down to 75 % at 96 h).
             val canAge = if (canEvery > 0) ((t - t0) / 3_600_000.0) % canEvery else 0.0
             val canF = if (canEvery > 0 && canAge > 60.0) 1.0 - 0.25 * minOf(1.0, (canAge - 60.0) / 36.0) else 1.0
@@ -2542,9 +2735,12 @@ class HistoryReplayTest {
             g = g.coerceIn(30.0, 450.0)
             // Sensor.
             sens += (g - sens) / 5.0
-            var reading = sens + rnd.nextGaussian() * 3.0
+            val sensorNoise = rnd.nextGaussian() * 3.0
+            var reading = sens + sensorNoise
             if (sens < 100.0) reading -= sBias * (100.0 - sens)
-            if (rnd.nextDouble() < 0.001) reading += if (rnd.nextBoolean()) 25.0 else -25.0
+            val spike = if (rnd.nextDouble() < 0.001) if (rnd.nextBoolean()) 25.0 else -25.0 else 0.0
+            if (spike != 0.0) reading += spike
+            weightPair?.observeDisturbance(bodyNoise, sensorNoise, spike)
             // COMPRESS_<n>: n false night lows a week (sensor pressed, 0-6 h): the reading drops ~40 mg/dL for 20 min.
             if (stComp > 0 && h < 6 && t >= compUntil && compRnd.nextDouble() < stComp / (7.0 * 6 * 60)) compUntil = t + 20 * minute
             if (t < compUntil) reading = maxOf(45.0, reading - 40.0)
@@ -2672,7 +2868,8 @@ class HistoryReplayTest {
             // Family: sometimes a manual correction on a rebound after a low.
             if (!sensorGapActive && !corrAsked && t - lastTreat in 10 * minute..120 * minute && reading > 160.0 && readV.size > 6 && t - readT[readT.size - 6] <= 30 * minute && reading > readV[readV.size - 6]) {
                 corrAsked = true
-                if (rnd.nextDouble() * 100 < corrPct) {
+                val draw = weightPair?.correctionAt(((t - t0) / minute).toInt()) ?: rnd.nextDouble()
+                if (draw * 100 < corrPct) {
                     var iobAll = basalIob(t)
                     for ((dt, u) in chain.manual + chain.ownSmb) iobAll += u * iobLeft((t - dt) / 60_000.0).first
                     val u = Math.round(maxOf((reading - targetP) / isfP - iobAll, 0.0) / 0.05) * 0.05
@@ -3073,6 +3270,7 @@ class HistoryReplayTest {
         write(outPath, out)
         parabolaExperiment.report(out, t0, days, failed)
         weightTrace?.report()
+        weightPair?.report(out, t0 + days / 2 * 86_400_000L)
         // RGSHADOW runs only after the completed synthetic replay. It reads rows without mutating them.
         if (replayTokens.contains("RGSHADOW")) {
             val rows = (0 until out.length()).map { out.getJSONObject(it) }
