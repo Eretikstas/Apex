@@ -19,7 +19,7 @@ enum class CrSkip { SMALL, NO_BOLUS, OVERLAP, AFTER_LOW, GAPS, CANNULA, NO_MEASU
  */
 data class CrGroup(
     val slot: CrSlot, val meals: Int, val lowMeals: Int, val realCr: Double?, val usedCr: Double, val factor: Double,
-    val check: CrCheck = CrCheck(),
+    val check: LearnCheck = LearnCheck(),
 )
 
 enum class Confidence { LOW, MEDIUM, HIGH }
@@ -32,7 +32,7 @@ enum class Confidence { LOW, MEDIUM, HIGH }
  * - [drift]: the newer half differs from the older half by more than 25 % (the body changes now: no proposal yet),
  * - [profileChanged]: the profile CR was not the same for all meals (each meal is compared with its own).
  */
-data class CrCheck(
+data class LearnCheck(
     val confidence: Confidence = Confidence.LOW,
     val spreadPct: Double = 0.0,
     val confirmed: Boolean? = null,
@@ -171,10 +171,10 @@ object CrCardEngine {
     private const val SPREAD_MEDIUM = 0.40
     private const val MIN_HIGH = 8
 
-    /** The self-check of one part of the day (see [CrCheck]). [meals] in time order. */
-    fun check(meals: List<Meal>): CrCheck {
+    /** The self-check of one part of the day (see [LearnCheck]). [meals] in time order. */
+    fun check(meals: List<Meal>): LearnCheck {
         val profileChanged = meals.map { it.usedCr }.let { u -> u.isNotEmpty() && (u.max() - u.min()) > 0.05 * u.max() }
-        if (meals.size < MIN_MEALS) return CrCheck(profileChanged = profileChanged)
+        if (meals.size < MIN_MEALS) return LearnCheck(profileChanged = profileChanged)
         val ratios = meals.map { it.ratio }
         val mean = ratios.average()
         val spread = if (mean > 0.0) sqrt(ratios.sumOf { (it - mean) * (it - mean) } / ratios.size) / mean else 1.0
@@ -193,7 +193,7 @@ object CrCardEngine {
             spread < SPREAD_MEDIUM                                      -> Confidence.MEDIUM
             else                                                        -> Confidence.LOW
         }
-        return CrCheck(confidence, spread * 100.0, confirmed, errUsed, errLearned, drift, profileChanged)
+        return LearnCheck(confidence, spread * 100.0, confirmed, errUsed, errLearned, drift, profileChanged)
     }
 
     /** The proposed change of the CR (new = old x factor), or 1.0. */

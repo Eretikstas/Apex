@@ -37,7 +37,7 @@ import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.plugins.learner.AuditVerdict
 import app.aaps.plugins.learner.BasalChange
 import app.aaps.plugins.learner.Confidence
-import app.aaps.plugins.learner.CrCheck
+import app.aaps.plugins.learner.LearnCheck
 import app.aaps.plugins.learner.DayScore
 import app.aaps.plugins.learner.HighCause
 import app.aaps.plugins.learner.HighEvent
@@ -493,7 +493,7 @@ private fun confidenceName(c: Confidence): Int = when (c) {
 
 /** The learner's check of one CR result: confidence, spread, the check on the newer meals, drift, profile history. */
 @Composable
-private fun CrCheckLines(check: CrCheck) {
+private fun CheckLines(check: LearnCheck) {
     val verdict = when (check.confirmed) {
         true  -> stringResource(R.string.learner_check_confirmed, check.errUsedU, check.errLearnedU)
         false -> stringResource(R.string.learner_check_not_confirmed, check.errUsedU, check.errLearnedU)
@@ -571,7 +571,7 @@ private fun CrSection(status: Status, onAccept: () -> Unit, onRefuse: () -> Unit
                     val real = g.realCr
                     if (real == null || g.meals < 4) Text(stringResource(R.string.learner_cr_row_few, stringResource(crSlotName(g.slot)), g.meals, g.usedCr), style = MaterialTheme.typography.bodyMedium)
                     else Text(stringResource(R.string.learner_cr_row, stringResource(crSlotName(g.slot)), real, g.usedCr, g.meals, g.lowMeals), style = MaterialTheme.typography.bodyMedium)
-                    if (g.meals > 0) CrCheckLines(g.check)
+                    if (g.meals > 0) CheckLines(g.check)
                 }
                 Text(crSkippedText(card), style = MaterialTheme.typography.bodySmall)
             }
