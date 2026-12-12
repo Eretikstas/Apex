@@ -40,14 +40,14 @@ class DetermineBasalAutoISFTest : TestBaseWithProfile() {
         date = currentTime
     )
 
-    private fun iobArray() = Array(48) { i ->
+    private fun iobArray(iob: Double = 1.0) = Array(48) { i ->
         val time = currentTime + i * 5 * 60000L
         IobTotal(
             time = time,
-            iob = 1.0,
+            iob = iob,
             activity = 0.0,
             lastBolusTime = currentTime - 3600000L,
-            iobWithZeroTemp = IobTotal(time = time, iob = 1.0, activity = 0.0)
+            iobWithZeroTemp = IobTotal(time = time, iob = iob, activity = 0.0)
         )
     }
 
@@ -353,11 +353,19 @@ class DetermineBasalAutoISFTest : TestBaseWithProfile() {
 
     // Our addition (guard/BoostPolicy.kt): protections first, one ceiling for the boosts.
 
-    private fun runBoost(aimiMultiplier: Double, autosens: Double = 1.0, guards: AutoIsfGuardInput = AutoIsfGuardInput()): RT =
+    @Suppress("LongParameterList")
+    private fun runBoost(
+        aimiMultiplier: Double,
+        autosens: Double = 1.0,
+        guards: AutoIsfGuardInput = AutoIsfGuardInput(),
+        bg: Double = 150.0,
+        delta: Double = 5.0,
+        iob: Double = 1.0
+    ): RT =
         sut.determine_basal(
-            glucose_status = GlucoseStatusSMB(glucose = 150.0, noise = 0.0, delta = 5.0, shortAvgDelta = 5.0, longAvgDelta = 5.0, date = currentTime),
+            glucose_status = GlucoseStatusSMB(glucose = bg, noise = 0.0, delta = delta, shortAvgDelta = delta, longAvgDelta = delta, date = currentTime),
             currenttemp = CurrentTemp(0, 0.0, null),
-            iob_data_array = iobArray(),
+            iob_data_array = iobArray(iob),
             profile = profile().copy(current_basal = 1.0, aimi_basal_multiplier = aimiMultiplier),
             autosens_data = AutosensResult(ratio = autosens),
             meal_data = noMeal(),
@@ -421,5 +429,36 @@ class DetermineBasalAutoISFTest : TestBaseWithProfile() {
     fun `autosens alone above the ceiling is not cut`() {
         val rt = runBoost(aimiMultiplier = 1.0, autosens = 1.4)
         assertThat(rt.console()).doesNotContain("Basal ceiling")
+    }
+
+    @Test
+    fun `a sharp rise after a low ends the calm but the boosts stay off`() {
+        // Low 10 min ago, now 200 mg/dL and +20 per 5 min: the calm rule lets go (strong rise), the recent low still holds the boosts.
+        val rt = runBoost(aimiMultiplier = 1.2, guards = AutoIsfGuardInput(afterLowOn = true, minutesSinceLow = 10), bg = 200.0, delta = 20.0)
+        assertThat(rt.console()).contains("AIMI basal learner up off (low in the last 45 min)")
+        assertThat(rt.console()).doesNotContain("(calm)")
+        assertThat(rt.reason.toString()).contains("Boosts off: low in the last 45 min")
+    }
+
+    @Test
+    fun `the stacking brake takes back a basal boost`() {
+        val rt = runBoost(aimiMultiplier = 1.2, guards = AutoIsfGuardInput(stackingBrakeOn = true), bg = 150.0, delta = 1.0, iob = 2.0)
+        assertThat(rt.console()).contains("AIMI basal learner x1.2")
+        assertThat(rt.console()).contains("Basal boost off (stacking brake)")
+        assertThat(rt.reason.toString()).contains("Boosts off: stacking brake")
+    }
+
+    @Test
+    fun `without the stacking brake switch the basal boost stays`() {
+        val rt = runBoost(aimiMultiplier = 1.2, bg = 150.0, delta = 1.0, iob = 2.0)
+        assertThat(rt.console()).doesNotContain("Basal boost off")
+        assertThat(rt.reason.toString()).doesNotContain("Boosts off")
+    }
+
+    @Test
+    fun `the stacking brake does nothing when no boost was applied`() {
+        val rt = runBoost(aimiMultiplier = 1.0, guards = AutoIsfGuardInput(stackingBrakeOn = true), bg = 150.0, delta = 1.0, iob = 2.0)
+        assertThat(rt.console()).doesNotContain("Basal boost off")
+        assertThat(rt.reason.toString()).doesNotContain("Boosts off")
     }
 }

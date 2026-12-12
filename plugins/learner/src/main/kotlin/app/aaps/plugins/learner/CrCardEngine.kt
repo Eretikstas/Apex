@@ -10,7 +10,7 @@ import kotlin.math.sqrt
 enum class CrSlot(val fromHour: Int, val toHour: Int) { MORNING(6, 11), DAY(11, 17), EVENING(17, 22) }
 
 /** Why a meal was not used (the learning quality filter, after the AIMI `learningQuality` idea). */
-enum class CrSkip { SMALL, NO_BOLUS, OVERLAP, AFTER_LOW, GAPS, CANNULA, NO_MEASURE }
+enum class CrSkip { SMALL, NO_BOLUS, OVERLAP, AFTER_LOW, GAPS, CANNULA, NO_MEASURE, NO_PROFILE }
 
 /**
  * One part of the day: [meals] clean meals, [lowMeals] of them with glucose under 70 mg/dL within 4 h after, the
@@ -102,6 +102,10 @@ object CrCardEngine {
     fun meals(steps: List<LearnerStep>, profileBasal: DoubleArray, isfMgdl: Double, skipped: MutableMap<CrSkip, Int>, usedCr: DoubleArray? = null): List<Meal> {
         val out = ArrayList<Meal>()
         fun skip(r: CrSkip) { skipped[r] = (skipped[r] ?: 0) + 1 }
+        // Profile history known: a meal with a step of unknown profile is skipped, not filled with today's profile.
+        val history = steps.any { it.profileBasalU != null || it.icG != null }
+        fun profileUnknown(meal: Int): Boolean = history &&
+            (steps[meal].icG == null || steps[meal].isfMgdl == null || (meal - BEFORE until meal + WINDOW).any { steps[it].profileBasalU == null })
         var i = 0
         while (i < steps.size) {
             if (steps[i].mealG <= 0.0) { i++; continue }
@@ -116,6 +120,7 @@ object CrCardEngine {
                 (max(0, i - BEFORE) until min(steps.size, i + BOLUS_AFTER + 1)).none { steps[it].bolusU >= 0.1 } -> skip(CrSkip.NO_BOLUS)
                 (i - LOW_BEFORE until i).any { s -> steps[s].hypoG > 0.0 || (steps[s].bgMgdl ?: 999.0) < LOW_MGDL } -> skip(CrSkip.AFTER_LOW)
                 cannulaBad(steps, i) -> skip(CrSkip.CANNULA)
+                profileUnknown(i) -> skip(CrSkip.NO_PROFILE)
                 else -> {
                     val window = (i until i + WINDOW).map { steps[it] }
                     val missing = window.count { it.bgMgdl == null }

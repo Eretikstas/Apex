@@ -67,10 +67,10 @@ class SelfCheckEnginesTest {
     }
 
     @Test
-    fun `the prediction 30 minutes ahead is the median of the curves at that time`() {
+    fun `the prediction 30 minutes ahead is the lowest of the curves at that time`() {
         val t = 1000 * min
         val points = listOf(t + 30 * min to 100.0, t + 30 * min to 140.0, t + 30 * min to 120.0, t + 60 * min to 300.0)
-        assertThat(PredictionErrorEngine.predicted30(t, points)).isEqualTo(120.0)
+        assertThat(PredictionErrorEngine.predicted30(t, points)).isEqualTo(100.0)
         assertThat(PredictionErrorEngine.predicted30(t, listOf(t to 100.0))).isNull()
     }
 
@@ -107,5 +107,47 @@ class SelfCheckEnginesTest {
     fun `everything found is no problem`() {
         val check = DeliveryCheckEngine.check(listOf(ApsRun(0L, "", smbU = 0.3)), listOf(BolusRecord(2 * min, 0.3, smb = true)), emptyList())
         assertThat(check.problem).isFalse()
+    }
+
+    @Test
+    fun `one SMB is matched to one request only`() {
+        // Two requests 3 min apart, one SMB between them: one request is missed, not both found.
+        val runs = listOf(ApsRun(0L, "", smbU = 0.3), ApsRun(3 * min, "", smbU = 0.3))
+        val check = DeliveryCheckEngine.check(runs, listOf(BolusRecord(2 * min, 0.3, smb = true)), emptyList())
+        assertThat(check.smbMissed).isEqualTo(1)
+        assertThat(check.smbExtra).isEqualTo(0)
+    }
+
+    @Test
+    fun `a found SMB with another dose is counted`() {
+        val runs = listOf(ApsRun(0L, "", smbU = 0.5), ApsRun(60 * min, "", smbU = 0.5))
+        val boluses = listOf(BolusRecord(1 * min, 0.2, smb = true), BolusRecord(61 * min, 0.55, smb = true))
+        val check = DeliveryCheckEngine.check(runs, boluses, emptyList())
+        assertThat(check.smbMissed).isEqualTo(0)
+        assertThat(check.smbDoseDiffers).isEqualTo(1)
+        assertThat(check.problem).isTrue()
+    }
+
+    @Test
+    fun `the pump and Nightscout stages are counted from the record ids`() {
+        val runs = listOf(ApsRun(0L, "", smbU = 0.3), ApsRun(60 * min, "", smbU = 0.3), ApsRun(120 * min, "", smbU = 0.3))
+        val boluses = listOf(
+            BolusRecord(1 * min, 0.3, smb = true, pumpConfirmed = true, nsSynced = true),
+            BolusRecord(61 * min, 0.3, smb = true, pumpConfirmed = false, nsSynced = false),
+            BolusRecord(121 * min, 0.3, smb = true, pumpConfirmed = true, nsSynced = false),
+        )
+        val check = DeliveryCheckEngine.check(runs, boluses, emptyList())
+        assertThat(check.notPumpConfirmed).isEqualTo(1)
+        assertThat(check.notNsSynced).isEqualTo(2)
+        // Not in Nightscout alone is no problem (Nightscout can be off); no pump confirmation is.
+        assertThat(check.problem).isTrue()
+        assertThat(DeliveryCheckEngine.check(runs.take(1) + runs.last(), listOf(boluses[0], boluses[2]), emptyList()).problem).isFalse()
+    }
+
+    @Test
+    fun `an SMB at the edge of the checked time is not counted as without a request`() {
+        // The request of this SMB was before the checked time.
+        val check = DeliveryCheckEngine.check(listOf(ApsRun(60 * min, "", smbU = 0.3)), listOf(BolusRecord(2 * min, 0.3, smb = true), BolusRecord(61 * min, 0.3, smb = true)), emptyList(), since = 0L, until = 100 * min)
+        assertThat(check.smbExtra).isEqualTo(0)
     }
 }

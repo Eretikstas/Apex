@@ -138,7 +138,7 @@ class CrCardEngineTest {
         // Real CR 20 g/U all the time. Days 0-2 ran with CR 30, days 3-5 with CR 20 (the CR of today): the profile
         // was already fixed. Today's profile alone would say "fine"; the old meals say "much too big". The learner
         // sees the change (drift) and proposes nothing until the new CR is judged on its own.
-        val steps = days(6) { k, s -> meals(30.0, 1.5)(k, s).copy(icG = if (k < 3 * 288) 30.0 else 20.0) }
+        val steps = days(6) { k, s -> meals(30.0, 1.5)(k, s).copy(icG = if (k < 3 * 288) 30.0 else 20.0, isfMgdl = isf, profileBasalU = 0.3) }
         val card = CrCardEngine.card(steps, basal, DoubleArray(24) { 20.0 }, isf)
         card.groups.forEach {
             assertThat(it.check.profileChanged).isTrue()
@@ -150,8 +150,21 @@ class CrCardEngineTest {
     @Test
     fun `the basal and ISF in effect then are used for the insulin needed`() {
         // The basal in effect was 0.6 U/h, not today's 0.3: the extra insulin above it is the bolus only.
-        val steps = days(2) { k, s -> meals(30.0, 1.5)(k, s).let { m -> m.copy(insulinU = m.insulinU + 0.025, profileBasalU = 0.6) } }
+        val steps = days(2) { k, s -> meals(30.0, 1.5)(k, s).let { m -> m.copy(insulinU = m.insulinU + 0.025, profileBasalU = 0.6, icG = 20.0, isfMgdl = isf) } }
         val meal = CrCardEngine.meals(steps, basal, isf, HashMap()).single { it.index == 288 + 13 * 12 }
         assertThat(meal.realCr).isWithin(1e-6).of(20.0)
+    }
+
+    @Test
+    fun `with profile history a meal of unknown profile is skipped, not filled with today's profile`() {
+        // Day 1 has no profile history: its 3 meals are skipped; day 0 is used as known.
+        val steps = days(2) { k, s ->
+            val m = meals(30.0, 1.5)(k, s)
+            if (k >= 288) m else m.copy(icG = 20.0, isfMgdl = isf, profileBasalU = 0.3)
+        }
+        val skipped = HashMap<CrSkip, Int>()
+        val meals = CrCardEngine.meals(steps, basal, isf, skipped, DoubleArray(24) { 20.0 })
+        assertThat(meals.map { it.index / 288 }.toSet()).containsExactly(0)
+        assertThat(skipped[CrSkip.NO_PROFILE]).isEqualTo(3)
     }
 }

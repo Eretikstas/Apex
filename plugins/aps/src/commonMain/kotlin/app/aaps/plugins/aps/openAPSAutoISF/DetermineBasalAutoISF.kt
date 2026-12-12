@@ -988,6 +988,24 @@ class DetermineBasalAutoISF(
         // minPredBG would flow straight into insulinReq and rate.
         if (!minPredBG.isFinite()) minPredBG = 39.0
 
+        // Our addition (guard/BoostPolicy.kt): the stacking brake needs minPredBG, so it is checked here. While it
+        // acts, boosts that were already applied (AIMI basal learner up, NGR basal, NGR max IOB) are taken back.
+        val stackingForBoosts = boostBlock == BoostPolicy.Block.NONE &&
+            AimiGuards.calm(guards, bg, target_bg, glucose_status.delta) == CalmReason.NONE &&
+            AimiGuards.stacking(guards, bg, glucose_status.delta, glucose_status.shortAvgDelta, target_bg, iob_data.iob, profile.max_iob, eventualBG, minPredBG, meal_data.mealCOB)
+        if (stackingForBoosts && (basal > autosensBasal + 0.001 || max_iob > profile.max_iob + 0.001)) {
+            val text = BoostPolicy.text(BoostPolicy.Block.STACKING)
+            if (basal > autosensBasal + 0.001) {
+                consoleError.add("Basal boost off ($text): $basal -> $autosensBasal")
+                basal = autosensBasal
+            }
+            if (max_iob > profile.max_iob + 0.001) {
+                consoleError.add("NGR max IOB off ($text): $max_iob -> ${profile.max_iob}")
+                max_iob = profile.max_iob
+            }
+            rT.reason.append("Boosts off: $text; ")
+        }
+
         consoleError.add("minPredBG: $minPredBG minIOBPredBG: $minIOBPredBG minZTGuardBG: $minZTGuardBG")
         if (minCOBPredBG < 999) {
             consoleError.add(" minCOBPredBG: $minCOBPredBG")

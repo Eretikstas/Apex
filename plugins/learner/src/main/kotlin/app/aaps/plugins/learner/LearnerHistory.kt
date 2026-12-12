@@ -61,12 +61,23 @@ class LearnerHistory(
             if (c.amount <= HYPO_MAX_G && !bg.isNaN() && bg < HYPO_BG_MGDL) hypoG[k] += c.amount else mealG[k] += c.amount
         }
         val out = ArrayList<LearnerStep>(n)
+        // The profile is read again every hour and at each profile switch start or end, so a switch inside
+        // an hour (percentage, time shift, a new profile) is in the steps from its own 5 minutes on.
+        val switchTimes = runCatching { persistenceLayer.getEffectiveProfileSwitchesFromTimeToTime(start, end, true) }.getOrDefault(emptyList())
+            .flatMap { eps -> listOfNotNull(eps.timestamp, (eps.timestamp + eps.originalDuration).takeIf { eps.originalDuration > 0 }) }
+            .filter { it in start..end }.sorted()
+        var nextSwitch = 0
         var hourProfileTime = -1L
         var profile = profileFunction.getProfile(start)
         for (k in 0 until n) {
             val t = start + k * step
             val hourStart = t - t % 3_600_000L
-            if (hourStart != hourProfileTime) {
+            var switched = false
+            while (nextSwitch < switchTimes.size && switchTimes[nextSwitch] <= t) {
+                switched = true
+                nextSwitch++
+            }
+            if (hourStart != hourProfileTime || switched) {
                 profile = profileFunction.getProfile(t) ?: profile
                 hourProfileTime = hourStart
             }
@@ -84,7 +95,9 @@ class LearnerHistory(
                 smbU = smbOnly[k], bolusU = bolusU[k] - smbOnly[k],
                 icG = profile?.let { p -> runCatching { p.getIc(t) }.getOrNull() },
                 isfMgdl = profile?.let { p -> runCatching { p.getIsfMgdlTimeFromMidnight(z.toLocalTime().toSecondOfDay()) }.getOrNull() },
-                profileBasalU = profile?.let { p -> runCatching { p.getBasal(t) }.getOrNull() }
+                profileBasalU = profile?.let { p -> runCatching { p.getBasal(t) }.getOrNull() },
+                peakMin = profile?.iCfg?.insulinPeakTime?.takeIf { it > 0 }?.let { it / 60_000.0 },
+                diaH = profile?.iCfg?.insulinEndTime?.takeIf { it > 0 }?.let { it / 3_600_000.0 }
             )
         }
         return out
@@ -112,7 +125,7 @@ class LearnerHistory(
     suspend fun deliveries(now: Long, days: Int): Pair<List<BolusRecord>, List<TbrRecord>> {
         val start = now - days * 86_400_000L
         val boluses = persistenceLayer.getBolusesFromTimeToTime(start, now, true).filter { it.type != BS.Type.PRIMING }
-            .map { BolusRecord(it.timestamp, it.amount, it.type == BS.Type.SMB) }
+            .map { BolusRecord(it.timestamp, it.amount, it.type == BS.Type.SMB, pumpConfirmed = it.ids.pumpId != null, nsSynced = it.ids.nightscoutId != null) }
         val tbrs = persistenceLayer.getTemporaryBasalsStartingFromTimeToTime(start - 3_600_000L, now, true)
             .map { TbrRecord(it.timestamp, it.duration, it.rate, it.isAbsolute) }
         return boluses to tbrs

@@ -163,6 +163,7 @@
     <string name="learner_cr_skip_gaps">пропуски сенсора</string>
     <string name="learner_cr_skip_cannula">старый или новый катетер</string>
     <string name="learner_cr_skip_no_measure">мало инсулина для замера</string>
+    <string name="learner_cr_skip_no_profile">профиль того времени неизвестен</string>
     <string name="learner_cr_rule" formatted="false">Настоящий CR = углеводы / нужный инсулин за 4 ч после еды (инсулин сверх базала плюс то, что просит глюкоза в конце). Углеводы на гипо после еды считаются съеденными, поэтому еда, кончившаяся низкой, говорит «инсулина было много». Не берётся: другая еда за 3 ч до или во время, гипо за 2 ч до, пропуски, катетер. Шаг 10 %, от 4 приёмов и разницы от 10 %. Меньший CR (больше инсулина) не предлагается, если 20 % приёмов и больше кончились низкой.</string>
     <string name="learner_cr_change">Предложение на %1$s: настоящий CR %2$.1f против %3$.1f (%4$d приёмов)</string>
     <string name="learner_cr_hour">%1$02d:00  CR %2$.1f → %3$.1f</string>
@@ -209,11 +210,11 @@
     <string name="learner_audit_worse">После изменения стало хуже. Подумай об отмене в журнале ниже.</string>
     <string name="learner_audit_notice">Ученик: после последнего изменения глюкоза хуже. Смотри «Самопроверку» на экране ученика, отменить можно в журнале.</string>
     <string name="learner_pred_none">Проверка прогноза: пока мало расчётов с прогнозом.</string>
-    <string name="learner_pred_row">Прогноз на 30 мин: ошибка %1$.1f ммоль/л, в среднем %2$+.1f ммоль/л к датчику (%3$d расчётов, 7 дней)</string>
-    <string name="learner_pred_high">Цикл ждёт глюкозу выше, чем она бывает на деле: может давать лишний инсулин.</string>
-    <string name="learner_pred_low">Цикл ждёт глюкозу ниже, чем она бывает на деле: может недодавать инсулин.</string>
+    <string name="learner_pred_row">Самый низкий прогноз на 30 мин: ошибка %1$.1f ммоль/л, в среднем %2$+.1f ммоль/л к датчику (%3$d расчётов, 7 дней)</string>
+    <string name="learner_pred_high">Даже самый низкий прогноз цикла выше, чем глюкоза на деле: может давать лишний инсулин.</string>
     <string name="learner_delivery_none">Проверка помпы: пока нет данных.</string>
     <string name="learner_delivery_row">Проверка помпы, %1$d дн. SMB: заказано %2$d, не найдено %3$d, без заказа %4$d. Временный базал: заказано %5$d, не найдено %6$d</string>
+    <string name="learner_delivery_stages">Найденные SMB: другая доза %1$d, без подтверждения помпы %2$d, нет в Nightscout %3$d</string>
     <string name="learner_delivery_ok">Всё, что заказал цикл, дошло до помпы.</string>
     <string name="learner_delivery_problem">Не всё дошло до помпы. Проверь связь с помпой и режим цикла.</string>
     <string name="learner_isf_check_confirmed">новые снижения подтверждают (ошибка %1$.1f → %2$.1f ммоль/л)</string>
@@ -223,4 +224,5 @@
     <string name="learner_isf_check_profile_changed">ФЧИ в профиле за эти дни менялся: каждое снижение сравнивается с ФЧИ, который действовал тогда.</string>
     <string name="learner_isf_today">Для сегодняшнего профиля: %1$.1f ммоль/л на ед (%2$.0f %% от ФЧИ профиля)</string>
     <string name="learner_isf_excluded">%1$d снижений не учтено: цикл тогда считал с другим ФЧИ (AutoISF или autosens). Учитываются только снижения на ФЧИ профиля, чтобы AutoISF не считался дважды.</string>
+    <string name="learner_isf_no_profile">%1$d снижений не учтено: профиль того времени неизвестен.</string>
 </resources>

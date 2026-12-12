@@ -532,7 +532,8 @@ class LearnerPlugin(
             val from = now - DeliveryCheckEngine.DAYS * 86_400_000L
             val (boluses, tbrs) = history.deliveries(now, DeliveryCheckEngine.DAYS)
             // The last 15 min are left out: what the loop asked just now may still be on its way to the pump.
-            DeliveryCheckEngine.check(runs.filter { it.time in from..(now - 900_000L) }, boluses.filter { it.time <= now - 900_000L }, tbrs)
+            val until = now - 900_000L
+            DeliveryCheckEngine.check(runs.filter { it.time in from..until }, boluses.filter { it.time <= now - 300_000L }, tbrs, since = from, until = until)
         }.onFailure { aapsLogger.error(LTag.APS, "Learner: delivery check failed", it) }.getOrNull()
         audit = runCatching { changeAudit(now) }.onFailure { aapsLogger.error(LTag.APS, "Learner: change audit failed", it) }.getOrNull()
         cr = runCatching { crCard(history.steps(now, CrCardEngine.DAYS))?.second }.onFailure { aapsLogger.error(LTag.APS, "Learner: CR card failed", it) }.getOrNull()

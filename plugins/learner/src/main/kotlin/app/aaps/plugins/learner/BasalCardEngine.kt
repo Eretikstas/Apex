@@ -29,6 +29,9 @@ data class LearnerStep(
     val icG: Double? = null,
     val isfMgdl: Double? = null,
     val profileBasalU: Double? = null,
+    /** The insulin curve in effect at this step: peak in minutes and DIA in hours, null when not known. */
+    val peakMin: Double? = null,
+    val diaH: Double? = null,
 )
 
 /** How an hour's basal was found. */

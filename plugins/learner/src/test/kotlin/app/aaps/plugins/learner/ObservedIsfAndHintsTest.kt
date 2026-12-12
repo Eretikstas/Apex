@@ -67,11 +67,36 @@ class ObservedIsfAndHintsTest {
 
     @Test
     fun `each fall is compared with the profile ISF in effect then`() {
-        val steps = week(meal = false).map { it.copy(isfMgdl = 50.0) }
+        val steps = week(meal = false).map { it.copy(isfMgdl = 50.0, profileBasalU = 0.3) }
         val isf = ObservedIsfEngine.card(steps, DoubleArray(24) { 0.3 }, 90.0, 60.0, 6.0)
         // Real about 100 against 50 in effect then: about twice the profile ISF.
         assertThat(isf.ratio!!).isWithin(0.5).of(2.0)
         assertThat(isf.check.profileChanged).isFalse()
+    }
+
+    @Test
+    fun `each dose decays with the insulin curve in effect then, not with today's`() {
+        val plain = ObservedIsfEngine.card(week(meal = false), DoubleArray(24) { 0.3 }, 90.0, 60.0, 6.0)
+        // The week ran on peak 60 min / DIA 6 h; today's profile has peak 90 min / DIA 4 h.
+        val history = week(meal = false).map { it.copy(isfMgdl = 90.0, profileBasalU = 0.3, peakMin = 60.0, diaH = 6.0) }
+        val isf = ObservedIsfEngine.card(history, DoubleArray(24) { 0.3 }, 90.0, 90.0, 4.0)
+        assertThat(isf.windows).isEqualTo(plain.windows)
+        assertThat(isf.medianMgdl!!).isWithin(0.5).of(plain.medianMgdl!!)
+        // Without the history the curve of today is used, and the result moves.
+        val today = ObservedIsfEngine.card(week(meal = false), DoubleArray(24) { 0.3 }, 90.0, 90.0, 4.0)
+        assertThat(today.medianMgdl == plain.medianMgdl && today.windows == plain.windows).isFalse()
+    }
+
+    @Test
+    fun `falls near steps of unknown profile are left out, not filled with today's profile`() {
+        val known = week(meal = false).map { it.copy(isfMgdl = 90.0, profileBasalU = 0.3) }
+        val all = ObservedIsfEngine.card(known, DoubleArray(24) { 0.3 }, 90.0, 60.0, 6.0)
+        // The profile of day 3 is not known.
+        val gap = known.mapIndexed { k, s -> if (k / 288 == 3) s.copy(isfMgdl = null, profileBasalU = null) else s }
+        val isf = ObservedIsfEngine.card(gap, DoubleArray(24) { 0.3 }, 90.0, 60.0, 6.0)
+        assertThat(isf.excludedNoProfile).isGreaterThan(0)
+        assertThat(isf.windows).isLessThan(all.windows)
+        assertThat(all.excludedNoProfile).isEqualTo(0)
     }
 
     private fun fall(i: Int, ratio: Double) = IsfWindow(i * 3_600_000L, 90.0 * ratio, 90.0, 1.0, 90.0 * ratio, night = false)

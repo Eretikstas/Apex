@@ -22,6 +22,8 @@ data class ObservedIsf(
     val check: LearnCheck = LearnCheck(),
     /** Falls left out because the loop used another ISF than the profile then (AutoISF or autosens changed it). */
     val excludedAutoIsf: Int = 0,
+    /** Falls left out because the profile in effect then is not known. */
+    val excludedNoProfile: Int = 0,
     /** Median of real ISF / ISF of the profile in effect then; x [profileMgdl] = the real ISF for today's profile. */
     val ratio: Double? = null,
 )
@@ -64,19 +66,31 @@ object ObservedIsfEngine {
     fun card(steps: List<LearnerStep>, profileBasal: DoubleArray, profileIsfMgdl: Double, peakMin: Double, diaH: Double, runs: List<ApsRun> = emptyList()): ObservedIsf {
         val meter = ObservedSensitivityMeter(windowRetentionMs = (DAYS + 1) * 24L * 3_600_000L, maxWindows = 2000)
         val kernel = ExponentialKernel()
-        val curve = PkPdParams(diaHrs = diaH, peakMin = peakMin)
         val n = steps.size
-        // The basal in effect then (profile history), today's profile only when not known.
+        // Profile history known: a step without it is not filled with today's profile (that would mix a later
+        // change into old days), the falls near it are left out. Without any history (old data) today's is used.
+        val history = steps.any { it.profileBasalU != null || it.isfMgdl != null }
+        val unknown = BooleanArray(n) { k -> history && (steps[k].profileBasalU == null || steps[k].isfMgdl == null) }
         val netU = DoubleArray(n) { k -> steps[k].insulinU - (steps[k].profileBasalU ?: profileBasal[steps[k].hour]) * STEP_MIN / 60.0 }
         val closed = ArrayList<ObservedSensitivityMeter.Window>()
-        val tail = max(1, (diaH * 60.0 / STEP_MIN).toInt() + 1)
-        val residual = DoubleArray(tail) { j -> kernel.iobResidual(j * STEP_MIN.toDouble(), curve) }
+        // Each dose decays with the insulin curve that was in effect when it was given (peak and DIA history).
+        val curves = HashMap<Pair<Double, Double>, DoubleArray>()
+        fun residualOf(k: Int): DoubleArray {
+            val key = (steps[k].peakMin ?: peakMin) to (steps[k].diaH ?: diaH)
+            return curves.getOrPut(key) {
+                val c = PkPdParams(diaHrs = key.second, peakMin = key.first)
+                val t = max(1, (key.second * 60.0 / STEP_MIN).toInt() + 1)
+                DoubleArray(t) { j -> kernel.iobResidual(j * STEP_MIN.toDouble(), c) }
+            }
+        }
+        val residuals = Array(n) { k -> residualOf(k) }
+        val tail = residuals.maxOfOrNull { it.size } ?: 1
         for (k in 0 until n) {
             val s = steps[k]
             val bg = s.bgMgdl ?: continue
             var iob = 0.0
             // IOB before the insulin of this step: the meter adds that one itself (as the SMB of the tick).
-            for (j in 1 until minOf(tail, k + 1)) iob += netU[k - j] * residual[j - 1]
+            for (j in 1 until minOf(tail, k + 1)) residuals[k - j].getOrNull(j - 1)?.let { iob += netU[k - j] * it }
             var carbs = 0.0
             for (j in 0 until minOf((MEAL_ABSORB_MIN / STEP_MIN).toInt(), k + 1)) {
                 val past = steps[k - j]
@@ -104,8 +118,13 @@ object ObservedIsfEngine {
         val first = steps.firstOrNull()?.time ?: 0L
         val sortedRuns = runs.sortedBy { it.time }
         var excluded = 0
+        var noProfile = 0
+        val stepMs = STEP_MIN * 60_000L
         val kept = closed.filter { it.endMs > from && it.endMs <= end + 1 }.mapNotNull { w ->
-            val k = ((w.startMs - first) / (STEP_MIN * 60_000L)).toInt().coerceIn(0, n - 1)
+            val k = ((w.startMs - first) / stepMs).toInt().coerceIn(0, n - 1)
+            val kEnd = ((w.endMs - first) / stepMs).toInt().coerceIn(0, n - 1)
+            // The insulin still acting at the start counts too: look back one DIA.
+            if ((max(0, k - tail)..kEnd).any { unknown[it] }) { noProfile++; return@mapNotNull null }
             val used = steps[k].isfMgdl?.takeIf { it > 0.0 } ?: profileIsfMgdl
             val changed = sortedRuns.any { run ->
                 run.time >= w.startMs && run.time <= w.endMs &&
@@ -123,6 +142,7 @@ object ObservedIsfEngine {
             profileMgdl = profileIsfMgdl,
             check = check(kept),
             excludedAutoIsf = excluded,
+            excludedNoProfile = noProfile,
             ratio = median(kept.map { it.ratio }, MIN_WINDOWS),
         )
     }

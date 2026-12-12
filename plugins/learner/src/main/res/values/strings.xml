@@ -163,6 +163,7 @@
     <string name="learner_cr_skip_gaps">sensor gaps</string>
     <string name="learner_cr_skip_cannula">old or new cannula</string>
     <string name="learner_cr_skip_no_measure">too little insulin to measure</string>
+    <string name="learner_cr_skip_no_profile">profile of that time not known</string>
     <string name="learner_cr_rule" formatted="false">Real CR = carbs / insulin needed in the 4 h after the meal (insulin above the basal, plus what the glucose at the end asks for). Hypo carbs eaten after count, so a meal that ended low says "too much insulin". Not used: another meal 3 h before or during, a low in the 2 h before, gaps, cannula. A change of 10 % at a time, from 4 meals and a difference of 10 %. A smaller CR (more insulin) is never proposed when 20 % or more of the meals ended low.</string>
     <string name="learner_cr_change" comment="%1$s=part of the day, %2$.1f=real CR, %3$.1f=used CR, %4$d=meals">Proposal for %1$s: real CR %2$.1f against %3$.1f (%4$d meals)</string>
     <string name="learner_cr_hour" comment="%1$d=hour, %2$.1f=old CR, %3$.1f=new CR. Example: 07:00 20.0 -> 22.0">%1$02d:00  CR %2$.1f → %3$.1f</string>
@@ -209,11 +210,11 @@
     <string name="learner_audit_worse">Worse after the change. Think about undoing it in the journal below.</string>
     <string name="learner_audit_notice">Learner: glucose is worse since the last change. See the self-check on the learner screen; the journal can undo it.</string>
     <string name="learner_pred_none">Prediction check: not enough loop runs with a prediction yet.</string>
-    <string name="learner_pred_row" comment="%1$.1f=mean error mmol/L, %2$.1f=mean of prediction minus sensor mmol/L, %3$d=number of loop runs">Prediction 30 min ahead: error %1$.1f mmol/L, on average %2$+.1f mmol/L against the sensor (%3$d runs, 7 days)</string>
-    <string name="learner_pred_high">The loop predicts higher than glucose really goes: it may give too much insulin.</string>
-    <string name="learner_pred_low">The loop predicts lower than glucose really goes: it may give too little insulin.</string>
+    <string name="learner_pred_row" comment="%1$.1f=mean error mmol/L, %2$.1f=mean of prediction minus sensor mmol/L, %3$d=number of loop runs">Lowest prediction 30 min ahead: error %1$.1f mmol/L, on average %2$+.1f mmol/L against the sensor (%3$d runs, 7 days)</string>
+    <string name="learner_pred_high">Even the lowest loop prediction is higher than glucose really goes: it may give too much insulin.</string>
     <string name="learner_delivery_none">Pump check: no data yet.</string>
     <string name="learner_delivery_row" comment="%1$d=days; SMB: %2$d asked, %3$d not found, %4$d without a request; temp basal: %5$d asked, %6$d not found">Pump check, %1$d days. SMB: asked %2$d, not found %3$d, without a request %4$d. Temp basal: asked %5$d, not found %6$d</string>
+    <string name="learner_delivery_stages" comment="Counts of found SMB. %1$d=dose differs from the asked one, %2$d=no pump confirmation, %3$d=not sent to Nightscout">Found SMB: other dose %1$d, not confirmed by the pump %2$d, not in Nightscout %3$d</string>
     <string name="learner_delivery_ok">What the loop asked for reached the pump.</string>
     <string name="learner_delivery_problem">Not all of it reached the pump. Check the connection with the pump and the loop mode.</string>
     <string name="learner_isf_check_confirmed" comment="%1$.1f=error with the profile ISF, %2$.1f=error with the learned ISF, mmol/L">newer falls confirm it (error %1$.1f → %2$.1f mmol/L)</string>
@@ -223,4 +224,5 @@
     <string name="learner_isf_check_profile_changed">The profile ISF changed in these days: each fall is compared with the ISF that was in effect then.</string>
     <string name="learner_isf_today" comment="%1$.1f=real ISF for today's profile in mmol/L per U, %2$.0f=that ISF in percent of the profile ISF">For today\'s profile: %1$.1f mmol/L per U (%2$.0f %% of the profile ISF)</string>
     <string name="learner_isf_excluded" comment="%1$d=number of falls">%1$d falls left out: the loop used another ISF then (AutoISF or autosens). Only falls on the profile ISF count, so AutoISF is not counted twice.</string>
+    <string name="learner_isf_no_profile" comment="%1$d=number of falls">%1$d falls left out: the profile of that time is not known.</string>
 </resources>

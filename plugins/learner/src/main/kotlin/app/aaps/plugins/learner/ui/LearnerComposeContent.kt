@@ -324,6 +324,7 @@ private fun ObservedIsfSection(isf: ObservedIsf?) {
             // The real ISF for today's profile: each fall against the profile ISF in effect then.
             isf.ratio?.let { Text(stringResource(R.string.learner_isf_today, it * isf.profileMgdl / MGDL_PER_MMOL, it * 100.0), style = MaterialTheme.typography.bodyMedium) }
             if (isf.excludedAutoIsf > 0) Text(stringResource(R.string.learner_isf_excluded, isf.excludedAutoIsf), style = MaterialTheme.typography.bodySmall)
+            if (isf.excludedNoProfile > 0) Text(stringResource(R.string.learner_isf_no_profile, isf.excludedNoProfile), style = MaterialTheme.typography.bodySmall)
             if (isf.windows > 0) CheckLines(isf.check, isf = true)
             Text(stringResource(R.string.learner_isf_rule), style = MaterialTheme.typography.bodySmall)
         }
@@ -477,6 +478,7 @@ private fun crSkipName(skip: CrSkip): Int = when (skip) {
     CrSkip.GAPS       -> R.string.learner_cr_skip_gaps
     CrSkip.CANNULA    -> R.string.learner_cr_skip_cannula
     CrSkip.NO_MEASURE -> R.string.learner_cr_skip_no_measure
+    CrSkip.NO_PROFILE -> R.string.learner_cr_skip_no_profile
 }
 
 private fun guardName(kind: GuardKind): Int = when (kind) {
@@ -540,9 +542,8 @@ private fun SelfCheckSection(status: Status) {
             if (pred == null) Text(stringResource(R.string.learner_pred_none), style = MaterialTheme.typography.bodyMedium)
             else {
                 Text(stringResource(R.string.learner_pred_row, pred.maeMgdl / MGDL_PER_MMOL, pred.biasMgdl / MGDL_PER_MMOL, pred.n), style = MaterialTheme.typography.bodyMedium)
-                when {
-                    pred.biasMgdl >= PredictionErrorEngine.BIAS_HINT_MGDL  -> Text(stringResource(R.string.learner_pred_high), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    pred.biasMgdl <= -PredictionErrorEngine.BIAS_HINT_MGDL -> Text(stringResource(R.string.learner_pred_low), style = MaterialTheme.typography.bodySmall)
+                if (pred.biasMgdl >= PredictionErrorEngine.BIAS_HINT_MGDL) {
+                    Text(stringResource(R.string.learner_pred_high), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
             }
             // Delivery observer
@@ -550,6 +551,7 @@ private fun SelfCheckSection(status: Status) {
             if (d == null) Text(stringResource(R.string.learner_delivery_none), style = MaterialTheme.typography.bodyMedium)
             else {
                 Text(stringResource(R.string.learner_delivery_row, d.days, d.smbAsked, d.smbMissed, d.smbExtra, d.tbrAsked, d.tbrMissed), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.learner_delivery_stages, d.smbDoseDiffers, d.notPumpConfirmed, d.notNsSynced), style = MaterialTheme.typography.bodySmall)
                 Text(
                     stringResource(if (d.problem) R.string.learner_delivery_problem else R.string.learner_delivery_ok), style = MaterialTheme.typography.bodySmall,
                     color = if (d.problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface

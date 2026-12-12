@@ -22,7 +22,15 @@ data class ApsRun(
 data class TbrRecord(val time: Long, val durationMs: Long, val rate: Double, val absolute: Boolean)
 
 /** A bolus as the pump history has it. */
-data class BolusRecord(val time: Long, val amountU: Double, val smb: Boolean)
+data class BolusRecord(
+    val time: Long,
+    val amountU: Double,
+    val smb: Boolean,
+    /** The pump confirmed it (the record has a pump id). Null: not known (old record or test). */
+    val pumpConfirmed: Boolean? = null,
+    /** The record was sent to Nightscout (it has a Nightscout id). Null: not known. */
+    val nsSynced: Boolean? = null,
+)
 
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -93,8 +101,9 @@ object ChangeAuditEngine {
 data class PredictionCheck(val n: Int, val maeMgdl: Double, val biasMgdl: Double)
 
 /**
- * Prediction error (user 12.12, "self-check"). A loop that keeps predicting higher than reality gives too much insulin
- * (and lower: too little). Report only.
+ * Prediction error (user 12.12, "self-check"), on the lowest curve at +30 min. A loop whose lowest curve keeps
+ * predicting higher than reality gives too much insulin. The lowest curve is lower than reality by design, so a bias
+ * below 0 is not a hint. Report only.
  */
 object PredictionErrorEngine {
 
@@ -120,20 +129,24 @@ object PredictionErrorEngine {
         return PredictionCheck(errors.size, errors.map { abs(it) }.average(), errors.average())
     }
 
-    /** Median of the predicted values at [time] + 30 min, from all prediction curves of one run. */
+    /**
+     * The lowest predicted value at [time] + 30 min over all prediction curves of one run. The dose is limited by the
+     * lowest prediction (oref minPredBG), so this is the one that matters for "too much insulin": when even the lowest
+     * curve is above reality, the loop overestimated glucose. A median would mix in curves the dose did not follow.
+     */
     fun predicted30(time: Long, points: List<Pair<Long, Double>>): Double? {
         val at = time + AHEAD_MS
-        val v = points.filter { abs(it.first - at) <= MATCH_MS && it.second.isFinite() && it.second > 0.0 }.map { it.second }.sorted()
-        if (v.isEmpty()) return null
-        return if (v.size % 2 == 1) v[v.size / 2] else (v[v.size / 2 - 1] + v[v.size / 2]) / 2.0
+        return points.filter { abs(it.first - at) <= MATCH_MS && it.second.isFinite() && it.second > 0.0 }.minOfOrNull { it.second }
     }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * What the loop asked for against what the pump history shows ([days] days): SMB asked and not found, SMB found
- * without a loop request (from a loop run), temp basals asked and not running.
+ * What the loop asked for against what the history shows ([days] days), in 4 stages: the loop asked (algorithm), the
+ * pump confirmed it (pump id), it is in the AAPS database (record found), it reached Nightscout (Nightscout id). SMB
+ * asked and not found, found with another dose, found without a loop request; temp basals asked and not running.
+ * Report only; Nightscout itself is not asked, only the id in the local record is read.
  */
 data class DeliveryCheck(
     val days: Int,
@@ -142,17 +155,20 @@ data class DeliveryCheck(
     val smbExtra: Int,
     val tbrAsked: Int,
     val tbrMissed: Int,
+    /** Found, but the dose differs from the asked one by more than [DeliveryCheckEngine.doseTolerance]. */
+    val smbDoseDiffers: Int = 0,
+    /** SMB found in the database without a pump id: the pump did not confirm it. */
+    val notPumpConfirmed: Int = 0,
+    /** SMB found in the database without a Nightscout id: not sent to Nightscout (yet). */
+    val notNsSynced: Int = 0,
 ) {
 
     /** Something to look at: more than 10 % of SMB or 20 % of temp basals not found, or an SMB nobody asked for. */
     val problem: Boolean
-        get() = smbAsked > 0 && smbMissed * 10 > smbAsked || smbExtra > 0 || tbrAsked > 0 && tbrMissed * 5 > tbrAsked
+        get() = smbAsked > 0 && smbMissed * 10 > smbAsked || smbExtra > 0 || tbrAsked > 0 && tbrMissed * 5 > tbrAsked ||
+            smbDoseDiffers * 10 > smbAsked || notPumpConfirmed > 0
 }
 
-/**
- * The independent observer (user 12.12): it checks what the loop asked for against what the pump history really holds.
- * Report only. An open loop, a stopped loop or a suspended pump also shows as "not found": the text says so.
- */
 object DeliveryCheckEngine {
 
     const val DAYS = 3
@@ -160,14 +176,51 @@ object DeliveryCheckEngine {
     private const val AFTER_MS = 10 * 60_000L
     private const val BEFORE_MS = 60_000L
 
-    fun check(runs: List<ApsRun>, boluses: List<BolusRecord>, tbrs: List<TbrRecord>, days: Int = DAYS): DeliveryCheck {
-        val smbs = boluses.filter { it.smb }
-        val asked = runs.filter { it.smbU >= MIN_SMB_U }
-        val smbMissed = asked.count { run -> smbs.none { it.time >= run.time - BEFORE_MS && it.time <= run.time + AFTER_MS } }
-        val smbExtra = smbs.count { b -> asked.none { b.time >= it.time - BEFORE_MS && b.time <= it.time + AFTER_MS } }
+    /** Pump rounding and the bolus step: a dose this far from the asked one still counts as the same. */
+    fun doseTolerance(askedU: Double): Double = 0.1 + 0.1 * askedU
+
+    /**
+     * Each SMB of the pump is matched to at most one loop request, and each request to at most one SMB (the
+     * nearest free one in time), so one SMB never covers two requests.
+     *
+     * @param since, until the runs given are the ones in this time; an SMB is counted as "without a request" only
+     *   where its request cannot be one of the runs left out.
+     */
+    @Suppress("LongParameterList")
+    fun check(
+        runs: List<ApsRun>,
+        boluses: List<BolusRecord>,
+        tbrs: List<TbrRecord>,
+        days: Int = DAYS,
+        since: Long = Long.MIN_VALUE / 2,
+        until: Long = Long.MAX_VALUE / 2
+    ): DeliveryCheck {
+        val smbs = boluses.filter { it.smb }.sortedBy { it.time }
+        val asked = runs.filter { it.smbU >= MIN_SMB_U }.sortedBy { it.time }
+        val used = BooleanArray(smbs.size)
+        var missed = 0
+        var doseDiffers = 0
+        var notPump = 0
+        var notNs = 0
+        for (run in asked) {
+            var best = -1
+            for (i in smbs.indices) {
+                if (used[i]) continue
+                val t = smbs[i].time
+                if (t < run.time - BEFORE_MS || t > run.time + AFTER_MS) continue
+                if (best < 0 || abs(t - run.time) < abs(smbs[best].time - run.time)) best = i
+            }
+            if (best < 0) { missed++; continue }
+            used[best] = true
+            val b = smbs[best]
+            if (abs(b.amountU - run.smbU) > doseTolerance(run.smbU)) doseDiffers++
+            if (b.pumpConfirmed == false) notPump++
+            if (b.nsSynced == false) notNs++
+        }
+        val extra = smbs.indices.count { !used[it] && smbs[it].time >= since + AFTER_MS && smbs[it].time <= until - BEFORE_MS }
         val tbrAsked = runs.filter { it.tempRequested && it.durationMin > 0 }
         val tbrMissed = tbrAsked.count { run -> !tbrRunning(run, tbrs) }
-        return DeliveryCheck(days, asked.size, smbMissed, smbExtra, tbrAsked.size, tbrMissed)
+        return DeliveryCheck(days, asked.size, missed, extra, tbrAsked.size, tbrMissed, doseDiffers, notPump, notNs)
     }
 
     /** A temp basal of about the asked rate started in the 10 min after the run, or was already running then. */
