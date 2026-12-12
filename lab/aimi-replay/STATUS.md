@@ -1,3 +1,9 @@
+### 2026-12-12 — Four synthetic alert checks, no change to dosing or live alerts
+
+- [Russian results and all eight parameter groups](results/context-confirmation-49033190478.md). [Scorer](tools/context_confirmation.py). Four separately frozen hypotheses, 36 distinct seeds, each paired with an unlogged meal scenario. All 76 replay jobs including four compatibility controls passed validation. All 17 local Python tests passed.
+- Relative to the trend plus insulin screen, the rising postmeal filter saved no false alerts, all-trend postmeal saved seven but missed three more low windows, and DURA saved nine but missed one more. Reject all three.
+- The MAX filter met the numerical criterion on [fresh data](results/run-49033190478.md). False alerts fell from 82 to 76 across 3 of 9 pairs. Both methods detected 109 and missed 98 of 207 low windows. Only 1,106 of 7,904 windows were evaluable. The 20 MAX windows included zero lows. Across the four batches both methods missed the single low MAX window. No evidence of preserved sensitivity in MAX. Require independent low-positive MAX examples and event-level evaluation before reconsidering. These results cannot establish causality or justify changing settings.
+
 ### 2026-12-12 — Situational analysis in the synthetic learner
 
 - [Source 15dbab1a](https://github.com/Eretikstas/Apex/commit/15dbab1a0afd18aa6176c33b00d14c4a65a6f544) adds optional report-only WCONTEXT with WSHADOW and WTRACE. [Compile 48992408519](https://github.com/Eretikstas/Apex/actions/runs/48992408519) passed. [Batch a55d4131](results/dispatch-a55d4131.md) ran [13/13 jobs](results/run-49028598863.md), each with 16,128 ticks and zero failures. CTRL13A passed. All six pairs matched for all published outcomes, model safety counters, disturbance hashes within each pair, and weight diagnostics. Nine offline tests passed.
