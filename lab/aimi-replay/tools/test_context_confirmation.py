@@ -50,3 +50,25 @@ class ConfirmationTest(TestCase):
             self.assertEqual(method(f"postmeal-{trend}-active-both", True), "context")
             self.assertEqual(method(f"fasting-{trend}-active-smb", True), "context")
             self.assertEqual(method(f"absorbing-{trend}-active-smb", True), "context")
+
+    def test_duration_experiment_preserves_unrelated_alerts(self):
+        from context_confirmation import DURATION
+        self.assertEqual(len(set(DURATION)), 9)
+        self.assertFalse(set(DURATION) & set(SEEDS + REPLICATION + (251,)))
+        counts = Counter({"trend-clear": 1, "context-false": 1})
+        cases = {("DURA", "absorbing-fall-active-both"): counts,
+                 ("DURA", "absorbing-turn-active-both"): counts,
+                 ("DURA", "postmeal-rise-active-smb"): counts,
+                 ("HIGHER", "absorbing-fall-active-both"): counts}
+        self.assertEqual(score_group(cases, duration=True), Counter(clear=1, false=3))
+
+    def test_limit_isolated_from_other_hypotheses(self):
+        from context_confirmation import DURATION, LIMIT
+        self.assertEqual(len(set(LIMIT)), 9)
+        self.assertFalse(set(LIMIT) & set(SEEDS + REPLICATION + DURATION + (251,)))
+        counts = Counter({"trend-clear": 1, "context-false": 1})
+        cases = {("MAX", "absorbing-fall-active-both"): counts,
+                 ("MAX", "fasting-rise-active-smb"): counts,
+                 ("DURA", "absorbing-fall-active-both"): counts,
+                 ("DURA", "postmeal-rise-active-smb"): counts}
+        self.assertEqual(score_group(cases, limit=True), Counter(clear=2, false=2))

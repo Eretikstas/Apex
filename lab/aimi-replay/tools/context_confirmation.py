@@ -11,6 +11,7 @@ from weight_trace_exam import replace
 SEEDS = (263, 269, 271, 277, 281, 283, 293, 307, 311)
 REPLICATION = (313, 317, 331, 337, 347, 349, 353, 359, 367)
 DURATION = (373, 379, 383, 389, 397, 401, 409, 419, 421)
+LIMIT = (431, 433, 439, 443, 449, 457, 461, 463, 467)
 OUTCOMES = ("hit", "miss", "false", "clear")
 
 
@@ -37,12 +38,14 @@ def method(situation, all_trends=False):
     return "context"
 
 
-def score_group(groups, all_trends=False, duration=False):
+def score_group(groups, all_trends=False, duration=False, limit=False):
     counts = Counter()
     for (key, situation), values in groups.items():
         choice = method(situation, all_trends)
         if duration:
             choice = "trend" if key == "DURA" and situation == "absorbing-fall-active-both" else "context"
+        if limit:
+            choice = "trend" if key == "MAX" else "context"
         if values["trend-hit"] > values["context-hit"] or values["trend-false"] > values["context-false"]:
             raise ValueError("Base trend alerts missing from the IOB method")
         for outcome in OUTCOMES:
@@ -50,7 +53,7 @@ def score_group(groups, all_trends=False, duration=False):
     return counts
 
 
-def evaluate(path, rows, all_trends=False, duration=False):
+def evaluate(path, rows, all_trends=False, duration=False, limit=False):
     checked(path, rows)
     sections = re.split(r"^## Job ", path.read_text(), flags=re.M)[1:]
     by_job = {int(section.split()[0]): section for section in sections}
@@ -61,19 +64,22 @@ def evaluate(path, rows, all_trends=False, duration=False):
                 raise ValueError("Context records on legacy control")
             continue
         totals, groups = verify(by_job[i])
-        candidate = score_group(groups, all_trends, duration)
+        candidate = score_group(groups, all_trends, duration, limit)
         if sum(candidate.values()) != totals["complete"] or candidate["miss"] < totals["context-miss"]:
             raise ValueError("Changing denominators or inconsistent misses")
         results.append((seed, scenario, totals, candidate))
     return results
 
 
-def report(results, all_trends=False, duration=False):
+def report(results, all_trends=False, duration=False, limit=False):
     totals = Counter()
     candidate = Counter()
     improved = set()
     print("# Проверка дополнительных тревог AutoISF\n")
-    if duration:
+    if limit:
+        print("Проверка окон, где только ограничение MAX повлияло на команду. В этих окнах "
+              "сохраняются тревоги тренда. Во всех остальных сохранены оба сигнала.\n")
+    elif duration:
         print("Проверка только для DURA при положительных COB, IOB и активности инсулина, "
               "падении глюкозы и наличии ручного болюса и SMB за предыдущие три часа. "
               "В этой группе учитываются тревоги тренда. Во всех остальных сохранены оба сигнала.\n")
@@ -119,11 +125,18 @@ if __name__ == "__main__":
     variant = parser.add_mutually_exclusive_group()
     variant.add_argument("--all-trends", action="store_true")
     variant.add_argument("--duration", action="store_true")
+    variant.add_argument("--limit", action="store_true")
     args = parser.parse_args()
-    seeds = DURATION if args.duration else REPLICATION if args.all_trends else SEEDS
+    seeds = SEEDS
+    if args.duration:
+        seeds = DURATION
+    elif args.all_trends:
+        seeds = REPLICATION
+    elif args.limit:
+        seeds = LIMIT
     rows = list(matrix(args.root, seeds))
     if args.report:
-        report(evaluate(args.report, rows, args.all_trends, args.duration), args.all_trends, args.duration)
+        report(evaluate(args.report, rows, args.all_trends, args.duration, args.limit), args.all_trends, args.duration, args.limit)
     else:
         print("# Frozen one-hour context comparison. Nine new seeds x two synthetic scenarios plus CTRL13A.")
         print("|".join(",".join(row[-1]) for row in rows))
