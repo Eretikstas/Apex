@@ -394,4 +394,16 @@
     <string name="learner_split_fast_title">Быстрый рост: половина второй части раньше</string>
     <string name="learner_split_fast_rule">Выключено по умолчанию. ВВОДИТ ИНСУЛИН раньше. С 10 до 20 мин после еды: глюкоза от 7,0 и за каждые из двух последних 5 мин выросла на 0,3 и больше → половина второй части сразу, после того же уведомления, один раз за еду. Все защиты разделённого болюса действуют. Остальное обычное правило может дать с 20 мин.</string>
     <string name="learner_split_fast_ask">На истории за 60 дней с этим правилом вторая часть давалась чаще, но гипо ниже 3,9 после неё стало 9 из 34 еды вместо 5 из 28. Включить?</string>
+    <string name="learner_risf_basal_head">Дрейф и карточка базала (считается больше 10 процентов):</string>
+    <string name="learner_risf_basal_row">%1$s: дрейф %2$+.2f ед/ч (%3$+.0f %%), карточка базала %4$+.0f %%: %5$s</string>
+    <string name="learner_risf_basal_row_no_card">%1$s: дрейф %2$+.2f ед/ч (%3$+.0f %%), карточки базала нет: %4$s</string>
+    <string name="learner_risf_basal_row_no_drift">%1$s: дрейфа нет, карточка базала %2$+.0f %%: %3$s</string>
+    <string name="learner_risf_basal_row_none">%1$s: нет данных</string>
+    <string name="learner_risf_basal_both_more">обе за больше базала</string>
+    <string name="learner_risf_basal_both_less">обе за меньше базала</string>
+    <string name="learner_risf_basal_both_ok">базал в порядке</string>
+    <string name="learner_risf_basal_disagree">расходятся, не менять</string>
+    <string name="learner_risf_basal_drift_only">видит только дрейф, ждать карточку</string>
+    <string name="learner_risf_basal_card_only">видит только карточка</string>
+    <string name="learner_risf_basal_no_data">мало данных</string>
 </resources>

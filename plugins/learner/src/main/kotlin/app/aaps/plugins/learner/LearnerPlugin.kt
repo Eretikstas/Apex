@@ -754,6 +754,7 @@ class LearnerPlugin(
             profileIsfMgdl = profile.getIsfMgdl("Learner"),
             peakMin = profile.iCfg.insulinPeakTime / 60_000.0,
             diaH = profile.iCfg.insulinEndTime / 3_600_000.0,
+            basalHours = store.lastHours,
         )
     }
 

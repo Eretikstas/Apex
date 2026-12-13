@@ -110,4 +110,29 @@ class RealIsfEngineTest {
         assertThat(g.enough).isFalse()
         assertThat(RealIsfEngine.group(emptyList()).ratio).isNull()
     }
+
+    // Drift against the basal card.
+
+    private fun drifts(mgdlPer5: Double, reliable: Boolean = true) = IsfPart.entries.map { IsfDrift(it, 100, mgdlPer5, mgdlPer5, mgdlPer5, reliable) }
+
+    private fun hours(needFactor: Double) = (0 until 24).map { HourResult(it, 0.3, 0.3 * needFactor, HourSource.MEASURED, 3) }
+
+    @Test
+    fun `drift and basal card agree or disagree`() {
+        // +1 mg/dL per 5 min = 12 per hour; ISF 100 -> 0.12 U/h = +40 % of 0.3 U/h.
+        val more = RealIsfEngine.basalCheck(drifts(1.0), hours(1.3), basal, 100.0)
+        assertThat(more.first().driftUph!!).isWithin(1e-9).of(0.12)
+        assertThat(more.first().driftPct!!).isWithin(1e-6).of(40.0)
+        assertThat(more.first().cardPct!!).isWithin(1e-6).of(30.0)
+        assertThat(more.map { it.verdict }.toSet()).containsExactly(BasalVerdict.BOTH_MORE)
+        assertThat(RealIsfEngine.basalCheck(drifts(-1.0), hours(0.7), basal, 100.0).first().verdict).isEqualTo(BasalVerdict.BOTH_LESS)
+        assertThat(RealIsfEngine.basalCheck(drifts(1.0), hours(0.7), basal, 100.0).first().verdict).isEqualTo(BasalVerdict.DISAGREE)
+        assertThat(RealIsfEngine.basalCheck(drifts(1.0), hours(1.0), basal, 100.0).first().verdict).isEqualTo(BasalVerdict.DRIFT_ONLY)
+        assertThat(RealIsfEngine.basalCheck(drifts(0.0), hours(1.3), basal, 100.0).first().verdict).isEqualTo(BasalVerdict.CARD_ONLY)
+        assertThat(RealIsfEngine.basalCheck(drifts(0.0), hours(1.0), basal, 100.0).first().verdict).isEqualTo(BasalVerdict.BOTH_OK)
+        // A drift that is not sure does not count.
+        assertThat(RealIsfEngine.basalCheck(drifts(1.0, reliable = false), hours(0.7), basal, 100.0).first().verdict).isEqualTo(BasalVerdict.CARD_ONLY)
+        val none = (0 until 24).map { HourResult(it, 0.3, null, HourSource.NONE, 0) }
+        assertThat(RealIsfEngine.basalCheck(drifts(1.0, reliable = false), none, basal, 100.0).first().verdict).isEqualTo(BasalVerdict.NO_DATA)
+    }
 }

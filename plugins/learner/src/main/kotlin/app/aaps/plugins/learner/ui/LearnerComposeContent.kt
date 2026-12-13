@@ -77,6 +77,7 @@ import app.aaps.plugins.learner.CrSkip
 import app.aaps.plugins.learner.CrSlot
 import app.aaps.plugins.learner.GuardKind
 import app.aaps.plugins.learner.GuardStat
+import app.aaps.plugins.learner.BasalVerdict
 import app.aaps.plugins.learner.IsfFactor
 import app.aaps.plugins.learner.IsfGroup
 import app.aaps.plugins.learner.IsfPart
@@ -497,6 +498,22 @@ private fun RealIsfSection(isf: RealIsf?) {
                 Text(text, style = MaterialTheme.typography.bodySmall)
             }
             Text(stringResource(R.string.learner_risf_drift_note), style = MaterialTheme.typography.bodySmall)
+            if (isf.basal.isNotEmpty()) {
+                Text(stringResource(R.string.learner_risf_basal_head), fontWeight = FontWeight.SemiBold)
+                isf.basal.forEach { b ->
+                    val part = stringResource(partName(b.part))
+                    val verdict = stringResource(verdictName(b.verdict))
+                    val uph = b.driftUph
+                    val card = b.cardPct
+                    val text = when {
+                        uph != null && card != null -> stringResource(R.string.learner_risf_basal_row, part, uph, b.driftPct ?: 0.0, card, verdict)
+                        uph != null                 -> stringResource(R.string.learner_risf_basal_row_no_card, part, uph, b.driftPct ?: 0.0, verdict)
+                        card != null                -> stringResource(R.string.learner_risf_basal_row_no_drift, part, card, verdict)
+                        else                        -> stringResource(R.string.learner_risf_basal_row_none, part)
+                    }
+                    Text(text, style = MaterialTheme.typography.bodySmall)
+                }
+            }
             val all = isf.all.ratio
             if (all == null) Text(stringResource(R.string.learner_risf_none), style = MaterialTheme.typography.bodyMedium)
             else {
@@ -542,6 +559,16 @@ private fun partName(p: IsfPart): Int = when (p) {
     IsfPart.MORNING -> R.string.learner_part_morning
     IsfPart.DAY     -> R.string.learner_part_day
     IsfPart.EVENING -> R.string.learner_part_evening
+}
+
+private fun verdictName(v: BasalVerdict): Int = when (v) {
+    BasalVerdict.BOTH_MORE  -> R.string.learner_risf_basal_both_more
+    BasalVerdict.BOTH_LESS  -> R.string.learner_risf_basal_both_less
+    BasalVerdict.BOTH_OK    -> R.string.learner_risf_basal_both_ok
+    BasalVerdict.DISAGREE   -> R.string.learner_risf_basal_disagree
+    BasalVerdict.DRIFT_ONLY -> R.string.learner_risf_basal_drift_only
+    BasalVerdict.CARD_ONLY  -> R.string.learner_risf_basal_card_only
+    BasalVerdict.NO_DATA    -> R.string.learner_risf_basal_no_data
 }
 
 private fun factorName(f: IsfFactor): Int = when (f) {

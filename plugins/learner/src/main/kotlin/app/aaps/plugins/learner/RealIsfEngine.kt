@@ -65,6 +65,16 @@ data class IsfGroup(val falls: Int, val ratio: Double?, val spread: Double?, val
  */
 data class IsfForward(val checked: Int, val errAsIsMgdl: Double, val errRatioMgdl: Double, val errPartMgdl: Double, val trusted: Boolean)
 
+/** How the drift of a part of the day and the basal card agree. */
+enum class BasalVerdict { BOTH_MORE, BOTH_LESS, BOTH_OK, DISAGREE, DRIFT_ONLY, CARD_ONLY, NO_DATA }
+
+/**
+ * The drift of [part] as basal: [driftUph] units per hour more (+) or less (-) basal it would take to hold glucose flat
+ * (drift / ISF of the profile), [driftPct] that in percent of the profile basal then. [cardPct]: the basal card's need
+ * against the profile basal in these hours, percent (null: the card has no hours there).
+ */
+data class BasalAgree(val part: IsfPart, val driftUph: Double?, val driftPct: Double?, val cardPct: Double?, val verdict: BasalVerdict)
+
 data class RealIsf(
     val days: Int,
     val drift: List<IsfDrift>,
@@ -73,6 +83,8 @@ data class RealIsf(
     val parts: Map<IsfPart, IsfGroup>,
     val factors: Map<IsfFactor, IsfGroup>,
     val forward: IsfForward?,
+    /** The drift against the basal card, per part of the day (empty: no card yet). */
+    val basal: List<BasalAgree> = emptyList(),
 )
 
 /**
@@ -116,6 +128,9 @@ object RealIsfEngine {
     private const val INSULIN_ERR = 0.2
     private const val TEMP_CHANGE_U = 0.2
 
+    /** A basal difference over this percent counts as "more" or "less", as in the basal card. */
+    private const val BASAL_SIDE_PCT = 10.0
+
     /** A factor whose log is under this is "near 1". */
     private const val FACTOR_NEAR_ONE = 0.05
 
@@ -132,7 +147,10 @@ object RealIsfEngine {
     private const val FORWARD_MIN_GAIN = 3.6
     private const val WEEK_MS = 7 * 86_400_000L
 
-    fun card(steps: List<LearnerStep>, runs: List<IsfRun>, profileBasal: DoubleArray, profileIsfMgdl: Double, peakMin: Double, diaH: Double): RealIsf {
+    fun card(
+        steps: List<LearnerStep>, runs: List<IsfRun>, profileBasal: DoubleArray, profileIsfMgdl: Double, peakMin: Double, diaH: Double,
+        basalHours: List<HourResult> = emptyList(),
+    ): RealIsf {
         val n = steps.size
         val sortedRuns = runs.sortedBy { it.time }
         val runTimes = sortedRuns.map { it.time }.toLongArray()
@@ -144,7 +162,43 @@ object RealIsfEngine {
         val falls = falls(steps, absorbed, used, blocked, driftOf, sortedRuns, runTimes)
         val parts = IsfPart.entries.associateWith { p -> group(falls.filter { it.part == p }) }
         val factors = IsfFactor.entries.associateWith { f -> group(falls.filter { it.factor == f }) }
-        return RealIsf(DAYS, drift, falls.size, group(falls), parts, factors, forward(falls, driftOf))
+        val basal = if (basalHours.isEmpty()) emptyList() else basalCheck(drift, basalHours, profileBasal, profileIsfMgdl)
+        return RealIsf(DAYS, drift, falls.size, group(falls), parts, factors, forward(falls, driftOf), basal)
+    }
+
+    /**
+     * The drift against the basal card. Both are about the same thing (the basal), found in two ways: the card from clean
+     * hours far from meals, the drift from quiet 15 min steps. When both point the same way the change is more likely
+     * real; when they point different ways nothing should be changed.
+     */
+    internal fun basalCheck(drift: List<IsfDrift>, hours: List<HourResult>, profileBasal: DoubleArray, isfMgdl: Double): List<BasalAgree> =
+        IsfPart.entries.map { p ->
+            val d = drift.first { it.part == p }
+            val inPart = hours.filter { it.hour >= p.fromHour && it.hour < p.toHour }
+            val basal = (p.fromHour until p.toHour).map { profileBasal[it] }.average()
+            val known = inPart.filter { it.need != null && it.profile > 0.0 }
+            val cardPct = if (known.isEmpty()) null else known.sumOf { (it.need!! - it.profile) } / known.sumOf { it.profile } * 100.0
+            val uph = d.mgdlPer5?.let { it * 12.0 / isfMgdl }
+            val driftPct = uph?.let { u -> if (basal > 0.0) u / basal * 100.0 else null }
+            // The drift counts only when it is sure and bigger than 10 % of the basal, as the card's own +-10 % step.
+            val driftSide = if (!d.reliable || driftPct == null) null else side(driftPct)
+            val cardSide = cardPct?.let { side(it) }
+            val verdict = when {
+                driftSide == null && cardSide == null -> BasalVerdict.NO_DATA
+                driftSide == null                     -> if (cardSide == 0) BasalVerdict.BOTH_OK else BasalVerdict.CARD_ONLY
+                cardSide == null                      -> if (driftSide == 0) BasalVerdict.BOTH_OK else BasalVerdict.DRIFT_ONLY
+                driftSide == cardSide                 -> when (driftSide) { 1 -> BasalVerdict.BOTH_MORE; -1 -> BasalVerdict.BOTH_LESS; else -> BasalVerdict.BOTH_OK }
+                driftSide * cardSide < 0              -> BasalVerdict.DISAGREE
+                driftSide == 0                        -> BasalVerdict.CARD_ONLY
+                else                                  -> BasalVerdict.DRIFT_ONLY
+            }
+            BasalAgree(p, uph, driftPct, cardPct, verdict)
+        }
+
+    private fun side(pct: Double): Int = when {
+        pct > BASAL_SIDE_PCT  -> 1
+        pct < -BASAL_SIDE_PCT -> -1
+        else                  -> 0
     }
 
     /** Insulin above the profile basal used up in each step, units, with the curve in effect at each dose. */

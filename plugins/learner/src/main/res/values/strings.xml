@@ -394,4 +394,16 @@
     <string name="learner_split_fast_title">Fast rise: half of the rest earlier</string>
     <string name="learner_split_fast_rule">Off by default. GIVES INSULIN earlier. From 10 to 20 min after the meal: glucose 7.0 or more and up 0.3 or more in each of the last two 5 min steps -> half of the rest now, after the same notice, once per meal. All guards of the split bolus apply. The usual rule may give the remainder from 20 min.</string>
     <string name="learner_split_fast_ask">On 60 days of history this rule gave a rest after more meals, but lows under 3.9 after a rest went from 5 of 28 to 9 of 34 meals. Turn it on?</string>
+    <string name="learner_risf_basal_head">Drift against the basal card (more than 10 percent counts):</string>
+    <string name="learner_risf_basal_row" comment="%1$s=part of day, %2$+.2f=basal the drift asks for in U/h, %3$+.0f=that in percent of the profile basal, %4$+.0f=basal card need in percent of the profile basal, %5$s=verdict">%1$s: drift %2$+.2f U/h (%3$+.0f %%), basal card %4$+.0f %%: %5$s</string>
+    <string name="learner_risf_basal_row_no_card" comment="%1$s=part of day, %2$+.2f=basal the drift asks for in U/h, %3$+.0f=that in percent of the profile basal, %4$s=verdict">%1$s: drift %2$+.2f U/h (%3$+.0f %%), no basal card: %4$s</string>
+    <string name="learner_risf_basal_row_no_drift" comment="%1$s=part of day, %2$+.0f=basal card need in percent of the profile basal, %3$s=verdict">%1$s: no drift, basal card %2$+.0f %%: %3$s</string>
+    <string name="learner_risf_basal_row_none" comment="%1$s=part of day">%1$s: no data</string>
+    <string name="learner_risf_basal_both_more">both say more basal</string>
+    <string name="learner_risf_basal_both_less">both say less basal</string>
+    <string name="learner_risf_basal_both_ok">the basal is fine</string>
+    <string name="learner_risf_basal_disagree">they disagree, do not change</string>
+    <string name="learner_risf_basal_drift_only">only the drift sees it, wait for the card</string>
+    <string name="learner_risf_basal_card_only">only the card sees it</string>
+    <string name="learner_risf_basal_no_data">too little data</string>
 </resources>
