@@ -246,3 +246,27 @@ Export all 100 comparisons (including repeats of the baseline) with:
 python3 -B tools/parity/lower_table.py results > "$work/lower-extension.csv"
 cmp "$work/lower-extension.csv" results/lower-extension-689aa356.csv
 ```
+
+## Joint PP and LOWER audit
+
+Synthetic only. Use the same pinned snapshots, directory and environment as
+above. The output has 3,120 rows. Each row gives cadence, series, mode,
+scenario and two independent 12-stream blocks. The colon-separated fields
+are retained ticks, changed ISF ticks, changed full commands, supporting
+streams, supporting streams outside the scripted disturbances, and surviving
+ISF candidates (dot for none). No configuration history is inferred from
+glucose. Externally supplied configuration intervals in the Python tests
+are fabricated and exercise the revision veto only.
+
+```sh
+python3 -B tools/parity/dual_build.py "$APP" > "$work/Dual.kt"
+kotlinc "$work/Dual.kt" -include-runtime -d "$work/dual.jar"
+java -Duser.timezone=UTC -Xmx1g -jar "$work/dual.jar" > "$work/dual.txt"
+cmp "$work/dual.txt" results/dual-689aa356.txt
+python3 -B tools/parity/dual_review.py results
+python3 -B -m unittest discover -s tools
+```
+
+See [results](../../results/dual-689aa356.md). Only the synthetic screen is
+implemented. In particular a complete-looking but stale revision log can
+still allow a false single-parameter explanation.
