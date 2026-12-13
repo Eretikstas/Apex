@@ -9,21 +9,24 @@ import androidx.compose.ui.Modifier
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.dialogs.OkCancelDialog
 import app.aaps.core.ui.compose.stringResource
+import app.aaps.ui.compose.overview.chips.CrBadge
 import app.aaps.ui.compose.overview.chips.SensitivityChip
 import app.aaps.ui.compose.overview.chips.SensitivityUiState
 
 @Composable
 fun SensitivityChipBlock(
     state: SensitivityUiState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    crBadge: CrBadge? = null
 ) {
-    if (state.asText.isEmpty() && state.isfFrom.isEmpty()) return
+    if (state.asText.isEmpty() && state.isfFrom.isEmpty() && crBadge == null) return
 
     var showSensitivityDialog by remember { mutableStateOf(false) }
     SensitivityChip(
         state = state,
         onClick = { if (state.dialogText.isNotEmpty()) showSensitivityDialog = true },
-        modifier = modifier
+        modifier = modifier,
+        crBadge = crBadge
     )
     if (showSensitivityDialog) {
         OkCancelDialog(

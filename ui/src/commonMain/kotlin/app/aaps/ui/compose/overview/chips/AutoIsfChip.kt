@@ -161,7 +161,6 @@ fun AutoIsfChip(
                     tint = ElementType.SENSITIVITY.color(),
                     modifier = Modifier.size(AapsSpacing.chipIconSize)
                 )
-                state.cr?.let { CrBadgeView(it) }
                 // No "AutoISF" title here: with three or four pinned values it took the room of the last one,
                 // which was then cut off. The name and the version are in the line under the open values.
                 Row(
@@ -228,7 +227,7 @@ private const val GRID_COLUMNS = 3
 
 /** The wheat badge: profile CR -> CR now (yellow while the dynamic CR is on, grey and in brackets when only shown). */
 @Composable
-private fun CrBadgeView(badge: CrBadge) {
+internal fun CrBadgeView(badge: CrBadge) {
     val label = stringResource(UiStrings.overview_dynamic_cr_label)
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = AapsSpacing.small)) {
         Icon(

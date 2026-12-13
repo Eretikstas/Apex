@@ -383,7 +383,6 @@
     <string name="cal_precheck_mark_sensor_change">Mark sensor change</string>
     <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
     <string name="overview_autoisf_open">Open AutoISF calculation</string>
-    <string name="overview_autoisf_title">AutoISF</string>
     <string name="overview_autoisf_value" comment="One AutoISF value in the overview chip. %1$s = short name like final or iobTH, %2$s = value, maybe with unit. Example: final 1.34">%1$s %2$s</string>
     <string name="overview_autoisf_pinned" comment="In the open AutoISF chip. %1$d = how many values are pinned, %2$d = how many can be pinned. Example: Pinned 2 of 4">Pinned %1$d of %2$d</string>
     <string name="overview_autoisf_footer" comment="Under the open AutoISF chip. %1$s = AutoISF version, %2$d = how many values are pinned, %3$d = how many can be pinned. Example: AutoISF v3.2.1 · Pinned 3 of 4">AutoISF v%1$s · Pinned %2$d of %3$d</string>

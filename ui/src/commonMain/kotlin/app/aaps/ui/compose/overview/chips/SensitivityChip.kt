@@ -1,7 +1,6 @@
 package app.aaps.ui.compose.overview.chips
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import app.aaps.ui.UiStrings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +50,9 @@ import app.aaps.core.ui.compose.stringResourceOrNull
 internal fun SensitivityChip(
     state: SensitivityUiState,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Our addition (dynamic CR, user 13.12): the wheat badge, profile CR -> CR now, next to the ISF. */
+    crBadge: CrBadge? = null
 ) {
     val icon = selectSensIcon(ratio = state.ratio, isEnabled = state.isEnabled)
     val textColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -112,14 +114,11 @@ internal fun SensitivityChip(
                     color = textColor
                 )
             }
-            // AutoISF fork: the free room on the right names the algorithm that made this ISF
-            if (state.autoIsf) {
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = stringResource(UiStrings.overview_autoisf_title),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ElementType.SENSITIVITY.color()
-                )
+            // Our addition (user 13.12): the free room on the right holds the wheat badge, profile CR -> CR now.
+            // It used to name the algorithm ("AutoISF").
+            crBadge?.let {
+                Spacer(Modifier.weight(1f).widthIn(min = AapsSpacing.small))
+                CrBadgeView(it)
             }
         }
     }

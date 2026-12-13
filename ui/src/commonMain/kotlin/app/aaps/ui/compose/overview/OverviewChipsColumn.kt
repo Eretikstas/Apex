@@ -19,6 +19,7 @@ import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.compose.main.TempTargetChipState
 import app.aaps.ui.compose.overview.chips.CobUiState
+import app.aaps.ui.compose.overview.chips.CrBadge
 import app.aaps.ui.compose.overview.chips.IobCobChipsRow
 import app.aaps.ui.compose.overview.chips.IobUiState
 import app.aaps.ui.compose.overview.chips.ProfileChip
@@ -60,6 +61,8 @@ fun OverviewChipsColumn(
     commandsAllowed: Boolean = true,
     /** Our addition (docs/OUR_CHANGES.md): the "Кольцо" screen shows IOB and COB at the ring and hides this row. */
     showIobCob: Boolean = true,
+    /** Our addition (dynamic CR, user 13.12): the wheat badge, shown in the sensitivity row. */
+    crBadge: CrBadge? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -98,7 +101,8 @@ fun OverviewChipsColumn(
         )
         SensitivityChipBlock(
             state = sensitivityUiState,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            crBadge = crBadge
         )
     }
 }

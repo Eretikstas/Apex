@@ -129,8 +129,7 @@ class ChipsViewModel(
             dialogText = data.lines.joinToString("\n"),
             ratio = data.ratio,
             isEnabled = data.isEnabled,
-            hasData = data.hasData,
-            autoIsf = isAutoIsfActive()
+            hasData = data.hasData
         )
     }
 
