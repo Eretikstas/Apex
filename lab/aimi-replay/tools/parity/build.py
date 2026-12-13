@@ -93,7 +93,7 @@ def filter_code(a):
     yield part(src, "private const val DENSE_CADENCE_MAX_MINUTES")
 
 
-def generate(app):
+def generate(app, single_log=False):
     a = pinned(app, APP)
     lab = pinned(LAB, REPLAY)
     replay = lab["HistoryReplayTest"]
@@ -141,11 +141,20 @@ def generate(app):
         val stepInactivityDetected = false"""
     yield part(plugin, "        val dura05: Double", "    fun loop_smb(")
     yield "}"
-    yield (HERE / "experiment.kt").read_text()
+    bench = (HERE / "experiment.kt").read_text()
+    if single_log:
+        yield part(bench, "private data class Observation", "private class Evidence")
+        yield part(bench, "private val arms", "private val modes")
+        yield part(bench, "private val appEngine", "private fun series(")
+        yield (HERE / "single_log.kt").read_text()
+    else:
+        yield bench
     yield "}\nfun main() = Experiment().run()"
 
 
 if __name__ == "__main__":
     cli = ArgumentParser(description=__doc__)
     cli.add_argument("app", type=Path)
-    print("\n".join(generate(cli.parse_args().app)))
+    cli.add_argument("--single-log", action="store_true")
+    args = cli.parse_args()
+    print("\n".join(generate(args.app, args.single_log)))

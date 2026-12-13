@@ -33,3 +33,26 @@ A pair can be a unique one-tick guess. Only single labels qualify for the
 whole-series decision. See the [report](../../results/signal-parity-689aa356.md)
 for denominators and scope. The tests check the saved fixture. Regenerate and
 compare to check the Kotlin implementation.
+
+## Single observed log on a fixed profile
+
+Use the same pinned checkouts and environment. The default experiment stays unchanged.
+The optional single-log fixture shares the input adapter and reference implementation,
+but its fit receives only a single observation and the simulated alternatives.
+From the same directory with APP and work set as above:
+
+```sh
+python3 -B tools/parity/build.py "$APP" --single-log > "$work/Single.kt"
+kotlinc "$work/Single.kt" -include-runtime -d "$work/single.jar"
+java -Duser.timezone=UTC -Xmx1g -jar "$work/single.jar" > "$work/single.txt"
+python3 -B tools/parity/single_review.py "$work/single.txt"
+cmp "$work/single.txt" results/single-log-689aa356.txt
+```
+
+Fields are series, mode, scenario, retained observations, streams with changed
+commands in the first and second blocks, remaining hypotheses, answer and reason.
+Modes cmd and gap use two command channels. Modes isf and both also use the
+reference sensitivity. Modes gap and both skip missing records and censor each
+affected stream after its simulated sensor interruption. The checker verifies
+completeness and monotonicity of the candidate count under evidence removal.
+See [results](../../results/single-log-689aa356.md) for limitations.
