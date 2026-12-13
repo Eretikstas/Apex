@@ -77,7 +77,12 @@ import app.aaps.plugins.learner.CrSkip
 import app.aaps.plugins.learner.CrSlot
 import app.aaps.plugins.learner.GuardKind
 import app.aaps.plugins.learner.GuardStat
+import app.aaps.plugins.learner.IsfFactor
+import app.aaps.plugins.learner.IsfGroup
+import app.aaps.plugins.learner.IsfPart
 import app.aaps.plugins.learner.ObservedIsf
+import app.aaps.plugins.learner.RealIsf
+import app.aaps.plugins.learner.RealIsfEngine
 import app.aaps.plugins.learner.PredictionErrorEngine
 import app.aaps.plugins.learner.R
 import app.aaps.plugins.learner.aimi.AimiBasalStatus
@@ -276,6 +281,7 @@ internal fun LearnerScreenContent(
         GuardsSection(status.guards, status.conflicts)
         SelfCheckSection(status)
         ObservedIsfSection(status.observedIsf)
+        RealIsfSection(status.realIsf)
         DayScoreSection(status.dayScores)
         JournalSection(status.journal, status.busy, onUndo)
 
@@ -468,6 +474,80 @@ private fun ObservedIsfSection(isf: ObservedIsf?) {
             Text(stringResource(R.string.learner_isf_rule), style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+/** The real ISF with the drift taken off: drift by part of day, real ISF against the used one, the forward check. */
+@Composable
+private fun RealIsfSection(isf: RealIsf?) {
+    if (isf == null) return
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_risf_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.learner_risf_drift_head), fontWeight = FontWeight.SemiBold)
+            isf.drift.forEach { d ->
+                val part = stringResource(partName(d.part))
+                val v = d.mgdlPer5
+                val text = when {
+                    v == null   -> stringResource(R.string.learner_risf_drift_few, part, d.steps, RealIsfEngine.MIN_DRIFT_STEPS)
+                    d.reliable  -> stringResource(R.string.learner_risf_drift_row, part, perHour(v), perHour(d.low ?: v), perHour(d.high ?: v), d.steps)
+                    else        -> stringResource(R.string.learner_risf_drift_unsure, part, perHour(v), perHour(d.low ?: v), perHour(d.high ?: v), d.steps)
+                }
+                Text(text, style = MaterialTheme.typography.bodySmall)
+            }
+            Text(stringResource(R.string.learner_risf_drift_note), style = MaterialTheme.typography.bodySmall)
+            val all = isf.all.ratio
+            if (all == null) Text(stringResource(R.string.learner_risf_none), style = MaterialTheme.typography.bodyMedium)
+            else {
+                Text(stringResource(R.string.learner_risf_all, isf.falls, all * 100.0), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.learner_risf_parts_head), style = MaterialTheme.typography.bodyMedium)
+                IsfPart.entries.forEach { p -> isf.parts[p]?.let { GroupLine(stringResource(partName(p)), it) } }
+                val factors = IsfFactor.entries.mapNotNull { f -> isf.factors[f]?.takeIf { it.falls > 0 }?.let { f to it } }
+                if (factors.isNotEmpty()) {
+                    Text(stringResource(R.string.learner_risf_factors_head), style = MaterialTheme.typography.bodyMedium)
+                    factors.forEach { (f, g) -> GroupLine(stringResource(factorName(f)), g) }
+                }
+            }
+            val fw = isf.forward
+            Text(
+                when {
+                    fw == null || fw.checked < RealIsfEngine.FORWARD_MIN_CHECKED -> stringResource(R.string.learner_risf_forward_none)
+                    fw.trusted -> stringResource(R.string.learner_risf_forward_ok, fw.checked, fw.errAsIsMgdl / MGDL_PER_MMOL, fw.errPartMgdl / MGDL_PER_MMOL)
+                    else       -> stringResource(R.string.learner_risf_forward_bad, fw.checked, fw.errAsIsMgdl / MGDL_PER_MMOL, fw.errPartMgdl / MGDL_PER_MMOL)
+                },
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(stringResource(R.string.learner_risf_rule), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun GroupLine(name: String, g: IsfGroup) {
+    val r = g.ratio ?: return
+    val text = when {
+        g.enough                      -> stringResource(R.string.learner_risf_group, name, r * 100.0, g.falls)
+        g.falls < RealIsfEngine.ENOUGH -> stringResource(R.string.learner_risf_group_few, name, r * 100.0, g.falls, RealIsfEngine.ENOUGH)
+        else                          -> stringResource(R.string.learner_risf_group_spread, name, r * 100.0, g.falls)
+    }
+    Text(text, style = MaterialTheme.typography.bodySmall)
+}
+
+/** mg/dL per 5 min to mmol/L per hour. */
+private fun perHour(mgdlPer5: Double): Double = mgdlPer5 * 12.0 / MGDL_PER_MMOL
+
+private fun partName(p: IsfPart): Int = when (p) {
+    IsfPart.NIGHT   -> R.string.learner_part_night
+    IsfPart.MORNING -> R.string.learner_part_morning
+    IsfPart.DAY     -> R.string.learner_part_day
+    IsfPart.EVENING -> R.string.learner_part_evening
+}
+
+private fun factorName(f: IsfFactor): Int = when (f) {
+    IsfFactor.BG   -> R.string.learner_factor_bg
+    IsfFactor.ACCE -> R.string.learner_factor_acce
+    IsfFactor.PP   -> R.string.learner_factor_pp
+    IsfFactor.DURA -> R.string.learner_factor_dura
+    IsfFactor.NONE -> R.string.learner_factor_none
 }
 
 /**

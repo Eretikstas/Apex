@@ -365,4 +365,30 @@
     <string name="learner_kind_cr">CR</string>
     <string name="learner_kind_peak_dia">Insulin peak and DIA</string>
     <string name="learner_kind_other">Other change</string>
+    <string name="learner_risf_title">Real ISF, drift taken off</string>
+    <string name="learner_risf_drift_head">Glucose drift with no extra insulin and no carbs:</string>
+    <string name="learner_risf_drift_row" comment="%1$s=part of day, %2$+.1f=drift mmol/L per hour, %3$+.1f and %4$+.1f=its 90 percent range, %5$d=steps">%1$s: %2$+.1f mmol/L per h (%3$+.1f to %4$+.1f), %5$d steps</string>
+    <string name="learner_risf_drift_unsure" comment="%1$s=part of day, %2$+.1f=drift mmol/L per hour, %3$+.1f and %4$+.1f=its 90 percent range, %5$d=steps">%1$s: %2$+.1f mmol/L per h (%3$+.1f to %4$+.1f), %5$d steps, not sure</string>
+    <string name="learner_risf_drift_few" comment="%1$s=part of day, %2$d=steps found, %3$d=steps needed">%1$s: too little data, %2$d of %3$d steps</string>
+    <string name="learner_risf_drift_note">A rise means the basal is too low at that time (or the liver gives more), a fall that it is too high. Compare with the basal card.</string>
+    <string name="learner_risf_all" comment="%1$d=falls, %2$.0f=real ISF in percent of the ISF the loop used">%1$d falls: the real ISF is %2$.0f %% of the ISF the loop used (AutoISF in it)</string>
+    <string name="learner_risf_none">No clean falls without carbs yet.</string>
+    <string name="learner_risf_parts_head">By part of day:</string>
+    <string name="learner_risf_factors_head">By the AutoISF factor that changed the ISF most:</string>
+    <string name="learner_risf_group" comment="%1$s=part of day or factor, %2$.0f=real ISF in percent of the used ISF, %3$d=falls">%1$s: %2$.0f %% (%3$d falls)</string>
+    <string name="learner_risf_group_few" comment="%1$s=part of day or factor, %2$.0f=real ISF in percent of the used ISF, %3$d=falls, %4$d=falls needed">%1$s: %2$.0f %%, too little data, %3$d of %4$d</string>
+    <string name="learner_risf_group_spread" comment="%1$s=part of day or factor, %2$.0f=real ISF in percent of the used ISF, %3$d=falls">%1$s: %2$.0f %% (%3$d falls), the falls differ too much</string>
+    <string name="learner_risf_forward_ok" comment="%1$d=falls checked, %2$.1f=error with AutoISF as it is, %3$.1f=error with the ratio by part of day, mmol/L">Check on later weeks (%1$d falls): error %2$.1f with AutoISF as it is, %3$.1f with the ratio by part of day (mmol/L). The ratio can be trusted.</string>
+    <string name="learner_risf_forward_bad" comment="%1$d=falls checked, %2$.1f=error with AutoISF as it is, %3$.1f=error with the ratio by part of day, mmol/L">Check on later weeks (%1$d falls): error %2$.1f with AutoISF as it is, %3$.1f with the ratio by part of day (mmol/L). Not better: do not change the ISF by it.</string>
+    <string name="learner_risf_forward_none">Check on later weeks: too few falls yet.</string>
+    <string name="learner_risf_rule">Last 30 days. Report only, nothing goes into the loop. Drift: 15 min steps with no carbs and no insulin above the profile basal acting. Fall: 20 min or more, glucose down 1.0 or more, no carbs, 0.4 U or more used up. The drift of that part of the day is taken off the fall. Short falls and falls with many temp changes count less.</string>
+    <string name="learner_part_night">Night 0-6</string>
+    <string name="learner_part_morning">Morning 6-11</string>
+    <string name="learner_part_day">Day 11-17</string>
+    <string name="learner_part_evening">Evening 17-24</string>
+    <string name="learner_factor_bg">glucose level (bg)</string>
+    <string name="learner_factor_acce">acceleration (acce)</string>
+    <string name="learner_factor_pp">after a meal (pp)</string>
+    <string name="learner_factor_dura">long high (dura)</string>
+    <string name="learner_factor_none">all near 1</string>
 </resources>

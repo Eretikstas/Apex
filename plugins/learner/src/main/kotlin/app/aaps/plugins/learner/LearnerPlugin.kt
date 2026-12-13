@@ -200,6 +200,7 @@ class LearnerPlugin(
         val journal: List<JournalEntry> = emptyList(),
         /** AIMI: the real ISF of clean falls, and the four advisor hints. Report only. */
         val observedIsf: ObservedIsf? = null,
+        val realIsf: RealIsf? = null,
         val hints: List<LearnerHint> = emptyList(),
         /** The highs of the last 7 days with their likely cause (the AIMI causal map idea). Report only. */
         val highs: List<HighEvent> = emptyList(),
@@ -240,6 +241,7 @@ class LearnerPlugin(
     @Volatile private var hypos: List<HypoEvent> = emptyList()
     @Volatile private var dayScores: List<DayScore> = emptyList()
     @Volatile private var observedIsf: ObservedIsf? = null
+    @Volatile private var realIsf: RealIsf? = null
     @Volatile private var hints: List<LearnerHint> = emptyList()
     @Volatile private var highs: List<HighEvent> = emptyList()
     @Volatile private var weekly: WeeklyDigest? = null
@@ -718,6 +720,7 @@ class LearnerPlugin(
         audit = runCatching { changeAudit(now) }.onFailure { aapsLogger.error(LTag.APS, "Learner: change audit failed", it) }.getOrNull()
         cr = runCatching { crCard(history.steps(now, CrCardEngine.DAYS))?.second }.onFailure { aapsLogger.error(LTag.APS, "Learner: CR card failed", it) }.getOrNull()
         observedIsf = runCatching { observedIsf(steps, runs) }.onFailure { aapsLogger.error(LTag.APS, "Learner: observed ISF failed", it) }.getOrNull()
+        realIsf = runCatching { realIsf(now) }.onFailure { aapsLogger.error(LTag.APS, "Learner: real ISF failed", it) }.getOrNull()
         refresh()
     }
 
@@ -736,6 +739,22 @@ class LearnerPlugin(
             nsHints.send("audit", rh.gs(R.string.learner_audit_notice))
         }
         return result
+    }
+
+    /** The real ISF with the drift taken off, by part of day and AutoISF factor, with the forward check. Report only. */
+    private suspend fun realIsf(now: Long): RealIsf? {
+        val profile = profileFunction.getProfile() ?: return null
+        val single = profileRepository.profiles.value.firstOrNull { it.name == profileFunction.getOriginalProfileName() } ?: return null
+        val pct = (profileFunction.getRequestedProfile()?.percentage ?: 100).coerceAtLeast(1) / 100.0
+        val basal = hourly(single.basal)
+        return RealIsfEngine.card(
+            steps = history.steps(now, RealIsfEngine.DAYS),
+            runs = history.isfRuns(now, RealIsfEngine.DAYS),
+            profileBasal = DoubleArray(24) { basal[it] * pct },
+            profileIsfMgdl = profile.getIsfMgdl("Learner"),
+            peakMin = profile.iCfg.insulinPeakTime / 60_000.0,
+            diaH = profile.iCfg.insulinEndTime / 3_600_000.0,
+        )
     }
 
     /** The AIMI real ISF meter over the history, compared with the ISF of the profile in force (with its percentage). */
@@ -1073,6 +1092,7 @@ class LearnerPlugin(
             hypos = hypos,
             dayScores = dayScores,
             observedIsf = observedIsf,
+            realIsf = realIsf,
             hints = hints,
             highs = highs,
             cr = cr,

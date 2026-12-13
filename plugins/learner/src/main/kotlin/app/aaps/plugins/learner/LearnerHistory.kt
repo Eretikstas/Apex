@@ -131,6 +131,19 @@ class LearnerHistory(
             )
         }
 
+    /**
+     * The loop runs of the last [days] days for the real ISF card: the ISF each used, its temp rate and its AutoISF
+     * factors (matched by time).
+     */
+    suspend fun isfRuns(now: Long, days: Int): List<IsfRun> {
+        val start = now - days * 86_400_000L
+        val factors = persistenceLayer.getAutoIsfFactors(start, now).associate { it.timestamp to it.factors }
+        return apsRuns(now, days, predictions = false).map { r ->
+            val f = factors[r.time]
+            IsfRun(r.time, r.variableSensMgdl, r.rate.takeIf { r.tempRequested }, f?.bgIsf, f?.acceIsf, f?.ppIsf, f?.duraIsf)
+        }
+    }
+
     /** Boluses (no priming) and temp basals of the last [days] days, as the pump history holds them. */
     suspend fun deliveries(now: Long, days: Int): Pair<List<BolusRecord>, List<TbrRecord>> {
         val start = now - days * 86_400_000L
