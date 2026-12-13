@@ -63,4 +63,28 @@ class SibionicsIdentityParserTest {
         assertTrue(SibionicsIdentityParser.isSibionics2Transmitter("P225043JMV"))
         assertFalse(SibionicsIdentityParser.isSibionics2Transmitter("LT2309GEPD"))
     }
+
+    @Test
+    fun `a transmitter name alone gives an identity, with the default sensitivity`() {
+        val id = SibionicsIdentityParser.fromBleName("P225043JMV")!!
+        assertEquals("P225043JMV", id.displayName)
+        assertFalse(id.fromQr)
+        assertTrue(id.sensitivity > 0f)
+        // Short names (8 or 9 characters) are transmitters too, but not serials.
+        val short = SibionicsIdentityParser.fromBleName("P2250431")!!
+        assertEquals("P2250431", short.displayName)
+        assertNull(SibionicsIdentityParser.fromBleName("LT2309GEPD"))
+        assertNull(SibionicsIdentityParser.fromBleName(null))
+    }
+
+    @Test
+    fun `a transmitter name is checked against the sensor code like JugglucoNG does`() {
+        val qr = SibionicsIdentityParser.parse("\u001D0106972831641476112507301726072910LT46250683C\u001D21P2250683013AQT98")!!
+        // The BLE name ends with the first four characters of the 11 character QR name.
+        assertTrue(SibionicsIdentityParser.matchesTransmitter(qr, "P2250X0683"))
+        assertFalse(SibionicsIdentityParser.matchesTransmitter(qr, "P225043JMV"))
+        val byName = SibionicsIdentityParser.fromBleName("P225043JMV")!!
+        assertTrue(SibionicsIdentityParser.matchesTransmitter(byName, "P225043JMV"))
+        assertFalse(SibionicsIdentityParser.matchesTransmitter(byName, "P2250999XY"))
+    }
 }

@@ -55,4 +55,6 @@
     <string name="sibionics_algo_sensitivity_bad">Sensitivity must be from 0.8 to 2.5</string>
     <string name="sibionics_algo_sensitivity_save">Use this sensitivity</string>
     <string name="sibionics_algo_sensitivity_sensor">Use sensor value</string>
+    <string name="sibionics_step_search_first">1. Find the transmitter by Bluetooth</string>
+    <string name="sibionics_step_code_optional">Or read the code on the box (optional, gives the exact sensitivity)</string>
 </resources>

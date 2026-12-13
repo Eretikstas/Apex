@@ -1,5 +1,6 @@
 package app.aaps.plugins.sibionics.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -120,7 +121,10 @@ internal fun SibionicsScreenContent(
         if (!hasPermission) Text(stringResource(R.string.sibionics_no_permission), color = MaterialTheme.colorScheme.error)
 
         if (status.sensorName.isEmpty()) {
-            Text(stringResource(R.string.sibionics_step_code), style = MaterialTheme.typography.titleMedium)
+            // Our addition (user 13.12): the sensor can be found by Bluetooth alone; the code on the box is optional
+            // (it gives the exact factory sensitivity).
+            SearchSection(found, scanning, showAll, { showAll = it }, onScan, onChoose, R.string.sibionics_step_search_first)
+            Text(stringResource(R.string.sibionics_step_code_optional), style = MaterialTheme.typography.titleMedium)
             Button(onClick = { showCamera = !showCamera }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sibionics_scan_code)) }
             if (showCamera) QrScanner(
                 onScanned = { text ->
@@ -161,28 +165,7 @@ internal fun SibionicsScreenContent(
         AlgorithmCard(status, onAlgorithm, onSensitivity)
 
         if (status.bleName.isEmpty()) {
-            Text(stringResource(R.string.sibionics_step_search), style = MaterialTheme.typography.titleMedium)
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.sibionics_show_all), modifier = Modifier.weight(1f))
-                Switch(checked = showAll, onCheckedChange = { showAll = it }, enabled = !scanning)
-            }
-            Button(onClick = { onScan(showAll) }, enabled = !scanning, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(if (scanning) R.string.sibionics_searching else R.string.sibionics_search))
-            }
-            if (!scanning && showAll && found.none { it.sibionics }) Text(stringResource(R.string.sibionics_not_seen_hint), style = MaterialTheme.typography.bodySmall)
-            found.filter { it.sibionics }.forEach { device ->
-                Card(modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onChoose(device) }) {
-                    Text(stringResource(R.string.sibionics_found_device, device.name, device.rssi), modifier = Modifier.padding(AapsSpacing.large))
-                }
-            }
-            found.filter { !it.sibionics }.forEach { device ->
-                Text(
-                    stringResource(R.string.sibionics_other_device, device.name.ifEmpty { stringResource(R.string.sibionics_no_name) }, device.address, device.rssi),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            SearchSection(found, scanning, showAll, { showAll = it }, onScan, onChoose, R.string.sibionics_step_search)
         } else {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
@@ -283,5 +266,40 @@ private fun AlgorithmCard(
                 }) { Text(stringResource(R.string.sibionics_algo_sensitivity_sensor)) }
             }
         }
+    }
+}
+
+/** The Bluetooth search: the switch to list every device, the button, and what was found. */
+@Composable
+private fun SearchSection(
+    found: List<SibionicsFoundDevice>,
+    scanning: Boolean,
+    showAll: Boolean,
+    onShowAll: (Boolean) -> Unit,
+    onScan: (Boolean) -> Unit,
+    onChoose: (SibionicsFoundDevice) -> Unit,
+    @StringRes title: Int
+) {
+    Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.sibionics_show_all), modifier = Modifier.weight(1f))
+        Switch(checked = showAll, onCheckedChange = onShowAll, enabled = !scanning)
+    }
+    Button(onClick = { onScan(showAll) }, enabled = !scanning, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(if (scanning) R.string.sibionics_searching else R.string.sibionics_search))
+    }
+    if (!scanning && showAll && found.none { it.sibionics }) Text(stringResource(R.string.sibionics_not_seen_hint), style = MaterialTheme.typography.bodySmall)
+    found.filter { it.sibionics }.forEach { device ->
+        Card(modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onChoose(device) }) {
+            Text(stringResource(R.string.sibionics_found_device, device.name, device.rssi), modifier = Modifier.padding(AapsSpacing.large))
+        }
+    }
+    found.filter { !it.sibionics }.forEach { device ->
+        Text(
+            stringResource(R.string.sibionics_other_device, device.name.ifEmpty { stringResource(R.string.sibionics_no_name) }, device.address, device.rssi),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

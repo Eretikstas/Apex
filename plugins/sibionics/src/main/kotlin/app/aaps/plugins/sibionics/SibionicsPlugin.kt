@@ -188,6 +188,18 @@ class SibionicsPlugin(
     /** Use [device] as the sensor's transmitter and start reading it. */
     internal fun choose(device: SibionicsFoundDevice) {
         if (!device.sibionics) return
+        // Our addition (user 13.12): no photo needed. Without a code, or with the code of another sensor, the
+        // transmitter's name becomes the sensor's identity (the old sensor's session is forgotten).
+        val known = store.identity()
+        if (known == null || !SibionicsIdentityParser.matchesTransmitter(known, device.name)) {
+            val identity = SibionicsIdentityParser.fromBleName(device.name) ?: return
+            if (known != null) {
+                radio.stop()
+                store.forget()
+            }
+            store.sensorCode = device.name
+            aapsLogger.debug(LTag.BGSOURCE, "Sibionics: sensor ${identity.displayName} taken from the transmitter name, sensitivity ${identity.sensitivity}")
+        }
         store.address = device.address
         store.bleName = device.name
         _found.value = emptyList()

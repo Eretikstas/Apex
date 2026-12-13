@@ -55,4 +55,6 @@
     <string name="sibionics_algo_sensitivity_bad">Чувствительность должна быть от 0,8 до 2,5</string>
     <string name="sibionics_algo_sensitivity_save">Применить чувствительность</string>
     <string name="sibionics_algo_sensitivity_sensor">Значение датчика</string>
+    <string name="sibionics_step_search_first">1. Найдите передатчик по Bluetooth</string>
+    <string name="sibionics_step_code_optional">Или считайте код с коробки (не обязательно, даёт точную чувствительность)</string>
 </resources>

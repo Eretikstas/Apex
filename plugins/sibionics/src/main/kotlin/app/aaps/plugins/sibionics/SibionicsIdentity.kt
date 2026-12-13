@@ -88,6 +88,40 @@ object SibionicsIdentityParser {
         )
     }
 
+    /**
+     * Our addition (user 13.12, "only Bluetooth, no photo"): the identity of a transmitter found by the Bluetooth
+     * search, from its name alone. A name that is also a Sibionics 2 serial is read as one; a shorter name gets the
+     * short code JugglucoNG derives from a BLE name. Without the code on the box the factory sensitivity is usually
+     * not known, so the default is used (the screen says so). Null when [name] is not a Sibionics 2 transmitter.
+     */
+    fun fromBleName(name: String?): SibionicsIdentity? {
+        if (!isSibionics2Transmitter(name)) return null
+        parse(name)?.let { return it }
+        val normalized = SibionicsConstants.normalizeBleName(name)
+        val variant = SibionicsIdentity.VARIANT
+        return SibionicsIdentity(
+            sensorId = SibionicsConstants.canonicalSensorId(normalized),
+            displayName = normalized,
+            shortCode = SibionicsSensitivity.deriveShortCode(normalized, variant.fallbackShortCode),
+            probeCode = "",
+            fromQr = false
+        )
+    }
+
+    /**
+     * True when the transmitter advertising [bleName] belongs to [identity]. The name checks of JugglucoNG
+     * (`SibionicsBleManager.matchDeviceName`, commit 75ff85a): the same name, one inside the other, the same last six
+     * characters, or a BLE name that ends with the first four characters of the 11 character QR name.
+     */
+    fun matchesTransmitter(identity: SibionicsIdentity, bleName: String?): Boolean {
+        val name = SibionicsConstants.normalizeBleName(bleName)
+        val display = SibionicsConstants.normalizeBleName(identity.displayName)
+        if (name.isBlank() || display.isBlank()) return false
+        if (name.length >= 8 && display.length >= 8 && name.endsWith(display.take(4))) return true
+        return name == display || display.contains(name) || name.contains(display) ||
+            (name.length >= 6 && display.length >= 6 && name.takeLast(6) == display.takeLast(6))
+    }
+
     /** True when a device advertising [name] is a Sibionics 2 transmitter. */
     fun isSibionics2Transmitter(name: String?): Boolean = SibionicsConstants.isSibionics2TransmitterName(name)
 

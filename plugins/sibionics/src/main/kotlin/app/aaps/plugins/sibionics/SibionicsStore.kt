@@ -54,7 +54,10 @@ internal class SibionicsStore(context: Context, private val preferences: Prefere
         get() = read().optDouble(KEY_SENSITIVITY, Double.NaN).takeIf { it.isFinite() && it > 0.0 }?.toFloat()
         set(value) = update { if (value == null) remove(KEY_SENSITIVITY) else put(KEY_SENSITIVITY, value.toDouble()) }
 
-    fun identity(): SibionicsIdentity? = SibionicsIdentityParser.parse(sensorCode.ifBlank { null })
+    fun identity(): SibionicsIdentity? = sensorCode.ifBlank { null }?.let { code ->
+        // A code from the box, or (our addition) the name of a transmitter chosen without a code.
+        SibionicsIdentityParser.parse(code) ?: SibionicsIdentityParser.fromBleName(code)
+    }
 
     /** Session state of [identity]'s sensor. */
     fun sessionStore(identity: SibionicsIdentity): SibionicsSessionStore = SessionFiles(identity.sensorId)
