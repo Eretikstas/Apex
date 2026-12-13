@@ -247,6 +247,20 @@ enum class StringKey(
         validator = StringValidator.minLength(17)
     ),
 
+
+    // Our addition (docs/OUR_CHANGES.md): the AI keys of the AIMI advisor, meal photo and auditor, in the learner.
+    AimiAdvisorProvider(
+        key = "aimi_advisor_provider", defaultValue = "OPENAI", title = KeysStrings.pref_title_aimi_advisor_provider, preferenceType = PreferenceType.LIST,
+        entriesLiterals = mapOf("OPENAI" to "OpenAI", "GEMINI" to "Gemini", "DEEPSEEK" to "DeepSeek", "CLAUDE" to "Claude")
+    ),
+    AimiAdvisorOpenAIKey("aimi_advisor_openai_key", "", title = KeysStrings.pref_title_aimi_advisor_openai_key, isPassword = true),
+    AimiAdvisorGeminiKey("aimi_advisor_gemini_key", "", title = KeysStrings.pref_title_aimi_advisor_gemini_key, isPassword = true),
+    AimiAdvisorDeepSeekKey("aimi_advisor_deepseek_key", "", title = KeysStrings.pref_title_aimi_advisor_deepseek_key, isPassword = true),
+    AimiAdvisorClaudeKey("aimi_advisor_claude_key", "", title = KeysStrings.pref_title_aimi_advisor_claude_key, isPassword = true),
+    AimiAdvisorClaudeModel(
+        key = "aimi_advisor_claude_model", defaultValue = "claude-sonnet-5", title = KeysStrings.pref_title_aimi_advisor_claude_model, preferenceType = PreferenceType.LIST,
+        entriesLiterals = mapOf("claude-sonnet-5" to "Claude Sonnet 5", "claude-fable-5-1" to "Claude Fable 5.1", "claude-opus-5-5" to "Claude Opus 5.5", "claude-haiku-4-5" to "Claude Haiku 4.5")
+    ),
     ;
 
     override val entries: Map<String, TextRef> =

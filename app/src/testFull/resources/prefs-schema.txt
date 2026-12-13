@@ -80,6 +80,12 @@ activity_ratio|DoubleKey|true
 activity_scale_factor|DoubleKey|true
 actual_basal_profile|MedtrumStringNonKey|true
 age|StringKey|true
+aimi_advisor_claude_key|StringKey|true
+aimi_advisor_claude_model|StringKey|true
+aimi_advisor_deepseek_key|StringKey|true
+aimi_advisor_gemini_key|StringKey|true
+aimi_advisor_openai_key|StringKey|true
+aimi_advisor_provider|StringKey|true
 alarm_setting|MedtrumStringKey|true
 alert_override_dnd|BooleanKey|true
 allow_hardware_pump|BooleanNonKey|true

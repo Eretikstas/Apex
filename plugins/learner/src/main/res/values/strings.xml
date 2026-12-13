@@ -252,4 +252,7 @@
     <string name="learner_our_off">off</string>
     <string name="learner_our_rule">All switches we added, in one place. The AIMI basal and peak / DIA learners are switched below on this screen.</string>
     <string name="learner_our_open">Open our settings</string>
+    <string name="learner_our_ai">AI (AIMI)</string>
+    <string name="learner_ai_rule">AIMI tools that use an AI service: the provider and your key are in Our settings → AI. Without a key or internet they do nothing; the loop works as before. The photo and your text go to the provider you chose.</string>
+    <string name="learner_ai_meal_photo">Meal photo: carbs from a picture</string>
 </resources>

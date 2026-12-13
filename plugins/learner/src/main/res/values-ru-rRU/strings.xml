@@ -252,4 +252,7 @@
     <string name="learner_our_off">выкл</string>
     <string name="learner_our_rule">Все наши переключатели в одном месте. Учеников базала AIMI и пика/DIA включают ниже на этом экране.</string>
     <string name="learner_our_open">Открыть наши настройки</string>
+    <string name="learner_our_ai">Нейросети (AIMI)</string>
+    <string name="learner_ai_rule">Инструменты AIMI с нейросетью: выбор нейросети и твой ключ — в «Наших настройках» → «Нейросети». Без ключа или интернета они молчат, цикл работает как раньше. Фото и твой текст уходят в выбранную нейросеть.</string>
+    <string name="learner_ai_meal_photo">Фото еды: углеводы по снимку</string>
 </resources>

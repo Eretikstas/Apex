@@ -36,6 +36,9 @@ import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.navigation.LocalPluginNavigationRequest
 import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.ToolbarConfig
+import app.aaps.plugins.learner.ai.advisor.meal.toAimiImage
+import app.aaps.plugins.learner.ai.advisor.meal.ui.AimiMealAdvisorScreen
+import app.aaps.plugins.learner.ai.advisor.meal.ui.MealAdvisorCameraCapture
 import app.aaps.plugins.learner.AuditVerdict
 import app.aaps.plugins.learner.BasalChange
 import app.aaps.plugins.learner.Confidence
@@ -89,6 +92,26 @@ class LearnerComposeContent(private val plugin: LearnerPlugin) : ComposablePlugi
 
 @Composable
 private fun LearnerScreen(plugin: LearnerPlugin) {
+    var page by remember { mutableStateOf(LearnerPage.MAIN) }
+    if (page == LearnerPage.MEAL) {
+        AimiMealAdvisorScreen(
+            preferences = plugin.preferences,
+            persistenceLayer = plugin.persistenceLayer,
+            profileFunction = plugin.profileFunction,
+            aapsLogger = plugin.aapsLogger,
+            cameraCapture = { onCaptured, onError, onCancel ->
+                MealAdvisorCameraCapture(
+                    aapsLogger = plugin.aapsLogger,
+                    onCaptured = { bitmap -> onCaptured(bitmap.toAimiImage()) },
+                    onError = onError,
+                    onCancel = onCancel,
+                )
+            },
+            analyzeImage = plugin.foodRecognition::estimateCarbsFromImage,
+            onBack = { page = LearnerPage.MAIN },
+        )
+        return
+    }
     val status by plugin.status.collectAsStateWithLifecycle()
     val aimi by plugin.aimiBasal.status.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
@@ -110,9 +133,13 @@ private fun LearnerScreen(plugin: LearnerPlugin) {
         onRefusePct = plugin::refusePct,
         onAcceptCr = plugin::acceptCr,
         onRefuseCr = plugin::refuseCr,
-        onTransferHours = plugin::transferHours
+        onTransferHours = plugin::transferHours,
+        onMealPhoto = { page = LearnerPage.MEAL }
     )
 }
+
+/** The pages of the learner screen: the main list, and the AIMI tools opened from it. */
+private enum class LearnerPage { MAIN, MEAL }
 
 /** The screen itself, from the status only, so it can also be drawn in a test. */
 @Composable
@@ -131,7 +158,8 @@ internal fun LearnerScreenContent(
     onUndo: (JournalEntry) -> Unit = {},
     onAcceptCr: () -> Unit = {},
     onRefuseCr: () -> Unit = {},
-    onTransferHours: () -> Unit = {}
+    onTransferHours: () -> Unit = {},
+    onMealPhoto: () -> Unit = {}
 ) {
     val dateUtil = LocalDateUtil.current
     var confirm by remember { mutableStateOf(false) }
@@ -182,6 +210,7 @@ internal fun LearnerScreenContent(
         } ?: Text(stringResource(R.string.learner_no_proposal), style = MaterialTheme.typography.bodyMedium)
 
         OurSettingsSection(status)
+        AiSection(onMealPhoto)
         LearnedSection(status, aimi)
         PctSection(status, onAcceptPct, onRefusePct)
         CrSection(status, onAcceptCr, onRefuseCr)
@@ -244,6 +273,18 @@ private fun OurSettingsSection(status: Status) {
             OutlinedButton(onClick = { navigate(NavigationRequest.PluginPreferences(LearnerPlugin::class.simpleName.orEmpty())) }) {
                 Text(stringResource(R.string.learner_our_open))
             }
+        }
+    }
+}
+
+/** The AIMI AI tools (our port): the meal photo. The provider and key are in "Our settings" → AI. */
+@Composable
+private fun AiSection(onMealPhoto: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_our_ai), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.learner_ai_rule), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = onMealPhoto) { Text(stringResource(R.string.learner_ai_meal_photo)) }
         }
     }
 }

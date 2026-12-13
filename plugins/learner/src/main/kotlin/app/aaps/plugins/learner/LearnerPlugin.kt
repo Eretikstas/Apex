@@ -15,12 +15,17 @@ import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginBaseWithPreferences
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.plugins.learner.ai.advisor.meal.FoodRecognitionService
+import app.aaps.plugins.learner.ai.llm.gemini.GeminiModelResolver
+import app.aaps.plugins.learner.ai.utils.AimiHttp
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.LongNonKey
+import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -71,12 +76,16 @@ class LearnerPlugin(
     notificationManager: NotificationManager,
     private val prefs: Preferences,
     private val history: LearnerHistory,
-    private val profileFunction: ProfileFunction,
+    val profileFunction: ProfileFunction,
     private val profileRepository: ProfileRepository,
     private val dateUtil: DateUtil,
     private val loopNotes: LoopNotes,
     /** The live AIMI basal learner (off unless the user turns it on). */
     val aimiBasal: AimiBasalRunner,
+    /** For the AIMI meal photo (our port of the AIMI meal advisor). */
+    val persistenceLayer: PersistenceLayer,
+    private val geminiModelResolver: GeminiModelResolver,
+    private val aimiHttp: AimiHttp,
 ) : PluginBaseWithPreferences(
     PluginDescription()
         .mainType(PluginType.GENERAL)
@@ -115,6 +124,18 @@ class LearnerPlugin(
                 items = listOf(BooleanKey.ApsAutoIsfDynamicCr, BooleanKey.ApsAutoIsfDynamicCrStronger)
             ),
             PreferenceSubScreenDef(
+                key = "learner_our_ai",
+                titleResId = R.string.learner_our_ai,
+                items = listOf(
+                    StringKey.AimiAdvisorProvider,
+                    StringKey.AimiAdvisorOpenAIKey,
+                    StringKey.AimiAdvisorGeminiKey,
+                    StringKey.AimiAdvisorDeepSeekKey,
+                    StringKey.AimiAdvisorClaudeKey,
+                    StringKey.AimiAdvisorClaudeModel,
+                )
+            ),
+            PreferenceSubScreenDef(
                 key = "learner_our_night_growth",
                 title = KeysStrings.pref_title_autoisf_night_growth,
                 items = listOf(
@@ -128,6 +149,9 @@ class LearnerPlugin(
         ),
         icon = IcStats
     )
+
+    /** The AIMI meal photo: the AI provider and key from the settings above (`StringKey.AimiAdvisorProvider`). */
+    val foodRecognition: FoodRecognitionService by lazy { FoodRecognitionService(geminiModelResolver, prefs, aapsLogger, aimiHttp) }
 
     /** One of our switches and whether it is on, for the overview card of the learner screen. */
     data class OurSwitch(val name: Int, val on: Boolean)

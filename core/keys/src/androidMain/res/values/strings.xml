@@ -476,4 +476,10 @@
     <string name="pref_title_autoisf_night_growth_start">Night growth: night starts (hour)</string>
     <string name="pref_title_autoisf_night_growth_end">Night growth: night ends (hour)</string>
     <string name="pref_title_autoisf_night_growth_max_iob_extra">Night growth: extra max IOB per 30 min</string>
+    <string name="pref_title_aimi_advisor_provider">AI provider</string>
+    <string name="pref_title_aimi_advisor_openai_key">OpenAI API key</string>
+    <string name="pref_title_aimi_advisor_gemini_key">Gemini API key</string>
+    <string name="pref_title_aimi_advisor_deepseek_key">DeepSeek API key</string>
+    <string name="pref_title_aimi_advisor_claude_key">Claude API key</string>
+    <string name="pref_title_aimi_advisor_claude_model">Claude model</string>
 </resources>

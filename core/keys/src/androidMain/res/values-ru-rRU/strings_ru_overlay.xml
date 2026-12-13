@@ -87,4 +87,10 @@
     <string name="pref_title_autoisf_night_growth_start">Ночной рост: начало ночи (час)</string>
     <string name="pref_title_autoisf_night_growth_end">Ночной рост: конец ночи (час)</string>
     <string name="pref_title_autoisf_night_growth_max_iob_extra">Ночной рост: доп. максимум IOB за 30 мин</string>
+    <string name="pref_title_aimi_advisor_provider">Нейросеть</string>
+    <string name="pref_title_aimi_advisor_openai_key">Ключ OpenAI</string>
+    <string name="pref_title_aimi_advisor_gemini_key">Ключ Gemini</string>
+    <string name="pref_title_aimi_advisor_deepseek_key">Ключ DeepSeek</string>
+    <string name="pref_title_aimi_advisor_claude_key">Ключ Claude</string>
+    <string name="pref_title_aimi_advisor_claude_model">Модель Claude</string>
 </resources>

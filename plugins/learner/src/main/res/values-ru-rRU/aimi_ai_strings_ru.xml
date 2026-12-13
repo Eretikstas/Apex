@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Our Russian overlay for the AIMI AI tools (docs/OUR_CHANGES.md). -->
+<resources>
+    <string name="aimi_meal_advisor_analyze_button">Сфотографировать еду</string>
+    <string name="aimi_meal_advisor_analyze_error_prefix">Не удалось разобрать фото: %1$s</string>
+    <string name="aimi_meal_advisor_analyzing_button">Нейросеть думает…</string>
+    <string name="aimi_meal_advisor_camera_error_message">Ошибка камеры (код %1$d). Попробуй ещё раз.</string>
+    <string name="aimi_meal_advisor_camera_not_ready_message">Камера сейчас недоступна. Попробуй ещё раз.</string>
+    <string name="aimi_meal_advisor_camera_permission_denied_message">Нет доступа к камере. Разреши камеру в настройках телефона.</string>
+    <string name="aimi_meal_advisor_capture_button">Снять</string>
+    <string name="aimi_meal_advisor_carbs_field_label">Углеводы (г)</string>
+    <string name="aimi_meal_advisor_confidence_high">Уверенность высокая</string>
+    <string name="aimi_meal_advisor_confidence_low">Уверенность низкая</string>
+    <string name="aimi_meal_advisor_confidence_medium">Уверенность средняя</string>
+    <string name="aimi_meal_advisor_confirm_button">Записать %1$d г углеводов (по профилю это %2$.1f ед; болюс не ставится, дальше решает цикл)</string>
+    <string name="aimi_meal_advisor_confirm_error_prefix">Не удалось записать углеводы: %1$s</string>
+    <string name="aimi_meal_advisor_confirmed_message">Углеводы записаны.</string>
+    <string name="aimi_meal_advisor_description_hint">Подсказка для нейросети, например: макароны из твёрдых сортов, 2 куска хлеба</string>
+    <string name="aimi_meal_advisor_identified_items_title">Что нашла нейросеть</string>
+    <string name="aimi_meal_advisor_intro">Сфотографируй еду. Нейросеть оценит углеводы и белок, ты проверишь число и только потом запишешь.</string>
+    <string name="aimi_meal_advisor_macro_summary">Белок: %1$.0f г | Жир: %2$.0f г | БЖЕ: %3$s</string>
+    <string name="aimi_meal_advisor_photo_content_description">Фото еды</string>
+    <string name="aimi_meal_advisor_photo_placeholder">Фото ещё нет. Нажми «Сфотографировать еду».</string>
+    <string name="aimi_meal_advisor_provider_label">Нейросеть</string>
+    <string name="aimi_meal_advisor_reasoning_prefix">Почему: %1$s</string>
+    <string name="aimi_meal_advisor_risk_high">Могут быть скрытые углеводы</string>
+    <string name="aimi_meal_advisor_risk_high_and_manual">Высокий риск, проверь сам</string>
+    <string name="aimi_meal_advisor_risk_manual">Лучше проверить самому</string>
+    <string name="aimi_meal_advisor_risk_notes_default">Проверь оценку перед записью.</string>
+    <string name="aimi_meal_advisor_title">Фото еды (AIMI)</string>
+</resources>
