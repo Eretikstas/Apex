@@ -1,3 +1,9 @@
+### 2026-12-13 — Offline synthetic signal parity and paired attribution
+
+- [Report](results/signal-parity-689aa356.md), [fixture](results/parity-689aa356.txt), [reproduction](tools/parity/README.md). Local JVM only against 689aa356 and replay 38952799. Two identical runs (SHA-256 3a5078de89b151499e0139430a356905e9f77be8d06f4a7a5840f78433e15ed5), 41 Python tests passed. No Android run or change to replay, app or therapy.
+- After aligning input signals and duration history, 0 sensitivity and 7,943 command differences in 117,504 comparisons. Substituting one short-temp calculation in an isolated copy removed these differences. Review separately before any port.
+- Commands-only single-candidate model misclassified 11/448 paired changes. With pair rivals, 49/64 single changes recognized, 15 withheld, no false selections in 448 pairs or 16 context controls. Only 2/16 recognized on fixed profile. Matched synthetic inputs do not establish clinical causality. Test unmatched histories and omitted confounders separately.
+
 ### 2026-12-13 — Same-tick rounding, signal source and prospective identification
 
 - Kotlin [e3122541](https://github.com/Eretikstas/Apex/commit/e31225417c60a25e45e9b806ca38592f7f9fd276) exceeded the JVM method limit. [First dispatch](results/dispatch-ecaa6cf2.md) ran no simulations. Extracted setup in [5f2d02dc](https://github.com/Eretikstas/Apex/commit/5f2d02dceb3d24e2ef0a345e3651948586172b36), [green compile](results/compile-5f2d02dc.md), unchanged batch [7f5be45d](results/dispatch-7f5be45d.md). [Scorers frozen at 8be49c61](https://github.com/Eretikstas/Apex/commit/8be49c6138ce07c63de59bb361c449d53e523c32).
