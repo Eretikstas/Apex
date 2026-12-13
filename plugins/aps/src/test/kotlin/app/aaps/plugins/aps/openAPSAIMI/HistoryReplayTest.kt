@@ -934,7 +934,113 @@ class HistoryReplayTest {
         }
     }
 
-    private class SituationAudit(private val episodes: Boolean = false) {
+    // Diagnostic only. Neither commands nor WTRACE candidates ever read from the companion audit.
+    private class RoundingAudit {
+        private val roundedAudit = WeightTraceAudit(0L)
+        private val follow = SituationAudit(episodes = true, followOnly = true)
+        private val counts = sortedMapOf<String, Int>()
+        private fun add(key: String, n: Int = 1) { counts[key] = (counts[key] ?: 0) + n }
+        fun count(key: String) = counts[key] ?: 0
+
+        fun compare(
+            weights: AisfWeights, baseIsf: Double, base: ProbeDecision, raw: Map<ProbeChange, Int>,
+            sensitivity: (AisfWeights) -> Double, decision: (Double) -> ProbeDecision, eligible: Set<WeightProbe>,
+            shadow: (AisfWeights) -> Double, mismatch: Boolean
+        ): Boolean {
+            add("checked")
+            val group = if (mismatch) "blocked" else "accepted"
+            fun result(reason: String): Boolean {
+                add("$group-$reason")
+                return mismatch && reason == "exact"
+            }
+            // Do not attribute engine nondeterminism, invalid numbers or a different input to rounding.
+            val cache = mutableMapOf<Double, ProbeDecision>()
+            fun command(value: Double) = cache.getOrPut(value) { decision(value) }
+            fun rounded(value: Double): Double {
+                check(value.isFinite() && value > 0.0)
+                return Math.round(value * 10.0) / 10.0
+            }
+            var identical = true
+            val inputs = mutableMapOf(weights to rounded(baseIsf))
+            val normalized = try {
+                base.requireSameAs(command(baseIsf))
+                val ref = inputs.getValue(weights)
+                check(ref.isFinite() && ref > 0)
+                roundedAudit.probe(weights, ref, command(ref), { trial ->
+                    rounded(sensitivity(trial)).also { inputs[trial] = it }
+                }, ::command, eligible, { trial ->
+                    val other = shadow(trial)
+                    if (inputs.getValue(trial) != other) identical = false
+                    other
+                })
+            } catch (_: WeightModelMismatch) {
+                return result("different")
+            }
+            if (!identical) return result("commandsOnly")
+            if (normalized != raw) return result("effectChanged")
+            return result("exact")
+        }
+
+        fun observe(frame: WeightFrame, context: DecisionContext, strict: SituationAudit, equivalent: Boolean) {
+            val before = strict.total("stop-shadow-command-mismatch")
+            strict.observe(frame, context)
+            val lost = strict.total("stop-shadow-command-mismatch") - before
+            if (equivalent) {
+                check(frame.blocked == "shadow-command-mismatch" && frame.effects.isEmpty())
+                add("exactStops", lost)
+            } else add("otherStops", lost)
+            follow.observe(frame, context, equivalent)
+        }
+
+        fun report(strict: SituationAudit) {
+            check(count("exactStops") + count("otherStops") == strict.total("stop-shadow-command-mismatch"))
+            check(follow.total("started") == strict.total("started"))
+            check(follow.eventsFor("total") == strict.eventsFor("total"))
+            check(follow.eventsFor("uncovered") <= strict.eventsFor("uncovered"))
+            println("AIMI audit WROUND v1 " + counts.entries.joinToString(" ") { "${it.key}=${it.value}" })
+            follow.report()
+        }
+    }
+
+    @Test
+    fun `rounding audit keeps the strict veto and forbids new starts on mismatches`() {
+        val w = AisfWeights(min = 0.65)
+        val audit = RoundingAudit()
+        val key = WeightProbe.PP
+        val up = ProbeChange(key, true)
+        fun command(x: Double) = ProbeDecision(if (x > 100.0) 0.025 else 0.0, 0.1)
+        fun run(raw: Map<ProbeChange, Int>, shadow: (AisfWeights) -> Double) =
+            audit.compare(w, 100.04, command(100.04), raw, { 100.04 }, ::command, setOf(key), shadow, true)
+        assertEquals(true, run(emptyMap()) { 100.0 })
+        assertEquals(false, run(mapOf(up to 1)) { 100.0 })
+        assertEquals(false, run(emptyMap()) { if (it.pp > w.pp) 99.9 else 100.0 })
+        assertEquals(false, run(emptyMap()) { if (it.pp < w.pp) 101.0 else 100.0 })
+        assertEquals(false, run(emptyMap()) { Double.NaN })
+        assertEquals(1, audit.count("blocked-exact"))
+        assertEquals(1, audit.count("blocked-commandsOnly"))
+        assertEquals(1, audit.count("blocked-effectChanged"))
+        assertEquals(2, audit.count("blocked-different"))
+        val ctx = DecisionContext(0.5, 0.01, 0.0, 0.0, 0.0, 0.0, 0L, false, false, true,
+            false, false, false, false, false, false, 100.0)
+        for (intervention in listOf(false, true)) {
+            val strict = SituationAudit(true)
+            val follow = SituationAudit(true, true)
+            for (i in 0..12) {
+                val frame = WeightFrame(i * 300_000L, if (i == 12) 65.0 else 105.0, listOf(100.0),
+                    if (i == 5) "shadow-command-mismatch" else null, if (i == 0) mapOf(up to 1) else emptyMap())
+                val step = ctx.copy(newMeal = intervention && i == 7)
+                strict.observe(frame, step)
+                follow.observe(frame, step, i == 5)
+            }
+            assertEquals(1, strict.total("stop-shadow-command-mismatch"))
+            assertEquals(0, strict.total("complete"))
+            assertEquals(1, follow.total("started"))
+            assertEquals(if (intervention) 0 else 1, follow.total("context-hit"))
+            assertEquals(if (intervention) 1 else 0, follow.eventsFor("uncovered"))
+        }
+    }
+
+    private class SituationAudit(private val episodes: Boolean = false, private val followOnly: Boolean = false) {
         private data class Window(
             val time: Long, val profile: List<Double>, val key: String, val lowRisk: Boolean,
             val trendRisk: Boolean, var low: Boolean = false
@@ -1009,7 +1115,8 @@ class HistoryReplayTest {
             }
         }
 
-        fun observe(frame: WeightFrame, context: DecisionContext) {
+        fun observe(frame: WeightFrame, context: DecisionContext, equivalent: Boolean = false) {
+            require(!equivalent || (followOnly && frame.blocked == "shadow-command-mismatch" && frame.effects.isEmpty()))
             val gap = previous?.let { frame.time - it != 300_000L } == true
             previous = frame.time
             val bg = frame.bg
@@ -1027,6 +1134,7 @@ class HistoryReplayTest {
                     window.profile != frame.profile -> "profile"
                     invalid == "rescue" && frame.treatmentAfterNewLow && frame.blocked == null &&
                         bg != null && bg < 70 && !context.newMeal && !context.correction -> null
+                    equivalent && invalid == "shadow-command-mismatch" -> null
                     else -> invalid
                 }
                 if (reason == null) {
@@ -1072,7 +1180,17 @@ class HistoryReplayTest {
             }
             if (episodes) {
                 check(eventsFor("total") == eventsFor("uncovered") + events.filterKeys { it.endsWith("-count") }.values.sum())
-                println("AIMI audit WEVENT v1 " + (events + ("total" to eventsFor("total"))).entries.joinToString(" ") { "${it.key}=${it.value}" })
+                val tag = if (followOnly) "WFOLLOW" else "WEVENT"
+                println("AIMI audit $tag v1 " + (events + ("total" to eventsFor("total"))).entries.joinToString(" ") { "${it.key}=${it.value}" })
+            }
+            if (followOnly) {
+                println("AIMI audit WFOLLOW totals " + totals.entries.joinToString(" ") { "${it.key}=${it.value}" })
+                for ((key, rows) in outcomes.entries.groupBy { it.key.substringBefore(' ') }) {
+                    val sums = sortedMapOf<String, Int>()
+                    for ((_, values) in rows) for ((field, n) in values) sums[field] = (sums[field] ?: 0) + n
+                    println("AIMI audit WFOLLOW group $key " + sums.entries.joinToString(" ") { "${it.key}=${it.value}" })
+                }
+                return
             }
             println("AIMI audit WCONTEXT totals " + totals.entries.joinToString(" ") { "${it.key}=${it.value}" })
             for ((key, values) in outcomes) {
@@ -1285,7 +1403,8 @@ class HistoryReplayTest {
         treatmentAfterNewLow: Boolean, unexplainedRise: Boolean, basalSchedule: List<Double>,
         sensitivity: (AisfWeights, () -> Unit) -> Double, decide: (Double) -> RT,
         shadow: ((AisfWeights) -> Double)? = null,
-        observeContext: ((WeightFrame) -> Unit)? = null
+        rounding: RoundingAudit? = null,
+        observeContext: ((WeightFrame, Boolean) -> Unit)? = null
     ) {
         val time = row.getLong("t")
         val settings = tick.getJSONObject("prof")
@@ -1311,6 +1430,7 @@ class HistoryReplayTest {
         }
         var effects = emptyMap<ProbeChange, Int>()
         var uncheckedEffects: Map<ProbeChange, Int>? = null
+        var equivalent = false
         if (blocked == null && !treatmentAfterNewLow && base != null && baseIsf != null && temp != null) {
             var legacyBrake = false
             val sameIsf = sensitivity(weights) { legacyBrake = true }
@@ -1335,10 +1455,15 @@ class HistoryReplayTest {
                     blocked = "shadow-command-mismatch"
                     uncheckedEffects = audit.beforeShadow?.probe(weights, baseIsf, baseCommand, probeSensitivity, probeCommand, eligible)
                 }
+                if (rounding != null) {
+                    val raw = if (blocked == null) effects else requireNotNull(uncheckedEffects)
+                    equivalent = rounding.compare(weights, baseIsf, baseCommand, raw, probeSensitivity,
+                        probeCommand, eligible, requireNotNull(shadow), blocked != null)
+                }
             }
         }
         val frame = WeightFrame(time, bg, profile, blocked, effects, treatmentAfterNewLow)
-        observeContext?.invoke(frame)
+        observeContext?.invoke(frame, equivalent)
         audit.observe(frame, uncheckedEffects?.let { frame.copy(blocked = null, effects = it) })
     }
 
@@ -2428,6 +2553,10 @@ class HistoryReplayTest {
         require(!weightShadow || traceEnabled) { "WSHADOW needs WTRACE" }
         val weightTrace = if (traceEnabled) WeightTraceAudit(t0, if (weightShadow) WeightTraceAudit(t0) else null) else null
         require("WEVENT" !in replayTokens || "WCONTEXT" in replayTokens)
+        val rounding = if ("WROUND" in replayTokens) {
+            require("WEVENT" in replayTokens && "WPAIR" in replayTokens)
+            RoundingAudit()
+        } else null
         val situationAudit = if ("WCONTEXT" in replayTokens) {
             require(weightShadow) { "WCONTEXT requires WTRACE and WSHADOW" }
             SituationAudit("WEVENT" in replayTokens)
@@ -3157,8 +3286,9 @@ class HistoryReplayTest {
                     if (weightShadow) { weights ->
                         autoIsf321Sens(winV, winT, t, tick, weights = weights, appSignal = gs)
                     } else null,
+                    rounding = rounding,
                     observeContext = situationAudit?.let { monitor ->
-                        { frame ->
+                        { frame, equivalent ->
                             val insulin = chained.iobArray.first()
                             val context = DecisionContext(
                                 iob = insulin.iob, activity = insulin.activity, cob = tick.getDouble("cob"),
@@ -3173,7 +3303,8 @@ class HistoryReplayTest {
                                     frame.blocked == "noise",
                                 profileIsf = tick.getJSONObject("prof").getDouble("isf")
                             )
-                            monitor.observe(frame, context)
+                            if (rounding != null) rounding.observe(frame, context, monitor, equivalent)
+                            else monitor.observe(frame, context)
                         }
                     })
             } catch (ex: Exception) {
@@ -3763,6 +3894,7 @@ class HistoryReplayTest {
         parabolaExperiment.report(out, t0, days, failed)
         weightTrace?.report()
         situationAudit?.report()
+        rounding?.report(requireNotNull(situationAudit))
         weightPair?.report(out, t0 + days / 2 * 86_400_000L)
         // RGSHADOW runs only after the completed synthetic replay. It reads rows without mutating them.
         if (replayTokens.contains("RGSHADOW")) {
