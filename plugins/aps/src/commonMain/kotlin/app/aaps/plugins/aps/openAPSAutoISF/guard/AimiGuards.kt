@@ -46,6 +46,8 @@ object AimiGuards {
     /** Strong rise exit (AIMI `PostHypoAggressiveRiseExit`). */
     const val EXIT_TARGET_MARGIN_MGDL = 30.0
     const val EXIT_DELTA_MGDL = 15.0
+    const val MEAL_EXIT_DELTA_MGDL = 9.0
+    const val MEAL_EXIT_BG_MGDL = 162.0
 
     /** Prediction cap (AIMI `PostHypoProjectionCap`): target + 30 + 15 mg/dL, and a rise budget of 25..60 mg/dL. */
     const val CAP_TARGET_MARGIN_MGDL = 45.0
@@ -62,8 +64,22 @@ object AimiGuards {
         }
         if (reason == CalmReason.NONE) return reason
         if (strongRise(bg, targetBg, delta)) return CalmReason.NONE
+        if (reason == CalmReason.AFTER_MEAL && mealRise(bg, targetBg, delta)) return CalmReason.NONE
         return reason
     }
+
+    /**
+     * The softer exit, only for the calm after a meal (user 13.12): glucose [EXIT_TARGET_MARGIN_MGDL] over the target and
+     * rising more than [MEAL_EXIT_DELTA_MGDL] (0.5 mmol/L) in 5 minutes, or glucose [MEAL_EXIT_BG_MGDL] (9.0 mmol/L) or
+     * more and rising at all. The calm after a low keeps only the strong exit. On 60 days of history this ended the
+     * meal calm earlier or at all after 20 of 84 meals of 15 g or more; 6 of them went under 3.9 later in reality
+     * (all meals: 38 of 84).
+     */
+    fun mealRise(bg: Double, targetBg: Double, delta: Double): Boolean =
+        bg.isFinite() && targetBg > 0.0 && delta.isFinite() && (
+            (bg >= targetBg + EXIT_TARGET_MARGIN_MGDL && delta > MEAL_EXIT_DELTA_MGDL) ||
+                (bg >= MEAL_EXIT_BG_MGDL && delta > 0.0)
+            )
 
     fun strongRise(bg: Double, targetBg: Double, delta: Double): Boolean =
         bg.isFinite() && targetBg > 0.0 && delta.isFinite() &&

@@ -46,6 +46,21 @@ class AimiGuardsTest {
     }
 
     @Test
+    fun mealCalmEndsOnASofterRise() {
+        val meal = AutoIsfGuardInput(afterMealOn = true, minutesSinceMeal = 20)
+        // target + 30 and more than 0.5 mmol/L (9 mg/dL) in 5 min
+        assertEquals(CalmReason.NONE, AimiGuards.calm(meal, 130.0, target, 10.0))
+        assertEquals(CalmReason.AFTER_MEAL, AimiGuards.calm(meal, 130.0, target, 9.0))
+        // 9.0 mmol/L or more and rising at all (the case of 13.12: 9.3 and +0.6)
+        assertEquals(CalmReason.NONE, AimiGuards.calm(meal, 168.0, target, 1.0))
+        assertEquals(CalmReason.AFTER_MEAL, AimiGuards.calm(meal, 168.0, target, 0.0))
+        assertEquals(CalmReason.AFTER_MEAL, AimiGuards.calm(meal, 160.0, target, 5.0))
+        // the calm after a low keeps only the strong exit
+        val low = AutoIsfGuardInput(afterLowOn = true, minutesSinceLow = 20)
+        assertEquals(CalmReason.AFTER_LOW, AimiGuards.calm(low, 168.0, target, 10.0))
+    }
+
+    @Test
     fun predictionIsCapped() {
         // glucose 90, small rise: ceiling = min(90 + 25, 100 + 45) = 115
         assertEquals(115.0, AimiGuards.capPrediction(250.0, 90.0, target, 1.0))

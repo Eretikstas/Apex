@@ -77,7 +77,7 @@
     <string name="pref_title_autoisf_calm_after_low">Покой после гипо (AIMI)</string>
     <string name="pref_summary_autoisf_calm_after_low">45 мин после глюкозы ниже 3,9 ммоль/л: без SMB, коэффициенты AutoISF не усиливают ISF, прогноз для временного базала ограничен. Кончается раньше при сильном росте (цель + 1,7 ммоль/л и больше 0,8 за 5 мин). Только меньше инсулина.</string>
     <string name="pref_title_autoisf_calm_after_meal">Покой после еды (от 15 г)</string>
-    <string name="pref_summary_autoisf_calm_after_meal">После ввода углеводов от 15 г: те же правила, что после гипо, на заданное ниже число минут. Углеводы на гипо меньше 15 г его не включают. Только меньше инсулина.</string>
+    <string name="pref_summary_autoisf_calm_after_meal">После ввода углеводов от 15 г: те же правила, что после гипо, на заданное ниже число минут. Углеводы на гипо меньше 15 г его не включают. Заканчивается раньше, если глюкоза выше цели на 1,7 и растёт больше 0,5 за 5 мин, или если она 9,0 и выше и растёт. Только меньше инсулина.</string>
     <string name="pref_title_autoisf_calm_after_meal_minutes">Покой после еды: минут</string>
     <string name="pref_title_autoisf_stacking_brake">Тормоз накопления IOB (AIMI)</string>
     <string name="pref_summary_autoisf_stacking_brake">Много инсулина в организме, глюкоза уже не растёт, прогноз вниз: SMB x0,32, не больше 0,38 ед. Еду, на которой глюкоза ещё растёт, не трогает. Только меньше инсулина.</string>
