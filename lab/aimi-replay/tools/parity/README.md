@@ -167,3 +167,45 @@ a decision even if commands would distinguish it. The generator verifies
 that the seeded label survived for every prefix but does not insert it.
 The two diagnostic projections use exactly the same survivor sets. Do not
 reuse five-minute control counts as three-minute validation.
+
+## Common one-to-five-minute assay
+
+Use the same pinned snapshots, working directory and environment as above.
+The optional JVM arguments are distinct integer cadences, e.g. 3 to run
+just that setting. For the complete grid run without arguments.
+
+```sh
+python3 -B tools/parity/cadence_build.py "$APP" > "$work/Cadence.kt"
+kotlinc "$work/Cadence.kt" -include-runtime -d "$work/cadence.jar"
+java -Duser.timezone=UTC -Xmx1g -jar "$work/cadence.jar" > "$work/cadence.txt"
+cat results/cadence-{5,3,4,2,1}-689aa356.txt | cmp - "$work/cadence.txt"
+python3 -B tools/parity/cadence_review.py results
+python3 -B tools/parity/cadence_switch.py results
+python3 -B -m unittest discover -s tools
+```
+
+All intervals use the same synthetic series 12–19. The interval controls
+filter updates, decision times, and the next-step projection. Sensor data,
+delta normalization, IOB projection spacing, target and SMB interval are
+unchanged. Filter warm-up starts at the first interval boundary at or after
+minute five. No dosing feedback or prior command is carried to the next tick.
+The fixture excludes the same clock slots and censored tails as before.
+
+The generator hoists the weight-independent replay curve fit out of the
+candidate loop. It omits standalone logging calls in the reference evaluator.
+Every retained tick compares all 129 alternatives with the instrument-free
+app engine and isolated replay. Cache keys are sensitivity values within
+one tick and fixed context only. A discrepancy terminates the run.
+Context-only disturbances affect only the test observation, never predictions.
+
+Each record stores interval, series, scenario and two 12-stream blocks.
+Block fields separated by colons are ticks, changed sensitivity ticks, changed
+projected commands, changed full commands, projected supporting streams,
+full supporting streams, and compatible labels (dot for none). Full commands
+include the raw duration and rate as well as both projected channels.
+Only support differs between the two diagnostic counts. Both use the full
+compatibility check including sensitivity. The mixed schedule diagnostic joins
+complete independent series, not consecutive decisions from a running loop.
+
+See [report](../../results/cadence-689aa356.md). All checks are offline and
+describe identification of known artificial changes, not therapy accuracy.
