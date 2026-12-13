@@ -1,0 +1,43 @@
+# Local changes on top of AIMI upstream
+
+This branch is AIMI upstream (`MTR93600/OpenApsAIMI`, branch `dev_OAPSAIMI`) plus the changes
+below. `BASE` holds the upstream commit we are built on. To take a new upstream version and keep
+all of this, run `tools/aimi-upstream/update.sh` (see the comment at the top of the script).
+
+After every update, check that each item below is still there. The tests named here fail if a
+change was lost in a merge, so run them first:
+
+```
+./gradlew --no-daemon :plugins:aps:testAndroidHostTest :ui:testAndroidHostTest
+```
+
+When you add a new local change, add a line here and, if you can, a test that guards it.
+
+## Pumps and app
+
+- Apex v4 pump driver (`pump/apex`) and the ATC3 driver (`pump/atc3`, `pump/atc3-emulator`).
+- Own package name, so the app installs next to the normal AAPS. Fixed debug signing key.
+- Russian overlay strings: `app/src/main/res/values-ru-rRU/strings_ru_overlay.xml`.
+- Short graph legend names that wrap to the next line.
+- `.github/workflows` are ours (`atc3-kmp-ci.yml` builds the APK). The update script keeps them.
+
+## AIMI behaviour
+
+- PAI never cuts ISF below 0.85 when glucose rises and IOB is badly timed (upstream: 0.60).
+  File: `effects/DecideBasalAimiTddPai.kt`. Guard: `ShellDecisionTraceTest` (PAI trace lines).
+- The SMB interval setting (`IntKey.ApsMaxSmbFrequency`) is the shortest pause between SMBs on
+  every path, also on a very fast rise. File: `safety/AimiHypoSmbSafety.kt` (`SmbIntervals.base`).
+  Guard: `AimiHypoSmbSafetyTest` ("no path is shorter than the user's SMB interval").
+- Switch to keep the target at or above the profile target.
+- One time "safe start" when the app is first started (`aimi_safe_start_v7_done`):
+  caps for SMB and prebolus, SMB interval at least 5 min, learning on. Basal is not touched.
+  File: `OpenAPSAIMIPlugin.applySafeStartOnce`.
+- A failed write of `AIMI_Decisions.jsonl` is shown in the console error log.
+  File: `DetermineBasalAIMI2.appendAimiDecisionsJsonlLine`.
+
+## Screens
+
+- Section "AIMI and learning" in the Manage sheet: `ui/.../manageSheet/ManageAimiTiles.kt`.
+  Guard: `ManageBottomSheetContentTest`.
+- Status pills wrap to the next line (`FlowRow`) in `AimiLearnedScreen` and
+  `AimiRuntimeHistoryCards`.
