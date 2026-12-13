@@ -4,6 +4,7 @@ import app.aaps.core.data.model.data.Block
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
+import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.aps.LoopNote
 import app.aaps.core.interfaces.aps.LoopNotes
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -20,6 +21,7 @@ import app.aaps.plugins.learner.ai.advisor.meal.FoodRecognitionService
 import app.aaps.plugins.learner.ai.llm.gemini.GeminiModelResolver
 import app.aaps.plugins.learner.ai.utils.AimiHttp
 import app.aaps.core.interfaces.profile.ProfileRepository
+import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
@@ -29,6 +31,7 @@ import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.objects.runningMode.RunningModeGuard
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.wizard.DynamicCr
 import app.aaps.core.keys.IntKey as PrefIntKey
@@ -92,6 +95,10 @@ class LearnerPlugin(
     private val aimiHttp: AimiHttp,
     /** Our port of the AIMI AI auditor, run on each AutoISF result (off unless the user turns it on). */
     private val auditorRunner: AutoIsfAuditorRunner,
+    /** For the split meal bolus (gives insulin, off by default). */
+    loop: Loop,
+    commandQueue: CommandQueue,
+    runningModeGuard: RunningModeGuard,
 ) : PluginBaseWithPreferences(
     PluginDescription()
         .mainType(PluginType.GENERAL)
@@ -235,6 +242,11 @@ class LearnerPlugin(
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
 
+    /** The split meal bolus (gives insulin, off by default, asks first). */
+    val split = SplitBolusRunner(
+        store, history, profileFunction, prefs, dateUtil, loopNotes, loop, commandQueue, runningModeGuard, notificationManager, rh, aapsLogger, scope
+    )
+
     /**
      * The AI auditor's last report and what AutoISF takes from it now (our port of the AIMI auditor). The factors are
      * shown as AutoISF reads them: only while the auditor is on and the answer is fresh.
@@ -289,6 +301,7 @@ class LearnerPlugin(
                 delay(AimiBasalRunner.TICK_MS)
             }
         }
+        split.start()
         auditorTicker?.cancel()
         auditorTicker = scope.launch {
             while (isActive) {
@@ -305,6 +318,7 @@ class LearnerPlugin(
         aimiTicker = null
         auditorTicker?.cancel()
         auditorTicker = null
+        split.stop()
         super.onStop()
     }
 

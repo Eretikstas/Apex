@@ -131,8 +131,31 @@ class LearnerHistory(
         return boluses to tbrs
     }
 
+    /**
+     * For the split bolus: the newest SMOOTHED glucose of the last 15 minutes (the value the loop uses) and its change
+     * over the last 15 minutes, both mg/dL, or nulls.
+     */
+    fun smoothedNow(now: Long): Pair<Double?, Double?> {
+        val v = iobCobCalculator.ads.getStatusDataCopy().orEmpty().filter { it.timestamp <= now }.sortedBy { it.timestamp }
+        val newest = v.lastOrNull()?.takeIf { now - it.timestamp <= 900_000L } ?: return Pair(null, null)
+        val old = v.lastOrNull { newest.timestamp - it.timestamp in 840_000L..1_080_000L }
+        return Pair(newest.recalculated, old?.let { newest.recalculated - it.recalculated })
+    }
+
+    /** Every bolus (SMB and by hand, no priming) from [from] to [now] as (time, units). */
+    suspend fun bolusesSince(from: Long, now: Long): List<Pair<Long, Double>> =
+        persistenceLayer.getBolusesFromTimeToTime(from, now, true).filter { it.type != BS.Type.PRIMING }.map { it.timestamp to it.amount }
+
+    /** True when a sensor value under 3.9 mmol/L lies in the last [minutes] minutes. */
+    suspend fun lowInLast(now: Long, minutes: Int): Boolean =
+        persistenceLayer.getBgReadingsDataFromTimeToTime(now - minutes * 60_000L, now, true).any { it.value in 1.0..<LOW_MGDL }
+
+    /** The bolus insulin still active now (no basal part, never below 0). */
+    suspend fun bolusIob(): Double = iobCobCalculator.calculateIobFromBolus().iob.coerceAtLeast(0.0)
+
     private companion object {
 
+        const val LOW_MGDL = 70.0
         const val HYPO_MAX_G = 12.0
         const val HYPO_BG_MGDL = 81.0
     }

@@ -265,4 +265,35 @@
     <string name="learner_ai_auditor_report">%1$s
 
 %2$s</string>
+    <string name="learner_split_title">Разделённый болюс на еду</string>
+    <string name="learner_split_rule" formatted="false">По умолчанию выключен. ДАЁТ ИНСУЛИН. Доза = углеводы / УК сейчас (как в калькуляторе болюса) минус ещё активный болюсный инсулин; урезанный базал (базальный IOB в минусе) никогда не прибавляется. Быстрая еда — всё сразу. Обычная — 60 % сразу. Медленная — 50 % сразу. Остаток проверяется каждую минуту с 20-й минуты и уходит, только когда сглаженная глюкоза 7,0 и выше и выросла на 0,5 за 15 мин. Никогда ниже 4,5, при падении, 45 мин после низкой, когда цикл прогнозирует ниже 5,0 и без свежего расчёта цикла. Любой другой болюс после еды (SMB и вручную) вычитается из остатка. Через 90 мин (медленная — 180) отменяется с уведомлением. Каждая доза идёт через очередь помпы со всеми ограничениями AAPS.</string>
+    <string name="learner_split_ask_on">Разделённый болюс САМ ДАЁТ ИНСУЛИН (остаток болюса на еду). Сначала тестовый телефон и стенд, до этого — никогда у ребёнка. Включить?</string>
+    <string name="learner_split_turn_on">Включить</string>
+    <string name="learner_split_carbs">Углеводы, г</string>
+    <string name="learner_split_type_fast">Быстрая</string>
+    <string name="learner_split_type_normal">Обычная</string>
+    <string name="learner_split_type_slow">Медленная</string>
+    <string name="learner_split_calc">Рассчитать</string>
+    <string name="learner_split_confirm">Углеводы %1$.0f г. Доза %2$.2f ед: сейчас %3$.2f ед, потом до %4$.2f ед, когда еда станет видна. Дать первую часть?</string>
+    <string name="learner_split_give">Дать первую часть</string>
+    <string name="learner_split_waiting">Еда в %1$s: дано %2$.2f ед, остаток до %3$.2f ед ждёт, когда еда станет видна.</string>
+    <string name="learner_split_cancel">Отменить остаток</string>
+    <string name="learner_split_cancelled">Остаток отменён, на эту еду больше ничего не уйдёт.</string>
+    <string name="learner_split_started">Дано %1$.2f ед; остаток (до %2$.2f ед) ждёт.</string>
+    <string name="learner_split_rest_given">Остаток %1$.2f ед дан (еда видна).</string>
+    <string name="learner_split_covered">Остаток не нужен: его покрыли SMB цикла или болюс вручную.</string>
+    <string name="learner_split_dropped">Разделённый болюс: еда не стала видна вовремя, остаток отменён.</string>
+    <string name="learner_split_failed">Разделённый болюс: не дан (%1$s).</string>
+    <string name="learner_split_no_profile">Нет работающего профиля: ничего не рассчитано.</string>
+    <string name="learner_split_note_first">Ученик: разделённый болюс, первая часть</string>
+    <string name="learner_split_note_rest">Ученик: разделённый болюс, остаток</string>
+    <string name="learner_why_split_wait">Ученик: остаток болюса на еду (до %1$.2f ед) ждёт, когда еда станет видна.</string>
+    <string name="learner_why_split_given">Ученик: остаток болюса на еду %1$.2f ед дан.</string>
+    <string name="learner_split_wait_early">Ждёт: первые 20 минут после еды.</string>
+    <string name="learner_split_wait_low">Ждёт: глюкоза ниже 4,5 или нет значения сенсора.</string>
+    <string name="learner_split_wait_falling">Ждёт: глюкоза падает.</string>
+    <string name="learner_split_wait_no_food">Ждёт: еда ещё не видна (нужно 7,0 и выше и рост 0,5 за 15 мин).</string>
+    <string name="learner_split_wait_after_low">Ждёт: за последние 45 минут была низкая глюкоза.</string>
+    <string name="learner_split_wait_no_loop">Ждёт: нет расчёта цикла за последние 15 минут.</string>
+    <string name="learner_split_wait_loop_low">Ждёт: цикл прогнозирует глюкозу ниже 5,0.</string>
 </resources>

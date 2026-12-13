@@ -11,6 +11,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
+import app.aaps.plugins.learner.SplitWait
+import app.aaps.plugins.learner.SplitBolusRunner
+import app.aaps.plugins.learner.MealType
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -114,6 +121,7 @@ private fun LearnerScreen(plugin: LearnerPlugin) {
     }
     val status by plugin.status.collectAsStateWithLifecycle()
     val aimi by plugin.aimiBasal.status.collectAsStateWithLifecycle()
+    val split by plugin.split.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         plugin.aimiBasal.refresh()
         plugin.refreshStatus()
@@ -135,7 +143,12 @@ private fun LearnerScreen(plugin: LearnerPlugin) {
         onRefuseCr = plugin::refuseCr,
         onTransferHours = plugin::transferHours,
         onMealPhoto = { page = LearnerPage.MEAL },
-        auditorReport = plugin::auditorReport
+        auditorReport = plugin::auditorReport,
+        split = split,
+        onSplitOn = plugin.split::setOn,
+        onSplitPreview = plugin.split::preview,
+        onSplitStart = plugin.split::startMeal,
+        onSplitCancel = plugin.split::cancel
     )
 }
 
@@ -161,7 +174,12 @@ internal fun LearnerScreenContent(
     onRefuseCr: () -> Unit = {},
     onTransferHours: () -> Unit = {},
     onMealPhoto: () -> Unit = {},
-    auditorReport: () -> String = { "" }
+    auditorReport: () -> String = { "" },
+    split: SplitBolusRunner.State = SplitBolusRunner.State(),
+    onSplitOn: (Boolean) -> Unit = {},
+    onSplitPreview: (Double, MealType) -> Unit = { _, _ -> },
+    onSplitStart: () -> Unit = {},
+    onSplitCancel: () -> Unit = {}
 ) {
     val dateUtil = LocalDateUtil.current
     var confirm by remember { mutableStateOf(false) }
@@ -212,6 +230,7 @@ internal fun LearnerScreenContent(
         } ?: Text(stringResource(R.string.learner_no_proposal), style = MaterialTheme.typography.bodyMedium)
 
         OurSettingsSection(status)
+        SplitSection(split, onSplitOn, onSplitPreview, onSplitStart, onSplitCancel)
         AiSection(onMealPhoto, auditorReport)
         LearnedSection(status, aimi)
         PctSection(status, onAcceptPct, onRefusePct)
@@ -880,4 +899,106 @@ private fun PctSection(status: Status, onAccept: () -> Unit, onRefuse: () -> Uni
             }
         }
     }
+}
+
+/**
+ * The split meal bolus (gives insulin): the switch asks first; carbs and the meal type; a calculated dose shown before
+ * anything is given; then "give the first part"; a waiting rest with why it waits and "cancel the rest".
+ */
+@Composable
+private fun SplitSection(
+    state: SplitBolusRunner.State,
+    onSwitch: (Boolean) -> Unit,
+    onPreview: (Double, MealType) -> Unit,
+    onStart: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val dateUtil = LocalDateUtil.current
+    var askOn by remember { mutableStateOf(false) }
+    var carbsText by remember { mutableStateOf("") }
+    var type by remember { mutableStateOf(MealType.NORMAL) }
+    var confirm by remember { mutableStateOf(false) }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(stringResource(R.string.learner_split_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Switch(checked = state.on, onCheckedChange = { on -> if (on) askOn = true else onSwitch(false) })
+            }
+            Text(stringResource(R.string.learner_split_rule), style = MaterialTheme.typography.bodySmall)
+            if (state.message.isNotEmpty()) Text(state.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            if (!state.on) return@Column
+            state.plan?.let { p ->
+                Text(
+                    stringResource(R.string.learner_split_waiting, dateUtil.timeString(p.madeAt), p.firstU, p.restU),
+                    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary
+                )
+                state.waitReason?.let { Text(stringResource(it.text()), style = MaterialTheme.typography.bodySmall) }
+                OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.learner_split_cancel)) }
+                return@Column
+            }
+            OutlinedTextField(
+                value = carbsText, onValueChange = { v -> carbsText = v.filter { it.isDigit() }.take(3) },
+                label = { Text(stringResource(R.string.learner_split_carbs)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+                MealType.entries.forEach { t ->
+                    FilterChip(
+                        selected = type == t, onClick = { type = t },
+                        label = {
+                            Text(
+                                stringResource(
+                                    when (t) {
+                                        MealType.FAST   -> R.string.learner_split_type_fast
+                                        MealType.NORMAL -> R.string.learner_split_type_normal
+                                        MealType.SLOW   -> R.string.learner_split_type_slow
+                                    }
+                                )
+                            )
+                        }
+                    )
+                }
+            }
+            val carbs = carbsText.toDoubleOrNull() ?: 0.0
+            Button(onClick = { onPreview(carbs, type); confirm = true }, enabled = carbs >= 5.0 && carbs <= 120.0 && !state.busy) {
+                Text(stringResource(R.string.learner_split_calc))
+            }
+            state.preview?.takeIf { confirm }?.let { p ->
+                AlertDialog(
+                    onDismissRequest = { confirm = false },
+                    title = { Text(stringResource(R.string.learner_split_title)) },
+                    text = { Text(stringResource(R.string.learner_split_confirm, p.carbsG, p.totalU, p.firstU, p.restU)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            confirm = false
+                            onStart()
+                        }) { Text(stringResource(R.string.learner_split_give)) }
+                    },
+                    dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.learner_cancel)) } }
+                )
+            }
+        }
+    }
+    if (askOn) AlertDialog(
+        onDismissRequest = { askOn = false },
+        title = { Text(stringResource(R.string.learner_split_title)) },
+        text = { Text(stringResource(R.string.learner_split_ask_on)) },
+        confirmButton = {
+            TextButton(onClick = {
+                askOn = false
+                onSwitch(true)
+            }) { Text(stringResource(R.string.learner_split_turn_on)) }
+        },
+        dismissButton = { TextButton(onClick = { askOn = false }) { Text(stringResource(R.string.learner_cancel)) } }
+    )
+}
+
+private fun SplitWait.text(): Int = when (this) {
+    SplitWait.TOO_EARLY         -> R.string.learner_split_wait_early
+    SplitWait.LOW               -> R.string.learner_split_wait_low
+    SplitWait.FALLING           -> R.string.learner_split_wait_falling
+    SplitWait.NO_FOOD_SEEN      -> R.string.learner_split_wait_no_food
+    SplitWait.AFTER_LOW         -> R.string.learner_split_wait_after_low
+    SplitWait.NO_LOOP           -> R.string.learner_split_wait_no_loop
+    SplitWait.LOOP_PREDICTS_LOW -> R.string.learner_split_wait_loop_low
 }

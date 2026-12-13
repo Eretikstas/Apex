@@ -265,4 +265,35 @@
     <string name="learner_ai_auditor_report">%1$s
 
 %2$s</string>
+    <string name="learner_split_title">Split meal bolus</string>
+    <string name="learner_split_rule" formatted="false">Off by default. GIVES INSULIN. Dose = carbs / CR of now (as the bolus calculator) minus the bolus insulin still active; a cut basal (negative basal IOB) is never added. Fast meal: all now. Normal: 60 % now. Slow: 50 % now. The rest is checked every minute from 20 min and given only when the smoothed glucose is 7.0 or more and rose 0.5 in 15 min. Never under 4.5, while falling, within 45 min after a low, when the loop predicts under 5.0 or without a recent loop run. Every other bolus since the meal (SMB and by hand) is taken off the rest. Dropped after 90 min (slow 180) with a notice. Every dose goes through the pump queue with all AAPS limits.</string>
+    <string name="learner_split_ask_on">The split bolus GIVES INSULIN by itself (the rest of a meal bolus). Use it on a test phone and the bench first, never on the child before that. Turn it on?</string>
+    <string name="learner_split_turn_on">Turn on</string>
+    <string name="learner_split_carbs">Carbs, g</string>
+    <string name="learner_split_type_fast">Fast</string>
+    <string name="learner_split_type_normal">Normal</string>
+    <string name="learner_split_type_slow">Slow</string>
+    <string name="learner_split_calc">Calculate</string>
+    <string name="learner_split_confirm" comment="%1$.0f=carbs g, %2$.2f=total U, %3$.2f=now U, %4$.2f=rest U">Carbs %1$.0f g. Dose %2$.2f U: now %3$.2f U, later up to %4$.2f U when the food is seen. Give the first part?</string>
+    <string name="learner_split_give">Give the first part</string>
+    <string name="learner_split_waiting" comment="%1$s=time of the meal, %2$.2f=given U, %3$.2f=rest U">Meal at %1$s: given %2$.2f U, the rest up to %3$.2f U waits for the food to be seen.</string>
+    <string name="learner_split_cancel">Cancel the rest</string>
+    <string name="learner_split_cancelled">The rest is cancelled; nothing more is given for this meal.</string>
+    <string name="learner_split_started" comment="%1$.2f=given U, %2$.2f=rest U">Given %1$.2f U; the rest (up to %2$.2f U) waits.</string>
+    <string name="learner_split_rest_given" comment="%1$.2f=rest U">The rest %1$.2f U was given (food seen).</string>
+    <string name="learner_split_covered">The rest is not needed: the loop\'s SMB or a bolus by hand covered it.</string>
+    <string name="learner_split_dropped">Split bolus: the food was not seen in time, the rest is cancelled.</string>
+    <string name="learner_split_failed" comment="%1$s=reason">Split bolus: not given (%1$s).</string>
+    <string name="learner_split_no_profile">No running profile: nothing calculated.</string>
+    <string name="learner_split_note_first">Learner: split bolus, first part</string>
+    <string name="learner_split_note_rest">Learner: split bolus, rest</string>
+    <string name="learner_why_split_wait" comment="%1$.2f=rest U">Learner: the rest of the meal bolus (up to %1$.2f U) waits for the food to be seen.</string>
+    <string name="learner_why_split_given" comment="%1$.2f=rest U">Learner: the rest of the meal bolus %1$.2f U was given.</string>
+    <string name="learner_split_wait_early">Waits: the first 20 minutes after the meal.</string>
+    <string name="learner_split_wait_low">Waits: glucose under 4.5 or no sensor value.</string>
+    <string name="learner_split_wait_falling">Waits: glucose falls.</string>
+    <string name="learner_split_wait_no_food">Waits: the food is not seen yet (7.0 or more and a rise of 0.5 in 15 min).</string>
+    <string name="learner_split_wait_after_low">Waits: a low in the last 45 minutes.</string>
+    <string name="learner_split_wait_no_loop">Waits: no loop run in the last 15 minutes.</string>
+    <string name="learner_split_wait_loop_low">Waits: the loop predicts glucose under 5.0.</string>
 </resources>
