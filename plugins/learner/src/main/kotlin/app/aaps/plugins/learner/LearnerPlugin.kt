@@ -219,6 +219,15 @@ class LearnerPlugin(
         val prediction: PredictionCheck? = null,
         val delivery: DeliveryCheck? = null,
         val audit: ChangeAudit? = null,
+        /** A special day runs until this time (null: none). Its glucose is left out of every card and report. */
+        val specialUntil: Long? = null,
+        /** Kinds of change judged worse in the last 14 days: not proposed again until then. */
+        val failedKinds: Map<String, Long> = emptyMap(),
+        /** The weekly digest and the night target card (report only). */
+        val weekly: WeeklyDigest? = null,
+        val night: NightTargetCard? = null,
+        /** Important hints are also written to Nightscout. */
+        val nsHintsOn: Boolean = true,
     )
 
     private val store = LearnerStore(prefs)
@@ -233,6 +242,8 @@ class LearnerPlugin(
     @Volatile private var observedIsf: ObservedIsf? = null
     @Volatile private var hints: List<LearnerHint> = emptyList()
     @Volatile private var highs: List<HighEvent> = emptyList()
+    @Volatile private var weekly: WeeklyDigest? = null
+    @Volatile private var night: NightTargetCard? = null
     @Volatile private var cr: CrCard? = null
     @Volatile private var guards: List<GuardStat> = emptyList()
     @Volatile private var conflicts: Int = 0
@@ -242,13 +253,16 @@ class LearnerPlugin(
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
 
+    /** Important hints copied to Nightscout as announcements (the user's switch, on). */
+    private val nsHints = NsHints(store, history, dateUtil, aapsLogger)
+
     /** The split meal bolus (gives insulin, off by default, asks first). */
     val split = SplitBolusRunner(
-        store, history, profileFunction, prefs, dateUtil, loopNotes, loop, commandQueue, runningModeGuard, notificationManager, rh, aapsLogger, scope
+        store, history, profileFunction, prefs, dateUtil, loopNotes, loop, commandQueue, runningModeGuard, notificationManager, rh, aapsLogger, scope, nsHints
     )
 
     /** The advisors: low forecast, meal at a low, hypo treatment size, sensor and cannula hints (text only). */
-    val advisors = LearnerAdvisors(store, history, loopNotes, notificationManager, dateUtil, rh, aapsLogger, scope)
+    val advisors = LearnerAdvisors(store, history, loopNotes, notificationManager, dateUtil, rh, aapsLogger, scope, nsHints)
 
     /**
      * The AI auditor's last report and what AutoISF takes from it now (our port of the AIMI auditor). The factors are
@@ -285,6 +299,7 @@ class LearnerPlugin(
 
     override suspend fun onStart() {
         super.onStart()
+        history.specialDays = store.specialDays
         refresh()
         runCatching { addToQuickLaunchOnce() }.onFailure { aapsLogger.error(LTag.APS, "Learner: quick launch entry failed", it) }
         ticker?.cancel()
@@ -332,6 +347,7 @@ class LearnerPlugin(
         val now = dateUtil.now()
         val hour = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).hour
         if (hour != CARD_HOUR) return
+        if (LearnerMemory.specialNow(now, store.specialDays)) return
         val last = store.lastCardAt
         if (last > 0 && now - last < CARD_EVERY_MS - 2 * 3_600_000L) return
         runCard(now)
@@ -385,6 +401,9 @@ class LearnerPlugin(
         val liveCr = prefs.get(BooleanKey.ApsAutoIsfDynamicCr)
         // One change at a time: the basal first; nothing new while the last applied change is still judged
         // (a basal, dura or CR change, and also a percentage change: one pause for all of them).
+        val basalFailed = failed(JournalKind.BASAL, now)
+        val duraFailed = failed(JournalKind.DURA, now)
+        val crFailed = failed(JournalKind.CR, now)
         val judging = store.lastAppliedAt > 0 && now - store.lastAppliedAt < CARD_EVERY_MS - 2 * 3_600_000L ||
             store.lastPctAppliedAt > 0 && now - store.lastPctAppliedAt < CHANGE_GAP_MS
         // The live AIMI basal learner already scales the basal in the loop. The history the basal card reads has that
@@ -393,29 +412,34 @@ class LearnerPlugin(
         if (liveBasal && card.changes.isNotEmpty()) aapsLogger.debug(LTag.APS, "Learner: basal card held back, the live AIMI basal learner is on")
         when {
             judging                     -> note(rh.gs(R.string.learner_why_judging), now, NOTE_SHORT_MS)
-            card.changes.isNotEmpty() && !liveBasal -> {
+            card.changes.isNotEmpty() && !liveBasal && !basalFailed -> {
                 store.proposal = BasalProposal(name, now, card.changes)
                 store.duraProposal = null
                 store.crProposal = null
                 notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_notice_proposal), level = NotificationLevel.INFO)
+                nsHints.send("proposal", rh.gs(R.string.learner_notice_proposal))
             }
 
-            duraCard.to != null         -> {
+            duraCard.to != null && !duraFailed -> {
                 // One proposal at a time.
                 store.proposal = null
                 store.crProposal = null
                 store.duraProposal = DuraProposal(dura, duraCard.to, now, duraCard.flatHighPct, duraCard.lowPct)
                 notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_notice_dura), level = NotificationLevel.INFO)
+                nsHints.send("proposal", rh.gs(R.string.learner_notice_dura))
             }
 
-            crProposal != null && !liveCr -> {
+            crProposal != null && !liveCr && !crFailed -> {
                 store.crProposal = crProposal
                 notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_notice_cr), level = NotificationLevel.INFO)
+                nsHints.send("proposal", rh.gs(R.string.learner_notice_cr))
             }
 
-            card.changes.isNotEmpty()   -> note(rh.gs(R.string.learner_why_basal_live), now, NOTE_LONG_MS)
+            card.changes.isNotEmpty() && liveBasal -> note(rh.gs(R.string.learner_why_basal_live), now, NOTE_LONG_MS)
 
-            crProposal != null          -> note(rh.gs(R.string.learner_why_cr_live), now, NOTE_LONG_MS)
+            crProposal != null && liveCr -> note(rh.gs(R.string.learner_why_cr_live), now, NOTE_LONG_MS)
+
+            card.changes.isNotEmpty() || duraCard.to != null || crProposal != null -> note(rh.gs(R.string.learner_why_failed_before), now, NOTE_LONG_MS)
 
             else                        -> note(rh.gs(R.string.learner_why_no_change), now, NOTE_SHORT_MS)
         }
@@ -670,6 +694,11 @@ class LearnerPlugin(
         dayScores = DayScoreEngine.scores(steps, days)
         hints = LearnerHintsEngine.hints(steps)
         highs = HighCauseEngine.events(steps)
+        runCatching {
+            val two = history.steps(now, WeeklyDigestEngine.DAYS)
+            weekly = WeeklyDigestEngine.digest(two)
+            night = NightTargetEngine.card(two)
+        }.onFailure { aapsLogger.error(LTag.APS, "Learner: weekly digest failed", it) }
         val runs = runCatching { history.apsRuns(now, GuardReportEngine.DAYS) }
             .onFailure { aapsLogger.error(LTag.APS, "Learner: loop runs not read", it) }.getOrDefault(emptyList())
         val reasons = runs.map { it.time to it.reason }
@@ -702,6 +731,9 @@ class LearnerPlugin(
         if (result.verdict == AuditVerdict.WORSE && store.auditNotifiedAt != entry.at) {
             store.auditNotifiedAt = entry.at
             notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_audit_notice), level = NotificationLevel.INFO)
+            // What did not work: the same kind of change is not proposed again for 14 days.
+            store.failedKinds = store.failedKinds.filterValues { now - it < LearnerMemory.FAILED_MS } + (entry.kind.name to now)
+            nsHints.send("audit", rh.gs(R.string.learner_audit_notice))
         }
         return result
     }
@@ -821,6 +853,7 @@ class LearnerPlugin(
         if (!force && local.hour < CARD_HOUR) return
         val today = local.toLocalDate().toEpochDay()
         if (!force && store.lastPctDay == today) return
+        if (LearnerMemory.specialNow(now, store.specialDays)) return
         val running = profileFunction.getRequestedProfile()
         if (running != null && running.duration > 0L) return
         store.lastPctDay = today
@@ -833,9 +866,11 @@ class LearnerPlugin(
         store.lastPct = Triple(card.highPct, card.lowPct, card.hintUp)
         aapsLogger.debug(LTag.APS, "Learner: percentage card $card")
         when {
+            card.to != null && failed(JournalKind.PCT, now) -> note(rh.gs(R.string.learner_why_failed_before), now, NOTE_LONG_MS)
             card.to != null -> {
                 store.pctProposal = PctProposal(nowPct, card.to, now, card.highPct, card.lowPct)
                 notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_notice_pct), level = NotificationLevel.INFO)
+                nsHints.send("proposal", rh.gs(R.string.learner_notice_pct))
             }
             card.hintUp     -> note(rh.gs(R.string.learner_why_pct_hint, card.highPct), now, NOTE_LONG_MS)
         }
@@ -988,6 +1023,29 @@ class LearnerPlugin(
     /** The screen calls this when it opens, so switches changed in the settings show at once. */
     fun refreshStatus() = refresh()
 
+    /** "Special day" for 24 h: no cards, and its glucose is left out of every card and report later. */
+    fun startSpecial() {
+        val now = dateUtil.now()
+        store.specialDays = (store.specialDays.filter { now - it.second < SPECIAL_KEEP_MS } + (now to now + LearnerMemory.SPECIAL_MS))
+        history.specialDays = store.specialDays
+        refresh()
+    }
+
+    /** Ends a running special day now (the time so far stays left out). */
+    fun endSpecial() {
+        val now = dateUtil.now()
+        store.specialDays = store.specialDays.map { if (now >= it.first && now < it.second) it.first to now else it }
+        history.specialDays = store.specialDays
+        refresh()
+    }
+
+    fun setNsHints(on: Boolean) {
+        store.nsHintsOn = on
+        refresh()
+    }
+
+    private fun failed(kind: JournalKind, now: Long) = LearnerMemory.failedRecently(now, kind.name, store.failedKinds)
+
     private fun refresh(message: String = "") {
         val last = store.lastCardAt
         // A proposal not answered by the next card is old: the numbers it was made from have moved on.
@@ -1044,6 +1102,11 @@ class LearnerPlugin(
             hours = store.lastHours,
             message = message,
             busy = false,
+            specialUntil = store.specialDays.firstOrNull { now >= it.first && now < it.second }?.second,
+            failedKinds = store.failedKinds.filterValues { now - it < LearnerMemory.FAILED_MS },
+            weekly = weekly,
+            night = night,
+            nsHintsOn = store.nsHintsOn,
         )
     }
 
@@ -1072,6 +1135,7 @@ class LearnerPlugin(
 
     private companion object {
 
+        const val SPECIAL_KEEP_MS = 60L * 86_400_000L
         const val CARD_HOUR = 6
         const val CARD_EVERY_MS = 4 * 86_400_000L
         const val HOUR_MS = 3_600_000L

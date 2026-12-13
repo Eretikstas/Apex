@@ -342,4 +342,27 @@
     <string name="learner_cannula_not_learned" comment="%1$d=hours">Your data do not show a clear age yet: the hint starts at %1$d h.</string>
     <string name="learner_cannula_now" comment="%1$.0f=cannula age in hours, %2$.0f=share over 10 mmol/L in the last 6 hours, percent">Cannula %1$.0f h, over 10 for %2$.0f %% of the last 6 h.</string>
     <string name="learner_why_cannula" comment="%1$.0f=cannula age in hours, %2$.0f=share over 10 mmol/L in the last 6 hours, percent">Learner: cannula %1$.0f h and over 10 for %2$.0f %% of 6 h - probably the cannula, consider a change.</string>
+    <string name="learner_why_failed_before">Learner: a change of this kind was judged worse in the last 14 days. It is not proposed again until then.</string>
+    <string name="learner_ns_title">Hints to Nightscout</string>
+    <string name="learner_ns_rule">Important hints (low forecast, meal at a low, sensor, cannula, split bolus steps, new proposals) are also written as an announcement, which AAPS uploads to Nightscout. So they are seen on the iPhone. Only text: it does not change IOB, COB or the loop. The same kind of hint is not sent again within 6 hours.</string>
+    <string name="learner_weekly_title">Week in numbers</string>
+    <string name="learner_weekly_goals" comment="%1$d=goals met, %2$d=goals">Goals met this week: %1$d of %2$d (3.9-10 at least 80 %%, under 3.9 at most 2 %%, over 10 at most 5 %%, CV at most 33 %%).</string>
+    <string name="learner_weekly_this" comment="%1$.0f=in range %, %2$.1f=under 3.9 %, %3$.1f=under 3.0 %, %4$.0f=over 10 %, %5$.0f=CV %, %6$.1f=mean mmol/L, %7$.1f=insulin U a day, %8$.0f=hypo carbs g a day">This week: in range %1$.0f %%, under 3.9 %2$.1f %%, under 3.0 %3$.1f %%, over 10 %4$.0f %%, CV %5$.0f %%, mean %6$.1f, insulin %7$.1f U a day, hypo carbs %8$.0f g a day</string>
+    <string name="learner_weekly_last" comment="same as learner_weekly_this, for the week before">Week before: in range %1$.0f %%, under 3.9 %2$.1f %%, under 3.0 %3$.1f %%, over 10 %4$.0f %%, CV %5$.0f %%, mean %6$.1f, insulin %7$.1f U a day, hypo carbs %8$.0f g a day</string>
+    <string name="learner_night_title">Night target (21:00-06:00, 14 days)</string>
+    <string name="learner_night_card" comment="%1$d=nights with data, %2$d=nights with a low, %3$.0f=night time over 10 in percent">%1$d nights, %2$d with a low of 15 minutes or more, over 10 for %3$.0f %% of the night time.</string>
+    <string name="learner_night_propose">Proposal: the night target 1.0 higher (not over 8.0). Fewer night lows, a few more highs. Only a proposal: change it in the profile by hand if you want.</string>
+    <string name="learner_special_title">Special day</string>
+    <string name="learner_special_rule">Illness, a cannula failure, a party: for 24 hours the learner makes no cards, and the glucose of that time is left out of every card and report later. After a change judged worse, the same kind of change is not proposed for 14 days.</string>
+    <string name="learner_special_start">Special day (24 h)</string>
+    <string name="learner_special_end">End the special day</string>
+    <string name="learner_special_running" comment="%1$s=date and time">Special day runs until %1$s.</string>
+    <string name="learner_failed_title">Did not work: not proposed again</string>
+    <string name="learner_failed_row" comment="%1$s=what kind of change, %2$s=date">%1$s: not proposed until %2$s</string>
+    <string name="learner_kind_basal">Basal</string>
+    <string name="learner_kind_pct">Profile percentage</string>
+    <string name="learner_kind_dura">Dura weight</string>
+    <string name="learner_kind_cr">CR</string>
+    <string name="learner_kind_peak_dia">Insulin peak and DIA</string>
+    <string name="learner_kind_other">Other change</string>
 </resources>

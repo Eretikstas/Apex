@@ -35,6 +35,7 @@ class LearnerAdvisors(
     private val rh: ResourceHelper,
     private val aapsLogger: AAPSLogger,
     private val scope: CoroutineScope,
+    private val nsHints: NsHints,
 ) {
 
     data class State(
@@ -135,6 +136,7 @@ class LearnerAdvisors(
         val text = if (grams != null) rh.gs(R.string.learner_low_pred_grams, bgMmol, grams) else rh.gs(R.string.learner_low_pred, bgMmol)
         loopNotes.put(LoopNote(PRED_NOTE, text, now, now + LowPredictEngine.GAP_MS))
         notificationManager.post(NotificationId.AUTOMATION_MESSAGE, text, level = NotificationLevel.IMPORTANT, validMinutes = 30)
+        nsHints.send("low_pred", text, always = true)
         aapsLogger.debug(LTag.APS, "Learner: low forecast warning, margin ${store.lowPredMargin}")
     }
 
@@ -148,6 +150,7 @@ class LearnerAdvisors(
         val text = rh.gs(R.string.learner_why_low_meal, (meal.bgMgdl ?: 0.0) / MGDL_PER_MMOL)
         loopNotes.put(LoopNote(LOW_MEAL_NOTE, text, meal.time, meal.time + LowMealHintEngine.SHOW_MS))
         notificationManager.post(NotificationId.AUTOMATION_MESSAGE, text, level = NotificationLevel.IMPORTANT, validMinutes = 30)
+        nsHints.send("low_meal_${meal.time}", text)
     }
 
     private suspend fun checkSensor(now: Long) {
@@ -163,6 +166,7 @@ class LearnerAdvisors(
         }
         val until = if (hint.kind == SensorHintKind.FIRST_HOURS) hint.changeAt + SensorHintEngine.FIRST_HOURS_MS else hint.at + SensorHintEngine.JUMP_SHOW_MS
         loopNotes.put(LoopNote(SENSOR_NOTE, text, if (hint.kind == SensorHintKind.JUMP) hint.at else hint.changeAt, until))
+        nsHints.send(if (hint.kind == SensorHintKind.JUMP) "sensor_jump_${hint.at}" else "sensor_${hint.changeAt}", text)
     }
 
     private suspend fun checkCannula(now: Long) {
@@ -174,6 +178,7 @@ class LearnerAdvisors(
         _state.value = _state.value.copy(cannulaHint = hint)
         if (hint == null) return loopNotes.clear(CANNULA_NOTE)
         loopNotes.put(LoopNote(CANNULA_NOTE, rh.gs(R.string.learner_why_cannula, hint.ageH, hint.highPct), now, now + 2 * TICK_MS))
+        nsHints.send("cannula_$changeAt", rh.gs(R.string.learner_why_cannula, hint.ageH, hint.highPct))
     }
 
     private fun publish() {

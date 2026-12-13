@@ -2,9 +2,12 @@ package app.aaps.plugins.learner
 
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.TE
+import app.aaps.core.data.ue.Action
+import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.objects.extensions.asAnnouncement
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -26,7 +29,14 @@ class LearnerHistory(
     private val iobCobCalculator: IobCobCalculator,
 ) {
 
-    suspend fun steps(now: Long, days: Int, zone: ZoneId = ZoneId.systemDefault()): List<LearnerStep> {
+    /** Special days (from, to): their glucose is left out of every card and report (`LearnerMemory.withoutSpecial`). */
+    @Volatile var specialDays: List<Pair<Long, Long>> = emptyList()
+
+    /** The history in 5 minute steps, oldest first, with the glucose of special days left out. */
+    suspend fun steps(now: Long, days: Int, zone: ZoneId = ZoneId.systemDefault()): List<LearnerStep> =
+        LearnerMemory.withoutSpecial(allSteps(now, days, zone), specialDays)
+
+    private suspend fun allSteps(now: Long, days: Int, zone: ZoneId): List<LearnerStep> {
         val step = 300_000L
         val end = now - now % step
         val start = end - days * 86_400_000L
@@ -171,6 +181,21 @@ class LearnerHistory(
     /** Whether a sensor reading under [mgdl] came from [from] to [to]. */
     suspend fun lowBetween(from: Long, to: Long, mgdl: Double): Boolean =
         persistenceLayer.getBgReadingsDataFromTimeToTime(from, to, true).any { it.value in 1.0..<mgdl }
+
+    /**
+     * Writes [text] as an announcement (a therapy event that AAPS uploads to Nightscout like any other), so the family
+     * sees the hint on the iPhone. Only text: no treatment, no insulin, no carbs.
+     */
+    suspend fun announce(text: String, now: Long) {
+        persistenceLayer.insertPumpTherapyEventIfNewByTimestamp(
+            therapyEvent = TE.asAnnouncement(text).also { it.timestamp = now },
+            timestamp = now,
+            action = Action.TREATMENT,
+            source = Sources.Announcement,
+            note = text,
+            listValues = listOf()
+        )
+    }
 
     /** The local hour of [time]. */
     fun hourOf(time: Long): Int = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).hour

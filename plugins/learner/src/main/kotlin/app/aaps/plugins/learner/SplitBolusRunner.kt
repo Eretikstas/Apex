@@ -54,6 +54,7 @@ class SplitBolusRunner(
     private val rh: ResourceHelper,
     private val aapsLogger: AAPSLogger,
     private val scope: CoroutineScope,
+    private val nsHints: NsHints,
 ) {
 
     data class State(
@@ -165,7 +166,10 @@ class SplitBolusRunner(
 
     /** "Cancel the rest": nothing more is given for this meal. */
     fun cancel() {
-        store.splitPlan?.let { endMeal(it.madeAt) { m -> m.copy(end = SplitEnd.CANCELLED) } }
+        store.splitPlan?.let {
+            endMeal(it.madeAt) { m -> m.copy(end = SplitEnd.CANCELLED) }
+            scope.launch { nsHints.send("split", rh.gs(R.string.learner_split_cancelled), always = true) }
+        }
         dropPlan()
         publish(rh.gs(R.string.learner_split_cancelled))
     }
@@ -257,8 +261,10 @@ class SplitBolusRunner(
 
             SplitDecision.Dropped -> {
                 endMeal(plan.madeAt) { it.copy(end = SplitEnd.DROPPED) }
-                dropPlan()
                 notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_split_dropped), level = NotificationLevel.NORMAL)
+                // Sent before dropPlan, which may stop the watch (this coroutine).
+                nsHints.send("split", rh.gs(R.string.learner_split_dropped), always = true)
+                dropPlan()
                 publish(rh.gs(R.string.learner_split_dropped))
             }
 
@@ -277,15 +283,17 @@ class SplitBolusRunner(
      * Glucose under 4.5 and falling within 3 hours after the last meal: a waiting rest is cancelled and the family gets an
      * urgent notice that carbs may be needed. Once per meal. True when it fired.
      */
-    private fun checkFall(now: Long, bg: Double?, delta15: Double?): Boolean {
+    private suspend fun checkFall(now: Long, bg: Double?, delta15: Double?): Boolean {
         val meal = store.splitMeals.lastOrNull() ?: return false
         if (meal.fallWarnedAt != null || !SplitBolusEngine.fallsAfterMeal(now, meal.madeAt, bg, delta15)) return false
         val waiting = store.splitPlan?.madeAt == meal.madeAt
         endMeal(meal.madeAt) { it.copy(fallWarnedAt = now, end = if (waiting) SplitEnd.FELL else it.end) }
-        if (waiting) dropPlan() else if (!fallWatchOpen(now)) job?.cancel()
         notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_split_fall), level = NotificationLevel.URGENT)
         aapsLogger.debug(LTag.APS, "Learner: split meal, glucose falls after the meal, rest cancelled=$waiting")
         publish(rh.gs(R.string.learner_split_fall))
+        // Sent before the watch may stop below (that cancels this coroutine).
+        nsHints.send("split_fall", rh.gs(R.string.learner_split_fall), always = true)
+        if (waiting) dropPlan() else if (!fallWatchOpen(now)) job?.cancel()
         return true
     }
 
@@ -300,6 +308,7 @@ class SplitBolusRunner(
                 actions = listOf(NotificationAction(TextRef.AndroidRes(R.string.learner_split_cancel)) { cancel() })
             )
             publish(rh.gs(R.string.learner_split_warn, units))
+            nsHints.send("split", rh.gs(R.string.learner_split_warn, units), always = true)
             return
         }
         if (!SplitBolusEngine.readyToGive(plan, now)) return
@@ -317,6 +326,7 @@ class SplitBolusRunner(
         if (r.success) {
             loopNotes.put(LoopNote(NOTE_SOURCE, rh.gs(R.string.learner_why_split_given, give), now, now + NOTE_SHORT_MS))
             endMeal(plan.madeAt) { it.copy(end = SplitEnd.GIVEN, restU = give, restAt = now) }
+            nsHints.send("split", rh.gs(R.string.learner_split_rest_given, give), always = true)
         } else {
             notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_split_failed, r.comment), level = NotificationLevel.URGENT)
             endMeal(plan.madeAt) { it.copy(end = SplitEnd.DROPPED) }

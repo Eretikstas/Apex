@@ -314,6 +314,28 @@ class LearnerStore(private val preferences: Preferences) {
         get() = read().optBoolean(KEY_CANNULA_ON, true)
         set(value) = edit { put(KEY_CANNULA_ON, value) }
 
+    /** Important hints are also written to Nightscout as announcements (user 13.12: on). */
+    var nsHintsOn: Boolean
+        get() = read().optBoolean(KEY_NS_ON, true)
+        set(value) = edit { put(KEY_NS_ON, value) }
+
+    /** When each kind of hint was last sent to Nightscout. */
+    var nsHintsSent: Map<String, Long>
+        get() = read().optJSONObject(KEY_NS_SENT)?.let { o -> o.keys().asSequence().associateWith { o.getLong(it) } }.orEmpty()
+        set(value) = edit { put(KEY_NS_SENT, JSONObject().apply { value.forEach { (k, v) -> put(k, v) } }) }
+
+    /** Special days (illness, cannula failure, party): (from, to), the last 60 days. */
+    var specialDays: List<Pair<Long, Long>>
+        get() = read().optString(KEY_SPECIAL).ifEmpty { null }?.split(';')?.mapNotNull { e ->
+            e.split('|').takeIf { it.size == 2 }?.let { p -> p[0].toLongOrNull()?.let { a -> p[1].toLongOrNull()?.let { b -> a to b } } }
+        }.orEmpty()
+        set(value) = edit { put(KEY_SPECIAL, value.joinToString(";") { "${it.first}|${it.second}" }) }
+
+    /** Kinds of change (`JournalKind` name) the change audit judged worse, with when. */
+    var failedKinds: Map<String, Long>
+        get() = read().optJSONObject(KEY_FAILED)?.let { o -> o.keys().asSequence().associateWith { o.getLong(it) } }.orEmpty()
+        set(value) = edit { put(KEY_FAILED, JSONObject().apply { value.forEach { (k, v) -> put(k, v) } }) }
+
     /** The low forecast's learned margin, mg/dL. */
     var lowPredMargin: Double
         get() = read().optDouble(KEY_LOW_PRED_MARGIN, 0.0)
@@ -359,5 +381,9 @@ class LearnerStore(private val preferences: Preferences) {
         const val KEY_CANNULA_ON = "cannula_hint_on"
         const val KEY_LOW_PRED_MARGIN = "low_pred_margin"
         const val KEY_LOW_WARNINGS = "low_warnings"
+        const val KEY_NS_ON = "ns_hints_on"
+        const val KEY_NS_SENT = "ns_hints_sent"
+        const val KEY_SPECIAL = "special_days"
+        const val KEY_FAILED = "failed_kinds"
     }
 }

@@ -12,6 +12,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import app.aaps.plugins.learner.DayPart
+import app.aaps.plugins.learner.WeekStats
+import app.aaps.plugins.learner.LearnerMemory
 import app.aaps.plugins.learner.SensorHintKind
 import app.aaps.plugins.learner.LowPredictEngine
 import app.aaps.plugins.learner.HypoSizeEngine
@@ -162,7 +164,10 @@ private fun LearnerScreen(plugin: LearnerPlugin) {
         onLowPred = plugin.advisors::setLowPred,
         onLowMeal = plugin.advisors::setLowMeal,
         onSensor = plugin.advisors::setSensor,
-        onCannula = plugin.advisors::setCannula
+        onCannula = plugin.advisors::setCannula,
+        onSpecialStart = plugin::startSpecial,
+        onSpecialEnd = plugin::endSpecial,
+        onNsHints = plugin::setNsHints
     )
 }
 
@@ -198,7 +203,10 @@ internal fun LearnerScreenContent(
     onLowPred: (Boolean) -> Unit = {},
     onLowMeal: (Boolean) -> Unit = {},
     onSensor: (Boolean) -> Unit = {},
-    onCannula: (Boolean) -> Unit = {}
+    onCannula: (Boolean) -> Unit = {},
+    onSpecialStart: () -> Unit = {},
+    onSpecialEnd: () -> Unit = {},
+    onNsHints: (Boolean) -> Unit = {}
 ) {
     val dateUtil = LocalDateUtil.current
     var confirm by remember { mutableStateOf(false) }
@@ -252,6 +260,9 @@ internal fun LearnerScreenContent(
         SplitSection(split, onSplitOn, onSplitPreview, onSplitStart, onSplitCancel)
         SplitReportSection(split)
         AdvisorsSection(advisors, onLowPred, onLowMeal, onSensor, onCannula)
+        NsHintsSection(status.nsHintsOn, onNsHints)
+        WeeklySection(status)
+        MemorySection(status, onSpecialStart, onSpecialEnd)
         AiSection(onMealPhoto, auditorReport)
         LearnedSection(status, aimi)
         PctSection(status, onAcceptPct, onRefusePct)
@@ -1080,6 +1091,80 @@ private fun AdvisorsSection(
             }
         }
     }
+}
+
+/** Important hints also go to Nightscout as announcements (the user's switch). */
+@Composable
+private fun NsHintsSection(on: Boolean, onSwitch: (Boolean) -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            AdvisorSwitch(R.string.learner_ns_title, R.string.learner_ns_rule, on, onSwitch)
+        }
+    }
+}
+
+/** The weekly digest (this week against the week before) and the night target card. Report only. */
+@Composable
+private fun WeeklySection(status: Status) {
+    val w = status.weekly ?: return
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_weekly_title), style = MaterialTheme.typography.titleMedium)
+            if (w.thisWeek.readings > 0) {
+                Text(stringResource(R.string.learner_weekly_goals, w.goalsMet, w.goals), fontWeight = FontWeight.SemiBold)
+                WeekRow(R.string.learner_weekly_this, w.thisWeek)
+                if (w.lastWeek.readings > 0) WeekRow(R.string.learner_weekly_last, w.lastWeek)
+            }
+            status.night?.let { n ->
+                Text(stringResource(R.string.learner_night_title), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.learner_night_card, n.nights, n.lowNights, n.highPct), style = MaterialTheme.typography.bodySmall)
+                if (n.propose) Text(stringResource(R.string.learner_night_propose), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekRow(title: Int, s: WeekStats) {
+    Text(
+        stringResource(title, s.inRangePct, s.low39Pct, s.low30Pct, s.high10Pct, s.cvPct, s.meanMgdl / MGDL_PER_MMOL, s.insulinPerDay, s.hypoGPerDay),
+        style = MaterialTheme.typography.bodySmall
+    )
+}
+
+/** The special day button and what did not work (not proposed again for 14 days). */
+@Composable
+private fun MemorySection(status: Status, onStart: () -> Unit, onEnd: () -> Unit) {
+    val dateUtil = LocalDateUtil.current
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_special_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.learner_special_rule), style = MaterialTheme.typography.bodySmall)
+            val until = status.specialUntil
+            if (until != null) {
+                Text(stringResource(R.string.learner_special_running, dateUtil.dateAndTimeString(until)), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                OutlinedButton(onClick = onEnd) { Text(stringResource(R.string.learner_special_end)) }
+            } else OutlinedButton(onClick = onStart) { Text(stringResource(R.string.learner_special_start)) }
+            if (status.failedKinds.isNotEmpty()) {
+                Text(stringResource(R.string.learner_failed_title), style = MaterialTheme.typography.titleSmall)
+                status.failedKinds.forEach { (kind, at) ->
+                    Text(
+                        stringResource(R.string.learner_failed_row, stringResource(kindName(kind)), dateUtil.dateString(at + LearnerMemory.FAILED_MS)),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun kindName(kind: String): Int = when (kind) {
+    JournalKind.BASAL.name    -> R.string.learner_kind_basal
+    JournalKind.PCT.name      -> R.string.learner_kind_pct
+    JournalKind.DURA.name     -> R.string.learner_kind_dura
+    JournalKind.CR.name       -> R.string.learner_kind_cr
+    JournalKind.PEAK_DIA.name -> R.string.learner_kind_peak_dia
+    else                      -> R.string.learner_kind_other
 }
 
 @Composable

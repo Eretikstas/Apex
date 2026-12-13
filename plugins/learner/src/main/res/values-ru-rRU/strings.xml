@@ -342,4 +342,27 @@
     <string name="learner_cannula_not_learned">По вашим данным чёткого возраста пока не видно: подсказка с %1$d ч.</string>
     <string name="learner_cannula_now" formatted="false">Канюля %1$.0f ч, выше 10 — %2$.0f %% последних 6 ч.</string>
     <string name="learner_why_cannula" formatted="false">Ученик: канюле %1$.0f ч, выше 10 — %2$.0f %% за 6 ч. Вероятно, канюля: подумайте о замене.</string>
+    <string name="learner_why_failed_before">Ученик: изменение такого вида за последние 14 дней сделало хуже. До тех пор оно снова не предлагается.</string>
+    <string name="learner_ns_title">Подсказки в Nightscout</string>
+    <string name="learner_ns_rule">Важные подсказки (прогноз гипо, еда при низкой глюкозе, сенсор, канюля, шаги дробного болюса, новые предложения) записываются ещё и как объявление, которое AAPS отправляет в Nightscout. Так их видно на iPhone. Только текст: на IOB, COB и цикл не влияет. Одна и та же подсказка повторно не отправляется 6 часов.</string>
+    <string name="learner_weekly_title">Неделя в цифрах</string>
+    <string name="learner_weekly_goals">Цели за неделю: %1$d из %2$d (3,9–10 не меньше 80 %%, ниже 3,9 не больше 2 %%, выше 10 не больше 5 %%, CV не больше 33 %%).</string>
+    <string name="learner_weekly_this">Эта неделя: в диапазоне %1$.0f %%, ниже 3,9 — %2$.1f %%, ниже 3,0 — %3$.1f %%, выше 10 — %4$.0f %%, CV %5$.0f %%, средняя %6$.1f, инсулин %7$.1f ед в день, углеводы на гипо %8$.0f г в день</string>
+    <string name="learner_weekly_last">Прошлая неделя: в диапазоне %1$.0f %%, ниже 3,9 — %2$.1f %%, ниже 3,0 — %3$.1f %%, выше 10 — %4$.0f %%, CV %5$.0f %%, средняя %6$.1f, инсулин %7$.1f ед в день, углеводы на гипо %8$.0f г в день</string>
+    <string name="learner_night_title">Ночная цель (21:00–06:00, 14 дней)</string>
+    <string name="learner_night_card">Ночей: %1$d, с гипо от 15 минут: %2$d, выше 10 — %3$.0f %% ночного времени.</string>
+    <string name="learner_night_propose">Предложение: ночная цель на 1,0 выше (не выше 8,0). Меньше ночных гипо, чуть больше высокой глюкозы. Только предложение: при желании поменяйте цель в профиле вручную.</string>
+    <string name="learner_special_title">Особый день</string>
+    <string name="learner_special_rule">Болезнь, сбой канюли, праздник: 24 часа Ученик не делает карточек, а глюкоза этого времени потом не учитывается ни в одной карточке и отчёте. Если изменение сделало хуже, такое же изменение 14 дней не предлагается.</string>
+    <string name="learner_special_start">Особый день (24 ч)</string>
+    <string name="learner_special_end">Закончить особый день</string>
+    <string name="learner_special_running">Особый день идёт до %1$s.</string>
+    <string name="learner_failed_title">Не сработало — снова не предлагается</string>
+    <string name="learner_failed_row">%1$s: не предлагается до %2$s</string>
+    <string name="learner_kind_basal">Базал</string>
+    <string name="learner_kind_pct">Процент профиля</string>
+    <string name="learner_kind_dura">Вес dura</string>
+    <string name="learner_kind_cr">УК</string>
+    <string name="learner_kind_peak_dia">Пик и DIA инсулина</string>
+    <string name="learner_kind_other">Другое изменение</string>
 </resources>
