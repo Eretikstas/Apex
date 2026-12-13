@@ -21,8 +21,10 @@ import kotlin.math.roundToInt
  * Safety:
  * - always between [MIN] and [MAX];
  * - a stronger CR (multiplier below 1) only with its own switch, and never in the [RECENT_LOW_MIN] min after a low;
- * - 1.0 when the learned values are older than [LEARNED_MAX_AGE_MS] or the profile CR of that hour changed since
- *   the learner wrote them (a CR put into the profile, a profile switch with a percentage): no double change.
+ * - 1.0 when the learned values are older than [LEARNED_MAX_AGE_MS] or the profile CR of that hour AT 100 % changed
+ *   since the learner wrote them (a CR put into the profile): no double change. A profile switch with a percentage does
+ *   NOT reset it (user 13.12): the learner measures each meal against the CR in effect then, percentage included, so
+ *   the multiplier is a correction of whatever CR runs. Callers pass the CR at 100 %.
  */
 object DynamicCr {
 
@@ -60,14 +62,19 @@ object DynamicCr {
         return Hourly(m, b)
     }
 
-    /** The multiplier for the loop now and a short English reason for the log (empty when nothing to say). */
-    data class Result(val multiplier: Double, val reason: String)
+    /**
+     * The multiplier for the loop now and a short English reason for the log (empty when nothing to say). [learned] is
+     * what the learner gives for this hour before the stronger switch and the after-low rule (1.0 when nothing is known):
+     * the overview shows it as "not used" when it differs from [multiplier].
+     */
+    data class Result(val multiplier: Double, val reason: String, val learned: Double = multiplier)
 
+    /** [profileCr100] is the profile CR of this hour at 100 % (the CR in use x percentage / 100). */
     @Suppress("LongParameterList")
     fun forHour(
         hourly: Hourly?,
         hour: Int,
-        profileCr: Double,
+        profileCr100: Double,
         learnedAt: Long,
         now: Long,
         allowStronger: Boolean,
@@ -76,14 +83,17 @@ object DynamicCr {
         if (hourly == null || hour !in 0..23) return Result(1.0, "")
         if (now - learnedAt > LEARNED_MAX_AGE_MS || learnedAt > now + MAX_AGE_MS) return Result(1.0, "learned values too old")
         val base = hourly.baseCr[hour]
-        if (!profileCr.isFinite() || profileCr <= 0.0 || abs(profileCr / base - 1.0) > BASE_TOLERANCE) return Result(1.0, "profile CR changed since learned")
+        if (!profileCr100.isFinite() || profileCr100 <= 0.0 || abs(profileCr100 / base - 1.0) > BASE_TOLERANCE) return Result(1.0, "profile CR changed since learned")
         val m = hourly.multipliers[hour].coerceIn(MIN, MAX)
-        if (m < 1.0 && !allowStronger) return Result(1.0, "stronger CR not allowed")
-        if (m < 1.0 && minutesSinceLow != null && minutesSinceLow in 0..RECENT_LOW_MIN) return Result(1.0, "low in the last 45 min")
+        if (m < 1.0 && !allowStronger) return Result(1.0, "stronger CR not allowed", m)
+        if (m < 1.0 && minutesSinceLow != null && minutesSinceLow in 0..RECENT_LOW_MIN) return Result(1.0, "low in the last 45 min", m)
         return Result(m, "")
     }
 
-    /** What AutoISF calls on each run: the multiplier in use (1.0 when the switch is off) and the learned one. */
+    /**
+     * What AutoISF calls on each run: the multiplier in use (1.0 when the switch is off) and the learned one before the
+     * stronger switch and the after-low rule ([Result.learned]), for the overview.
+     */
     fun store(preferences: Preferences, used: Double, learned: Double, now: Long) {
         preferences.put(DoubleNonKey.DynamicCrMultiplier, used)
         preferences.put(DoubleNonKey.DynamicCrPreview, learned)

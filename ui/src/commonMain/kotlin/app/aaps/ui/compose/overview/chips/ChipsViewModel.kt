@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 @Stable
 @AssistedInject
@@ -192,17 +193,21 @@ class ChipsViewModel(
 
     /**
      * Our addition (dynamic CR): the CR of the last loop run and the profile CR behind it. The loop wrote the multiplier
-     * it used (1.0 when off) and the one the learner gives (also when off) in the same run.
+     * it used (1.0 when off) and the one the learner gives (also when off, and before the stronger switch and the
+     * after-low rule) in the same run. When the learned one is not what runs (switch off, a stronger CR not allowed,
+     * just after a low), it is shown grey in brackets: "not used" (user 13.12).
      */
     private fun crBadge(): CrBadge? {
         val used = loop.lastRun?.request?.oapsProfileAutoIsf?.carb_ratio?.takeIf { it.isFinite() && it > 0.0 } ?: return null
         val live = preferences.get(BooleanKey.ApsAutoIsfDynamicCr)
         val usedMultiplier = preferences.get(DoubleNonKey.DynamicCrMultiplier).takeIf { live && it.isFinite() && it > 0.0 } ?: 1.0
+        val learned = preferences.get(DoubleNonKey.DynamicCrPreview).takeIf { it.isFinite() && it > 0.0 } ?: 1.0
         val profile = used / usedMultiplier
-        val now = if (live) used else profile * (preferences.get(DoubleNonKey.DynamicCrPreview).takeIf { it.isFinite() && it > 0.0 } ?: 1.0)
+        val applied = live && abs(learned - usedMultiplier) < 0.001
+        val now = if (applied) used else profile * learned
         // A smaller CR is more insulin: the same tone as an AutoISF factor that makes the ISF stronger.
         val tone = AutoIsfTone.of(if (now > 0.0) profile / now else null)
-        return CrBadge(decimalFormatter.to1Decimal(profile), decimalFormatter.to1Decimal(now), live, tone)
+        return CrBadge(decimalFormatter.to1Decimal(profile), decimalFormatter.to1Decimal(now), applied, tone)
     }
 
     /** The pinned keys in their saved order, only those that exist, at most [AUTOISF_MAX_PINNED]. */

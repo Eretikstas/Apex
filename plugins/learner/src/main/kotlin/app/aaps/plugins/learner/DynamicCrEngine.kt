@@ -15,6 +15,9 @@ import kotlin.math.abs
  * - The multiplier moves to the aim by at most [STEP] and only every [GAP_MS]; with no aim it stays.
  * - A multiplier learned against another profile CR (the CR was changed in the profile since) starts again from 1.0.
  */
+/** Why the multiplier of a part of the day is where it is (user 13.12: shown on the learner screen). */
+enum class CrLiveWhy { FEW_MEALS, NOT_CONFIRMED, DRIFT, LOW_CONFIDENCE, STRONGER_OFF, MANY_LOWS, AT_AIM, WAITING, MOVING }
+
 object DynamicCrEngine {
 
     const val STEP = 0.05
@@ -29,6 +32,24 @@ object DynamicCrEngine {
         val lowShare = if (group.meals > 0) group.lowMeals.toDouble() / group.meals else 0.0
         if (aim < 1.0 && (!allowStronger || lowShare >= CrCardEngine.MAX_LOW_SHARE_FOR_STRONGER)) aim = 1.0
         return aim
+    }
+
+    /**
+     * Why the multiplier of [group]'s part of the day stands at [current]: the first rule of [aim] that stops it, or
+     * where it is on its way to the aim ([changedAt]: when a multiplier last moved).
+     */
+    fun why(group: CrGroup?, allowStronger: Boolean, current: Double, changedAt: Long, now: Long): CrLiveWhy {
+        if (group?.ratio == null || group.meals < CrCardEngine.MIN_MEALS) return CrLiveWhy.FEW_MEALS
+        val check = group.check
+        if (check.confirmed != true) return CrLiveWhy.NOT_CONFIRMED
+        if (check.drift) return CrLiveWhy.DRIFT
+        if (check.confidence == Confidence.LOW) return CrLiveWhy.LOW_CONFIDENCE
+        val ratio = group.ratio.coerceIn(DynamicCr.MIN, DynamicCr.MAX)
+        if (ratio < 1.0 && !allowStronger && current >= 1.0 - 1e-9) return CrLiveWhy.STRONGER_OFF
+        if (ratio < 1.0 && group.lowMeals.toDouble() / group.meals >= CrCardEngine.MAX_LOW_SHARE_FOR_STRONGER && current >= 1.0 - 1e-9) return CrLiveWhy.MANY_LOWS
+        val aim = aim(group, allowStronger) ?: return CrLiveWhy.NOT_CONFIRMED
+        if (abs(aim - current) < 0.005) return CrLiveWhy.AT_AIM
+        return if (now - changedAt < GAP_MS) CrLiveWhy.WAITING else CrLiveWhy.MOVING
     }
 
     /** The result: the new hourly values, and whether a multiplier moved (then the gap starts again). */

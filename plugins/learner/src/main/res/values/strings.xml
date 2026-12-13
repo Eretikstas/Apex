@@ -173,7 +173,7 @@
     <string name="learner_cr_skip_no_profile">profile of that time not known</string>
     <string name="learner_cr_live_on">Dynamic CR: on, the loop and the bolus wizard use it</string>
     <string name="learner_cr_live_off">Dynamic CR: off, only shown (switch in the AutoISF settings)</string>
-    <string name="learner_cr_live_none">Not learned yet: the CR card runs once a day.</string>
+    <string name="learner_cr_live_none">Not learned yet: it is worked out every 6 hours.</string>
     <string name="learner_cr_live_row" comment="%1$s=part of the day, %2$.2f=CR multiplier (1.05), %3$+.0f=change in percent (+5). Above 1 = weaker CR, less insulin">%1$s: CR x%2$.2f (%3$+.0f %%)</string>
     <string name="learner_cr_rule" formatted="false">Real CR = carbs / insulin needed in the 4 h after the meal (insulin above the basal, plus what the glucose at the end asks for). Hypo carbs eaten after count, so a meal that ended low says "too much insulin". Not used: another meal 3 h before or during, a low in the 2 h before, gaps, cannula. A change of 10 % at a time, from 4 meals and a difference of 10 %. A smaller CR (more insulin) is never proposed when 20 % or more of the meals ended low.</string>
     <string name="learner_cr_change" comment="%1$s=part of the day, %2$.1f=real CR, %3$.1f=used CR, %4$d=meals">Proposal for %1$s: real CR %2$.1f against %3$.1f (%4$d meals)</string>
@@ -422,4 +422,13 @@
     <string name="learner_aisf_set_uam_min">Max minutes of basal to limit SMB for UAM</string>
     <string name="learner_aisf_set_iob_th" formatted="false">IOB threshold, %</string>
     <string name="learner_aisf_set_max">AutoISF max</string>
+    <string name="learner_cr_why_few">why: fewer than 4 clean meals in 14 days</string>
+    <string name="learner_cr_why_not_confirmed">why: the newer meals do not confirm it yet</string>
+    <string name="learner_cr_why_drift">why: the newer meals differ from the older ones (the body changes now)</string>
+    <string name="learner_cr_why_low_confidence">why: the meals differ too much</string>
+    <string name="learner_cr_why_stronger_off">why: the meals ask for a stronger CR (more insulin), and that switch is off</string>
+    <string name="learner_cr_why_many_lows">why: a stronger CR is asked, but this part of the day often ends in a low</string>
+    <string name="learner_cr_why_at_aim">at the learned value</string>
+    <string name="learner_cr_why_waiting">on its way: next step of 0.05 after 3 days</string>
+    <string name="learner_cr_why_moving">on its way: moves at the next count</string>
 </resources>

@@ -81,6 +81,7 @@ import app.aaps.plugins.learner.AdviceWhy
 import app.aaps.plugins.learner.AutoIsfAdvisorCard
 import app.aaps.plugins.learner.AutoIsfSetting
 import app.aaps.plugins.learner.BasalVerdict
+import app.aaps.plugins.learner.CrLiveWhy
 import app.aaps.plugins.learner.IsfFactor
 import app.aaps.plugins.learner.IsfGroup
 import app.aaps.plugins.learner.IsfPart
@@ -760,6 +761,18 @@ private fun journalText(e: JournalEntry): String = when (e.kind) {
     JournalKind.CR                -> stringResource(R.string.learner_journal_cr, e.profileName, e.from.replace(";", ", "), e.to.replace(";", ", "))
 }
 
+private fun crLiveWhyText(w: CrLiveWhy): Int = when (w) {
+    CrLiveWhy.FEW_MEALS      -> R.string.learner_cr_why_few
+    CrLiveWhy.NOT_CONFIRMED  -> R.string.learner_cr_why_not_confirmed
+    CrLiveWhy.DRIFT          -> R.string.learner_cr_why_drift
+    CrLiveWhy.LOW_CONFIDENCE -> R.string.learner_cr_why_low_confidence
+    CrLiveWhy.STRONGER_OFF   -> R.string.learner_cr_why_stronger_off
+    CrLiveWhy.MANY_LOWS      -> R.string.learner_cr_why_many_lows
+    CrLiveWhy.AT_AIM         -> R.string.learner_cr_why_at_aim
+    CrLiveWhy.WAITING        -> R.string.learner_cr_why_waiting
+    CrLiveWhy.MOVING         -> R.string.learner_cr_why_moving
+}
+
 private fun crSlotName(slot: CrSlot): Int = when (slot) {
     CrSlot.MORNING -> R.string.learner_cr_slot_morning
     CrSlot.DAY     -> R.string.learner_cr_slot_day
@@ -889,6 +902,7 @@ private fun CrSection(status: Status, onAccept: () -> Unit, onRefuse: () -> Unit
             if (live == null) Text(stringResource(R.string.learner_cr_live_none), style = MaterialTheme.typography.bodySmall)
             else live.forEach { (slot, m) ->
                 Text(stringResource(R.string.learner_cr_live_row, stringResource(crSlotName(slot)), m, (m - 1.0) * 100.0), style = MaterialTheme.typography.bodyMedium)
+                status.crLiveWhy[slot]?.let { Text(stringResource(crLiveWhyText(it)), style = MaterialTheme.typography.bodySmall) }
             }
             Text(stringResource(R.string.learner_cr_rule), style = MaterialTheme.typography.bodySmall)
             status.crProposal?.let { p ->

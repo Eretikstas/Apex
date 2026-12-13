@@ -362,7 +362,8 @@ open class OpenAPSAutoISFPlugin(
         val crLearned = DynamicCr.forHour(
             hourly = DynamicCr.learned(preferences),
             hour = hourOfDay,
-            profileCr = profileCr,
+            // The learner compares with the profile CR at 100 %: a switch percentage does not reset the multiplier.
+            profileCr100 = profileCr * profile.percentage / 100.0,
             learnedAt = preferences.get(LongNonKey.LearnerCrLiveAt),
             now = now,
             allowStronger = preferences.get(BooleanKey.ApsAutoIsfDynamicCrStronger) && calm == CalmReason.NONE,
@@ -370,7 +371,7 @@ open class OpenAPSAutoISFPlugin(
         )
         val crLive = preferences.get(BooleanKey.ApsAutoIsfDynamicCr)
         val crMultiplier = if (crLive) crLearned.multiplier else 1.0
-        DynamicCr.store(preferences, crMultiplier, crLearned.multiplier, now)
+        DynamicCr.store(preferences, crMultiplier, crLearned.learned, now)
         if (crLearned.multiplier != 1.0 || crLearned.reason.isNotEmpty()) {
             val what = if (crLive) "Dynamic CR" else "Dynamic CR preview (not used)"
             val why = if (crLearned.reason.isNotEmpty()) " (${crLearned.reason})" else ""

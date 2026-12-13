@@ -229,6 +229,11 @@ class LearnerStore(private val preferences: Preferences) {
         get() = read().optLong(KEY_CR_LIVE_CHANGED, 0L)
         set(value) = edit { put(KEY_CR_LIVE_CHANGED, value) }
 
+    /** When the dynamic CR multipliers were last worked out (every `LearnerPlugin.DYNAMIC_CR_EVERY_MS`). */
+    var crLiveUpdatedAt: Long
+        get() = read().optLong(KEY_CR_LIVE_UPDATED, 0L)
+        set(value) = edit { put(KEY_CR_LIVE_UPDATED, value) }
+
     /** A waiting CR proposal (the CR card). */
     var crProposal: CrProposal?
         get() = read().optJSONObject(KEY_CR)?.let { o ->
@@ -378,6 +383,7 @@ class LearnerStore(private val preferences: Preferences) {
         const val KEY_PCT_APPLIED = "pct_applied_at"
         const val KEY_AUDIT_NOTIFIED = "audit_notified_at"
         const val KEY_CR_LIVE_CHANGED = "cr_live_changed_at"
+        const val KEY_CR_LIVE_UPDATED = "cr_live_updated_at"
         const val KEY_SPLIT_ON = "split_on"
         const val KEY_SPLIT_FAST_ON = "split_fast_on"
         const val KEY_SPLIT = "split_plan"

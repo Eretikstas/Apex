@@ -104,4 +104,45 @@ class DynamicCrEngineTest {
         assertThat(m(hourly(1.1), low = 10L).multiplier).isWithin(1e-9).of(1.1)
         assertThat(m(hourly(2.0)).multiplier).isWithin(1e-9).of(DynamicCr.MAX)
     }
+
+    // User 13.12.
+
+    @Test
+    fun `the learned value is kept for the overview when it is not used`() {
+        val now = 100 * day
+        val r = DynamicCr.forHour(hourly(0.9), 18, 10.0, now - day, now, allowStronger = false, minutesSinceLow = null)
+        assertThat(r.multiplier).isEqualTo(1.0)
+        assertThat(r.learned).isWithin(1e-9).of(0.9)
+        val low = DynamicCr.forHour(hourly(0.9), 18, 10.0, now - day, now, allowStronger = true, minutesSinceLow = 10L)
+        assertThat(low.learned).isWithin(1e-9).of(0.9)
+        assertThat(DynamicCr.forHour(hourly(1.1), 18, 10.0, now - day, now, false, null).learned).isWithin(1e-9).of(1.1)
+        assertThat(DynamicCr.forHour(null, 18, 10.0, now - day, now, false, null).learned).isEqualTo(1.0)
+    }
+
+    @Test
+    fun `a switch percentage does not reset, a profile CR change does`() {
+        // Learned against the profile CR 10 at 100 %. The loop passes CR in use x percentage / 100.
+        val now = 100 * day
+        val h = hourly(1.1)
+        // 80 % switch: CR in use 12.5, at 100 % again 10.
+        assertThat(DynamicCr.forHour(h, 18, 12.5 * 80 / 100.0, now - day, now, false, null).multiplier).isWithin(1e-9).of(1.1)
+        // The profile CR itself is now 11: reset.
+        assertThat(DynamicCr.forHour(h, 18, 11.0, now - day, now, false, null).multiplier).isEqualTo(1.0)
+    }
+
+    @Test
+    fun `why the multiplier stands where it is`() {
+        val now = 100 * day
+        fun w(g: CrGroup?, stronger: Boolean = false, current: Double = 1.0, changedAt: Long = 0L) = DynamicCrEngine.why(g, stronger, current, changedAt, now)
+        assertThat(w(null)).isEqualTo(CrLiveWhy.FEW_MEALS)
+        assertThat(w(group(CrSlot.DAY, 1.1, meals = 3))).isEqualTo(CrLiveWhy.FEW_MEALS)
+        assertThat(w(group(CrSlot.DAY, 1.1, confirmed = false))).isEqualTo(CrLiveWhy.NOT_CONFIRMED)
+        assertThat(w(group(CrSlot.DAY, 1.1, drift = true))).isEqualTo(CrLiveWhy.DRIFT)
+        assertThat(w(group(CrSlot.DAY, 1.1, confidence = Confidence.LOW))).isEqualTo(CrLiveWhy.LOW_CONFIDENCE)
+        assertThat(w(group(CrSlot.DAY, 0.9))).isEqualTo(CrLiveWhy.STRONGER_OFF)
+        assertThat(w(group(CrSlot.DAY, 0.9, lows = 3), stronger = true)).isEqualTo(CrLiveWhy.MANY_LOWS)
+        assertThat(w(group(CrSlot.DAY, 1.1), current = 1.1)).isEqualTo(CrLiveWhy.AT_AIM)
+        assertThat(w(group(CrSlot.DAY, 1.1), current = 1.05, changedAt = now - day)).isEqualTo(CrLiveWhy.WAITING)
+        assertThat(w(group(CrSlot.DAY, 1.1), current = 1.05, changedAt = now - 4 * day)).isEqualTo(CrLiveWhy.MOVING)
+    }
 }

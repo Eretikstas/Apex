@@ -173,7 +173,7 @@
     <string name="learner_cr_skip_no_profile">профиль того времени неизвестен</string>
     <string name="learner_cr_live_on">Динамический CR: включён, его берут петля и калькулятор болюса</string>
     <string name="learner_cr_live_off">Динамический CR: выключен, только показ (переключатель в настройках AutoISF)</string>
-    <string name="learner_cr_live_none">Ещё не выучен: карточка CR считается раз в сутки.</string>
+    <string name="learner_cr_live_none">Ещё не выучен: считается каждые 6 часов.</string>
     <string name="learner_cr_live_row">%1$s: CR ×%2$.2f (%3$+.0f %%)</string>
     <string name="learner_cr_rule" formatted="false">Настоящий CR = углеводы / нужный инсулин за 4 ч после еды (инсулин сверх базала плюс то, что просит глюкоза в конце). Углеводы на гипо после еды считаются съеденными, поэтому еда, кончившаяся низкой, говорит «инсулина было много». Не берётся: другая еда за 3 ч до или во время, гипо за 2 ч до, пропуски, катетер. Шаг 10 %, от 4 приёмов и разницы от 10 %. Меньший CR (больше инсулина) не предлагается, если 20 % приёмов и больше кончились низкой.</string>
     <string name="learner_cr_change">Предложение на %1$s: настоящий CR %2$.1f против %3$.1f (%4$d приёмов)</string>
@@ -422,4 +422,13 @@
     <string name="learner_aisf_set_uam_min">Макс. минут базала для предела SMB при UAM</string>
     <string name="learner_aisf_set_iob_th" formatted="false">Порог IOB, %</string>
     <string name="learner_aisf_set_max">AutoISF max</string>
+    <string name="learner_cr_why_few">почему: меньше 4 чистых еды за 14 дней</string>
+    <string name="learner_cr_why_not_confirmed">почему: новые еды пока не подтверждают</string>
+    <string name="learner_cr_why_drift">почему: новые еды отличаются от старых (организм сейчас меняется)</string>
+    <string name="learner_cr_why_low_confidence">почему: еды слишком разные</string>
+    <string name="learner_cr_why_stronger_off">почему: еды просят CR сильнее (больше инсулина), а этот переключатель выключен</string>
+    <string name="learner_cr_why_many_lows">почему: просят CR сильнее, но эта часть дня часто кончается гипо</string>
+    <string name="learner_cr_why_at_aim">стоит на насчитанном значении</string>
+    <string name="learner_cr_why_waiting">в пути: следующий шаг 0,05 через 3 дня</string>
+    <string name="learner_cr_why_moving">в пути: сдвинется при следующем расчёте</string>
 </resources>

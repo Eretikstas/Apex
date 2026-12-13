@@ -424,5 +424,5 @@
     <string name="ring_clock_hour_carbs" comment="%1$d=carbs in grams">Carbs %1$d g</string>
     <string name="overview_dynamic_cr_label">Carb ratio: profile and now</string>
     <string name="overview_dynamic_cr_live" comment="Wheat badge in the AutoISF chip, dynamic CR on. %1$s = profile CR, %2$s = CR in use now. Example: 10.0→11.0">%1$s→%2$s</string>
-    <string name="overview_dynamic_cr_preview" comment="Wheat badge, dynamic CR off: %1$s = profile CR in use, %2$s = what the dynamic CR would be. Example: 10.0 (11.0)">%1$s (%2$s)</string>
+    <string name="overview_dynamic_cr_preview" comment="Wheat badge, the learned CR is not used now (dynamic CR off, a stronger CR not allowed or just after a low): %1$s = profile CR in use, %2$s = what the dynamic CR would be. Example: 10.0 (11.0)">%1$s (%2$s)</string>
 </resources>

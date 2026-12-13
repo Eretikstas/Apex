@@ -210,6 +210,8 @@ class LearnerPlugin(
         val crProposal: CrProposal? = null,
         /** Dynamic CR: the CR multiplier of each part of the day (null: not learned yet), and whether the loop uses it. */
         val crLive: Map<CrSlot, Double>? = null,
+        /** Why each part of the day's multiplier is where it is. */
+        val crLiveWhy: Map<CrSlot, CrLiveWhy> = emptyMap(),
         val crLiveOn: Boolean = false,
         /** Our switches and their state (the "our settings" card). */
         val ours: List<OurSwitch> = emptyList(),
@@ -399,8 +401,6 @@ class LearnerPlugin(
             crCard.proposal?.let { g -> CrProposal(crName, now, g.slot, CrCardEngine.changes(g.slot, ic, g.factor), g.meals, g.realCr ?: 0.0, g.usedCr) }
         }
         aapsLogger.debug(LTag.APS, "Learner: CR card ${crResult?.second}")
-        // Dynamic CR (user 12.12): the multipliers by part of the day, also with the switch off (then only shown).
-        crResult?.let { (_, crCard, ic) -> runCatching { updateDynamicCr(crCard, ic, now) }.onFailure { aapsLogger.error(LTag.APS, "Learner: dynamic CR failed", it) } }
         // The live dynamic CR already changes the CR in the loop and the wizard: a CR proposal on top would count twice.
         val liveCr = prefs.get(BooleanKey.ApsAutoIsfDynamicCr)
         // One change at a time: the basal first; nothing new while the last applied change is still judged
@@ -720,7 +720,14 @@ class LearnerPlugin(
             DeliveryCheckEngine.check(runs.filter { it.time in from..until }, boluses.filter { it.time <= now - 300_000L }, tbrs, since = from, until = until)
         }.onFailure { aapsLogger.error(LTag.APS, "Learner: delivery check failed", it) }.getOrNull()
         audit = runCatching { changeAudit(now) }.onFailure { aapsLogger.error(LTag.APS, "Learner: change audit failed", it) }.getOrNull()
-        cr = runCatching { crCard(history.steps(now, CrCardEngine.DAYS))?.second }.onFailure { aapsLogger.error(LTag.APS, "Learner: CR card failed", it) }.getOrNull()
+        val crResult = runCatching { crCard(history.steps(now, CrCardEngine.DAYS)) }.onFailure { aapsLogger.error(LTag.APS, "Learner: CR card failed", it) }.getOrNull()
+        cr = crResult?.second
+        // Dynamic CR (user 12.12; every report run since 13.12, not only with the 4 day card): the multipliers by part of
+        // the day, also with the switch off (then only shown). Each still moves at most 0.05 in 3 days.
+        if (now - store.crLiveUpdatedAt >= DYNAMIC_CR_EVERY_MS) crResult?.let { (_, crCard, ic) ->
+            runCatching { updateDynamicCr(crCard, ic, now) }.onSuccess { store.crLiveUpdatedAt = now }
+                .onFailure { aapsLogger.error(LTag.APS, "Learner: dynamic CR failed", it) }
+        }
         observedIsf = runCatching { observedIsf(steps, runs) }.onFailure { aapsLogger.error(LTag.APS, "Learner: observed ISF failed", it) }.getOrNull()
         autoIsfAdvice = runCatching {
             val week = steps.takeLast(AutoIsfAdvisorEngine.DAYS * STEPS_PER_DAY)
@@ -833,12 +840,12 @@ class LearnerPlugin(
     }
 
     /**
-     * Writes the dynamic CR multipliers (`DynamicCr`) from the CR card. [ic] is the profile CR per hour at 100 %; the
-     * loop uses it with the running percentage, so the base is ic / percentage.
+     * Writes the dynamic CR multipliers (`DynamicCr`) from the CR card. [ic] is the profile CR per hour at 100 %, and that
+     * is the base the loop compares with (user 13.12): a switch percentage does not reset the multipliers, only a change
+     * of the CR in the profile does.
      */
-    private suspend fun updateDynamicCr(card: CrCard, ic: DoubleArray, now: Long) {
-        val pct = (profileFunction.getRequestedProfile()?.percentage ?: 100).coerceAtLeast(1) / 100.0
-        val base = DoubleArray(24) { ic[it] / pct }
+    private fun updateDynamicCr(card: CrCard, ic: DoubleArray, now: Long) {
+        val base = ic.copyOf()
         val update = DynamicCrEngine.update(
             previous = DynamicCr.learned(prefs),
             groups = card.groups,
@@ -852,6 +859,17 @@ class LearnerPlugin(
         if (update.moved) {
             store.crLiveChangedAt = now
             aapsLogger.debug(LTag.APS, "Learner: dynamic CR moved: ${DynamicCr.encode(update.hourly)}")
+        }
+    }
+
+    /** Why each part of the day's dynamic CR multiplier stands where it is, from the last CR card. */
+    private fun crLiveWhy(): Map<CrSlot, CrLiveWhy> {
+        val card = cr ?: return emptyMap()
+        val learned = DynamicCr.learned(prefs)
+        val stronger = prefs.get(BooleanKey.ApsAutoIsfDynamicCrStronger)
+        val now = dateUtil.now()
+        return CrSlot.entries.associateWith { slot ->
+            DynamicCrEngine.why(card.groups.firstOrNull { it.slot == slot }, stronger, learned?.multipliers?.get(slot.fromHour % 24) ?: 1.0, store.crLiveChangedAt, now)
         }
     }
 
@@ -1117,6 +1135,7 @@ class LearnerPlugin(
             cr = cr,
             crProposal = store.crProposal,
             crLive = DynamicCr.learned(prefs)?.let { h -> CrSlot.entries.associateWith { h.multipliers[it.fromHour % 24] } },
+            crLiveWhy = crLiveWhy(),
             crLiveOn = prefs.get(BooleanKey.ApsAutoIsfDynamicCr),
             ours = listOf(
                 OurSwitch(R.string.learner_our_calm_low, prefs.get(BooleanKey.ApsAutoIsfCalmAfterLow)),
@@ -1190,6 +1209,7 @@ class LearnerPlugin(
         /** The pause after any applied change before a card of another kind may propose (user 12.12: 3 days). */
         const val CHANGE_GAP_MS = 3 * 86_400_000L
         const val REPORT_EVERY_MS = 3_600_000L
+        const val DYNAMIC_CR_EVERY_MS = 6 * 3_600_000L
         const val PCT_MAX_AGE_MS = 2 * 86_400_000L
     }
 }
