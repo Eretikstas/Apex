@@ -675,8 +675,6 @@
     <string name="pref_title_oaps_aimi_pregnancy_pre_tdd">Total daily insulin before pregnancy (U/day)</string>
     <string name="pref_title_oaps_aimi_night">AIMI night</string>
     <string name="pref_title_oaps_aimi_honeymoon">AIMI honeymoon</string>
-    <string name="pref_title_oaps_aimi_soft_pai">Soft PAI</string>
-    <string name="pref_summary_oaps_aimi_soft_pai">When glucose rises and little insulin is active, AIMI makes ISF stronger. With this on, ISF is cut to 0.85 of its value, not to 0.60.</string>
     <string name="pref_title_oaps_aimi_target_not_below_profile">Do not lower the target below profile</string>
     <string name="pref_summary_oaps_aimi_target_not_below_profile">When glucose rises fast, AIMI may set a lower target to give more insulin. With this on, the target never goes below the profile target.</string>
     <string name="pref_title_oaps_aimi_t3c_adaptive_basal_enabled">AIMI T3C adaptive basal enabled</string>

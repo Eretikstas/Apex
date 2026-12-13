@@ -163,14 +163,9 @@ internal fun decideBasalAimiTddCarbLimitsTirEarlyBasalAndPaiIsf(
     if (delta > 1.5 && bg > 120) {
         val urgencyFactor = when {
             iobPeakMinutes > 45 || iobPeakMinutes < -30 -> {
-                // The soft switch keeps the ISF cut small: 0.85 instead of 0.60.
-                if (preferences.get(BooleanKey.OApsAIMISoftPai)) {
-                    consoleLog.add("PAI: BG rising & IOB badly timed. SOFT (0.85).")
-                    0.85
-                } else {
-                    consoleLog.add("PAI: BG rising & IOB badly timed. AGGRESSIVE.")
-                    0.60
-                }
+                // Was 0.60 upstream. For a child after a hypo that cut was too deep, so ISF is cut to 0.85 only.
+                consoleLog.add("PAI: BG rising & IOB badly timed. SOFT (0.85).")
+                0.85
             }
             iobActivityIn30Min < iobActivityNow * 0.9 -> {
                 consoleLog.add("PAI: BG rising & IOB activity will drop. PROACTIVE.")

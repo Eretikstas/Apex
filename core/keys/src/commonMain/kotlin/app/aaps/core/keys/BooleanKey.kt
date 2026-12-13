@@ -363,12 +363,6 @@ enum class BooleanKey(
     OApsAIMIpregnancy("key_use_AimiPregnancy",false, title = KeysStrings.pref_title_oaps_aimi_pregnancy),
     OApsAIMInight("OApsAIMI_Enable_night",false, title = KeysStrings.pref_title_oaps_aimi_night),
     OApsAIMIhoneymoon("key_use_Aimi_honeymoon",false, title = KeysStrings.pref_title_oaps_aimi_honeymoon),
-    OApsAIMISoftPai(
-        "key_aimi_soft_pai",
-        true,
-        title = KeysStrings.pref_title_oaps_aimi_soft_pai,
-        summary = KeysStrings.pref_summary_oaps_aimi_soft_pai,
-    ),
     OApsAIMITargetNotBelowProfile(
         "key_aimi_target_not_below_profile",
         false,
