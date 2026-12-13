@@ -254,13 +254,19 @@ class LearnerStore(private val preferences: Preferences) {
         get() = read().optBoolean(KEY_SPLIT_ON, false)
         set(value) = edit { put(KEY_SPLIT_ON, value) }
 
+    /** The fast rise rule of the split bolus (asked before it is turned on). Off by default. */
+    var splitFastOn: Boolean
+        get() = read().optBoolean(KEY_SPLIT_FAST_ON, false)
+        set(value) = edit { put(KEY_SPLIT_FAST_ON, value) }
+
     /** A split meal waiting for its rest. */
     var splitPlan: SplitPlan?
         get() = read().optJSONObject(KEY_SPLIT)?.let { o ->
             runCatching {
                 SplitPlan(
                     o.getLong("at"), MealType.valueOf(o.getString("type")), o.getDouble("total"), o.getDouble("first"), o.optDouble("carbs", 0.0),
-                    warnAt = if (o.has("warnAt")) o.getLong("warnAt") else null, warnU = o.optDouble("warnU", 0.0)
+                    warnAt = if (o.has("warnAt")) o.getLong("warnAt") else null, warnU = o.optDouble("warnU", 0.0),
+                    earlyU = o.optDouble("earlyU", 0.0)
                 )
             }.getOrNull()
         }
@@ -268,7 +274,7 @@ class LearnerStore(private val preferences: Preferences) {
             if (value == null) remove(KEY_SPLIT)
             else put(
                 KEY_SPLIT, JSONObject().put("at", value.madeAt).put("type", value.type.name).put("total", value.totalU).put("first", value.firstU).put("carbs", value.carbsG)
-                    .apply { value.warnAt?.let { put("warnAt", it) } }.put("warnU", value.warnU)
+                    .apply { value.warnAt?.let { put("warnAt", it) } }.put("warnU", value.warnU).put("earlyU", value.earlyU)
             )
         }
 
@@ -373,6 +379,7 @@ class LearnerStore(private val preferences: Preferences) {
         const val KEY_AUDIT_NOTIFIED = "audit_notified_at"
         const val KEY_CR_LIVE_CHANGED = "cr_live_changed_at"
         const val KEY_SPLIT_ON = "split_on"
+        const val KEY_SPLIT_FAST_ON = "split_fast_on"
         const val KEY_SPLIT = "split_plan"
         const val KEY_SPLIT_MEALS = "split_meals"
         const val KEY_LOW_PRED_ON = "low_pred_on"

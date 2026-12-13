@@ -20,6 +20,8 @@ data class SplitPlan(
     val warnAt: Long? = null,
     /** The units named in that notice: what is given then is never more. */
     val warnU: Double = 0.0,
+    /** Units given early by the fast rise rule (0: none). The early part is given once per meal. */
+    val earlyU: Double = 0.0,
 ) {
 
     /** The most the rest may be: the plan's rest, but never over [SplitBolusEngine.MAX_REST_U] or half of the dose. */
@@ -35,6 +37,9 @@ sealed class SplitDecision {
 
     /** Give [units] now (the rest minus every other bolus given since the meal). */
     data class Give(val units: Double) : SplitDecision()
+
+    /** Fast rise rule: give [units] (half of the rest) now; the plan stays and the later rule may give the remainder. */
+    data class GiveEarly(val units: Double) : SplitDecision()
 
     /** Nothing more to give: the loop's SMB or a bolus by hand covered the rest. */
     data object Covered : SplitDecision()
@@ -70,6 +75,11 @@ data class SplitLoopState(val lowestPredictionMgdl: Double?, val lowInLast45Min:
  * - Not seen by 90 minutes (SLOW: 180) -> the rest is dropped and the family gets a notice.
  * - The rest is never over [MAX_REST_U] (1 U) and never over half of the dose.
  * - Before the rest goes the family gets a notice with a cancel button; the rest goes a minute later ([readyToGive]).
+ * - Fast rise rule (its own switch, OFF by default, user 13.12): from 10 to 20 minutes after the meal, glucose at
+ *   7.0 or more and up by [FAST_STEP_MGDL] (0.3 mmol/L) or more in each of the last two 5 minute steps -> half of the rest
+ *   goes now (after the same notice), once per meal; the usual rule may give the remainder from 20 minutes. All guards
+ *   above apply. On 60 days of history it gave rests after more meals, but lows after a rest went from 5 of 28 to 9 of
+ *   34 meals: that is why it is off by default.
  * - For 3 hours after the meal: glucose under 4.5 mmol/L and falling 0.5 in 15 minutes -> a waiting rest is cancelled
  *   and the family gets an urgent notice that carbs may be needed ([fallsAfterMeal]). On 60 days of history this rule
  *   fired after 58 of 107 meals, 39 of them went under 3.9 later (with the bigger real meal boluses).
@@ -77,6 +87,8 @@ data class SplitLoopState(val lowestPredictionMgdl: Double?, val lowInLast45Min:
 object SplitBolusEngine {
 
     const val CHECK_FROM_MS = 20 * 60_000L
+    const val FAST_FROM_MS = 10 * 60_000L
+    const val FAST_STEP_MGDL = 5.4
     const val NORMAL_LIMIT_MS = 90 * 60_000L
     const val SLOW_LIMIT_MS = 180 * 60_000L
     const val LOW_MGDL = 81.0
@@ -116,20 +128,30 @@ object SplitBolusEngine {
     /**
      * The decision at [now]. [bgMgdl] is the last smoothed sensor glucose, [delta15Mgdl] its change over the last
      * 15 minutes, [otherBolusU] every bolus given since the meal except the first part (SMB and by hand), [loop] the
-     * loop's prediction and the recent low.
+     * loop's prediction and the recent low. [fastOn] is the fast rise switch, [steps5Mgdl] the change of the last and the
+     * one before last 5 minute steps (null: not known).
      */
-    fun decide(now: Long, plan: SplitPlan, bgMgdl: Double?, delta15Mgdl: Double?, otherBolusU: Double, loop: SplitLoopState, stepU: Double): SplitDecision {
+    fun decide(
+        now: Long, plan: SplitPlan, bgMgdl: Double?, delta15Mgdl: Double?, otherBolusU: Double, loop: SplitLoopState, stepU: Double,
+        fastOn: Boolean = false, steps5Mgdl: Pair<Double, Double>? = null,
+    ): SplitDecision {
         val rest = floorTo(plan.restU - otherBolusU.coerceAtLeast(0.0), stepU)
         if (rest < MIN_BOLUS_U) return SplitDecision.Covered
         val age = now - plan.madeAt
         val limit = if (plan.type == MealType.SLOW) SLOW_LIMIT_MS else NORMAL_LIMIT_MS
         if (age > limit) return SplitDecision.Dropped
-        if (age < CHECK_FROM_MS) return SplitDecision.Wait(SplitWait.TOO_EARLY)
+        val early = age < CHECK_FROM_MS
+        if (early && (!fastOn || plan.earlyU > 0.0 || age < FAST_FROM_MS)) return SplitDecision.Wait(SplitWait.TOO_EARLY)
         if (bgMgdl == null || bgMgdl < LOW_MGDL) return SplitDecision.Wait(SplitWait.LOW)
         if (delta15Mgdl == null || delta15Mgdl < 0) return SplitDecision.Wait(SplitWait.FALLING)
         if (loop.lowInLast45Min) return SplitDecision.Wait(SplitWait.AFTER_LOW)
         val predicted = loop.lowestPredictionMgdl ?: return SplitDecision.Wait(SplitWait.NO_LOOP)
         if (predicted < LOOP_LOW_MGDL) return SplitDecision.Wait(SplitWait.LOOP_PREDICTS_LOW)
+        if (early) {
+            val fast = bgMgdl >= MIN_GIVE_MGDL && steps5Mgdl != null && steps5Mgdl.first >= FAST_STEP_MGDL && steps5Mgdl.second >= FAST_STEP_MGDL
+            val half = floorTo(rest / 2.0, stepU)
+            return if (fast && half >= MIN_BOLUS_U) SplitDecision.GiveEarly(half) else SplitDecision.Wait(SplitWait.TOO_EARLY)
+        }
         val seen = bgMgdl >= MIN_GIVE_MGDL && delta15Mgdl >= RISE_MGDL
         return if (seen) SplitDecision.Give(rest) else SplitDecision.Wait(SplitWait.NO_FOOD_SEEN)
     }

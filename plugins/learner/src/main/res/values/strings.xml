@@ -391,4 +391,7 @@
     <string name="learner_factor_pp">after a meal (pp)</string>
     <string name="learner_factor_dura">long high (dura)</string>
     <string name="learner_factor_none">all near 1</string>
+    <string name="learner_split_fast_title">Fast rise: half of the rest earlier</string>
+    <string name="learner_split_fast_rule">Off by default. GIVES INSULIN earlier. From 10 to 20 min after the meal: glucose 7.0 or more and up 0.3 or more in each of the last two 5 min steps -> half of the rest now, after the same notice, once per meal. All guards of the split bolus apply. The usual rule may give the remainder from 20 min.</string>
+    <string name="learner_split_fast_ask">On 60 days of history this rule gave a rest after more meals, but lows under 3.9 after a rest went from 5 of 28 to 9 of 34 meals. Turn it on?</string>
 </resources>

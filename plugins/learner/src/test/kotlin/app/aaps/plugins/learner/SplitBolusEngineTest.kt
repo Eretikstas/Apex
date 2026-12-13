@@ -145,4 +145,46 @@ class SplitBolusEngineTest {
         assertThat(SplitBolusEngine.fallsAfterMeal(t0 + 181 * min, t0, 75.0, -10.0)).isFalse() // too late
         assertThat(SplitBolusEngine.fallsAfterMeal(t0 + 60 * min, t0, null, -10.0)).isFalse()
     }
+
+    // Fast rise rule (user 13.12, own switch, off by default).
+
+    private val rising = 6.0 to 6.0
+
+    @Test
+    fun `fast rise gives half of the rest from 10 minutes when the switch is on`() {
+        val d = SplitBolusEngine.decide(t0 + 12 * min, normal(), 140.0, 18.0, 0.0, loopOk, step, fastOn = true, steps5Mgdl = rising)
+        assertThat(d).isInstanceOf(SplitDecision.GiveEarly::class.java)
+        assertThat((d as SplitDecision.GiveEarly).units).isWithin(1e-9).of(0.4)
+    }
+
+    @Test
+    fun `fast rise does nothing when off, before 10 minutes, twice or on a slow rise`() {
+        val wait = SplitDecision.Wait(SplitWait.TOO_EARLY)
+        assertThat(SplitBolusEngine.decide(t0 + 12 * min, normal(), 140.0, 18.0, 0.0, loopOk, step, fastOn = false, steps5Mgdl = rising)).isEqualTo(wait)
+        assertThat(SplitBolusEngine.decide(t0 + 8 * min, normal(), 140.0, 18.0, 0.0, loopOk, step, fastOn = true, steps5Mgdl = rising)).isEqualTo(wait)
+        assertThat(SplitBolusEngine.decide(t0 + 12 * min, normal().copy(earlyU = 0.4), 140.0, 18.0, 0.4, loopOk, step, fastOn = true, steps5Mgdl = rising)).isEqualTo(wait)
+        assertThat(SplitBolusEngine.decide(t0 + 12 * min, normal(), 140.0, 18.0, 0.0, loopOk, step, fastOn = true, steps5Mgdl = 6.0 to 3.0)).isEqualTo(wait)
+        assertThat(SplitBolusEngine.decide(t0 + 12 * min, normal(), 120.0, 18.0, 0.0, loopOk, step, fastOn = true, steps5Mgdl = rising)).isEqualTo(wait)
+        assertThat(SplitBolusEngine.decide(t0 + 12 * min, normal(), 140.0, 18.0, 0.0, loopOk, step, fastOn = true, steps5Mgdl = null)).isEqualTo(wait)
+    }
+
+    @Test
+    fun `fast rise keeps every guard`() {
+        val low = SplitLoopState(lowestPredictionMgdl = 80.0, lowInLast45Min = false)
+        assertThat(SplitBolusEngine.decide(t0 + 12 * min, normal(), 140.0, 18.0, 0.0, low, step, fastOn = true, steps5Mgdl = rising))
+            .isEqualTo(SplitDecision.Wait(SplitWait.LOOP_PREDICTS_LOW))
+        val afterLow = SplitLoopState(lowestPredictionMgdl = 130.0, lowInLast45Min = true)
+        assertThat(SplitBolusEngine.decide(t0 + 12 * min, normal(), 140.0, 18.0, 0.0, afterLow, step, fastOn = true, steps5Mgdl = rising))
+            .isEqualTo(SplitDecision.Wait(SplitWait.AFTER_LOW))
+        // SMB since the meal comes off first: 0.8 - 0.6 = 0.2, half 0.1.
+        val d = SplitBolusEngine.decide(t0 + 12 * min, normal(), 140.0, 18.0, 0.6, loopOk, step, fastOn = true, steps5Mgdl = rising)
+        assertThat((d as SplitDecision.GiveEarly).units).isWithin(1e-9).of(0.1)
+    }
+
+    @Test
+    fun `after the early half the usual rule gives only the remainder`() {
+        val plan = normal().copy(earlyU = 0.4)
+        val d = SplitBolusEngine.decide(t0 + 25 * min, plan, 140.0, 18.0, 0.4, loopOk, step, fastOn = true, steps5Mgdl = rising)
+        assertThat((d as SplitDecision.Give).units).isWithin(1e-9).of(0.4)
+    }
 }

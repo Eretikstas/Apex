@@ -165,6 +165,18 @@ class LearnerHistory(
         return Pair(newest.recalculated, old?.let { newest.recalculated - it.recalculated })
     }
 
+    /**
+     * For the fast rise rule: the change of the newest smoothed glucose over the last 5 minutes and over the 5 minutes
+     * before that, mg/dL, or null when a value is missing.
+     */
+    fun smoothedSteps5(now: Long): Pair<Double, Double>? {
+        val v = iobCobCalculator.ads.getStatusDataCopy().orEmpty().filter { it.timestamp <= now }.sortedBy { it.timestamp }
+        val a = v.lastOrNull()?.takeIf { now - it.timestamp <= 600_000L } ?: return null
+        val b = v.lastOrNull { a.timestamp - it.timestamp in 240_000L..360_000L } ?: return null
+        val c = v.lastOrNull { b.timestamp - it.timestamp in 240_000L..360_000L } ?: return null
+        return Pair(a.recalculated - b.recalculated, b.recalculated - c.recalculated)
+    }
+
     /** Every bolus (SMB and by hand, no priming) from [from] to [now] as (time, units). */
     suspend fun bolusesSince(from: Long, now: Long): List<Pair<Long, Double>> =
         persistenceLayer.getBolusesFromTimeToTime(from, now, true).filter { it.type != BS.Type.PRIMING }.map { it.timestamp to it.amount }

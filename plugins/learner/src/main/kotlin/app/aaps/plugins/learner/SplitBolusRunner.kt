@@ -59,6 +59,8 @@ class SplitBolusRunner(
 
     data class State(
         val on: Boolean = false,
+        /** The fast rise rule is on. */
+        val fastOn: Boolean = false,
         val preview: SplitPlan? = null,
         val plan: SplitPlan? = null,
         val message: String = "",
@@ -73,7 +75,7 @@ class SplitBolusRunner(
         val proposals: List<ShareProposal> = emptyList(),
     )
 
-    private val _state = MutableStateFlow(State(on = store.splitOn, plan = store.splitPlan))
+    private val _state = MutableStateFlow(State(on = store.splitOn, fastOn = store.splitFastOn, plan = store.splitPlan))
     val state: StateFlow<State> = _state.asStateFlow()
     private val giving = AtomicBoolean(false)
     private var job: Job? = null
@@ -92,6 +94,11 @@ class SplitBolusRunner(
     }
 
     /** The user's switch (the screen asks first). Off drops a waiting rest. */
+    fun setFastOn(on: Boolean) {
+        store.splitFastOn = on
+        publish()
+    }
+
     fun setOn(on: Boolean) {
         store.splitOn = on
         if (!on) {
@@ -250,8 +257,12 @@ class SplitBolusRunner(
         if (!store.splitOn) return cancel()
         val other = SplitBolusEngine.otherBoluses(history.bolusesSince(plan.madeAt - 60_000L, now), plan.madeAt, plan.firstU)
         val loopState = SplitLoopState(loopPrediction(now), history.lowInLast(now, AFTER_LOW_MINUTES))
-        when (val d = SplitBolusEngine.decide(now, plan, bg, delta15, other, loopState, STEP)) {
-            is SplitDecision.Give -> giveOrWarn(plan, d.units, now)
+        val fastOn = store.splitFastOn
+        val steps5 = if (fastOn) history.smoothedSteps5(now) else null
+        when (val d = SplitBolusEngine.decide(now, plan, bg, delta15, other, loopState, STEP, fastOn, steps5)) {
+            // A notice made for the early half that runs past 20 min still gives only that half, and the plan stays.
+            is SplitDecision.Give -> giveOrWarn(plan, d.units, now, early = plan.earlyU == 0.0 && plan.warnAt?.let { it - plan.madeAt < SplitBolusEngine.CHECK_FROM_MS } == true)
+            is SplitDecision.GiveEarly -> giveOrWarn(plan, d.units, now, early = true)
 
             SplitDecision.Covered -> {
                 endMeal(plan.madeAt) { it.copy(end = SplitEnd.COVERED) }
@@ -298,7 +309,7 @@ class SplitBolusRunner(
     }
 
     /** First a notice with a cancel button; the rest goes about a minute later if it still may go. Never more than told. */
-    private suspend fun giveOrWarn(plan: SplitPlan, units: Double, now: Long) {
+    private suspend fun giveOrWarn(plan: SplitPlan, units: Double, now: Long, early: Boolean = false) {
         if (runningModeGuard.rejectionMessage(PumpCommandGate.CommandKind.BOLUS) != null) return
         if (SplitBolusEngine.mustWarn(plan, now)) {
             store.splitPlan = plan.copy(warnAt = now, warnU = units)
@@ -313,7 +324,8 @@ class SplitBolusRunner(
         }
         if (!SplitBolusEngine.readyToGive(plan, now)) return
         val give = minOf(units, plan.warnU)
-        store.splitPlan = null
+        // The early part keeps the plan (the usual rule may give the remainder later); the usual rest ends it.
+        store.splitPlan = if (early) plan.copy(warnAt = null, warnU = 0.0, earlyU = give) else null
         dismissWarn()
         val dbi = DetailedBolusInfo().apply {
             insulin = give
@@ -325,10 +337,12 @@ class SplitBolusRunner(
         loopNotes.clear(NOTE_SOURCE)
         if (r.success) {
             loopNotes.put(LoopNote(NOTE_SOURCE, rh.gs(R.string.learner_why_split_given, give), now, now + NOTE_SHORT_MS))
-            endMeal(plan.madeAt) { it.copy(end = SplitEnd.GIVEN, restU = give, restAt = now) }
+            endMeal(plan.madeAt) { it.copy(end = if (early) it.end else SplitEnd.GIVEN, restU = it.restU + give, restAt = now) }
             nsHints.send("split", rh.gs(R.string.learner_split_rest_given, give), always = true)
         } else {
             notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_split_failed, r.comment), level = NotificationLevel.URGENT)
+            // A failed bolus ends the meal, also an early one: nothing more is given by itself.
+            store.splitPlan = null
             endMeal(plan.madeAt) { it.copy(end = SplitEnd.DROPPED) }
         }
         aapsLogger.debug(LTag.APS, "Learner: split rest $give U, success=${r.success}")
@@ -341,7 +355,7 @@ class SplitBolusRunner(
     }
 
     private fun publish(message: String = _state.value.message) {
-        _state.value = _state.value.copy(on = store.splitOn, plan = store.splitPlan, message = message, waitReason = if (store.splitPlan == null) null else _state.value.waitReason)
+        _state.value = _state.value.copy(on = store.splitOn, fastOn = store.splitFastOn, plan = store.splitPlan, message = message, waitReason = if (store.splitPlan == null) null else _state.value.waitReason)
     }
 
     private fun note(text: String, now: Long, keepMs: Long) = loopNotes.put(LoopNote(NOTE_SOURCE, text, now, now + keepMs))

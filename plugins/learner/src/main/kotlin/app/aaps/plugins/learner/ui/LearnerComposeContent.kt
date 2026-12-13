@@ -162,6 +162,7 @@ private fun LearnerScreen(plugin: LearnerPlugin) {
         auditorReport = plugin::auditorReport,
         split = split,
         onSplitOn = plugin.split::setOn,
+        onSplitFastOn = plugin.split::setFastOn,
         onSplitPreview = plugin.split::preview,
         onSplitStart = plugin.split::startMeal,
         onSplitCancel = plugin.split::cancel,
@@ -201,6 +202,7 @@ internal fun LearnerScreenContent(
     auditorReport: () -> String = { "" },
     split: SplitBolusRunner.State = SplitBolusRunner.State(),
     onSplitOn: (Boolean) -> Unit = {},
+    onSplitFastOn: (Boolean) -> Unit = {},
     onSplitPreview: (Double, MealType) -> Unit = { _, _ -> },
     onSplitStart: () -> Unit = {},
     onSplitCancel: () -> Unit = {},
@@ -262,7 +264,7 @@ internal fun LearnerScreenContent(
         } ?: Text(stringResource(R.string.learner_no_proposal), style = MaterialTheme.typography.bodyMedium)
 
         OurSettingsSection(status)
-        SplitSection(split, onSplitOn, onSplitPreview, onSplitStart, onSplitCancel)
+        SplitSection(split, onSplitOn, onSplitFastOn, onSplitPreview, onSplitStart, onSplitCancel)
         SplitReportSection(split)
         AdvisorsSection(advisors, onLowPred, onLowMeal, onSensor, onCannula)
         NsHintsSection(status.nsHintsOn, onNsHints)
@@ -1021,12 +1023,14 @@ private fun PctSection(status: Status, onAccept: () -> Unit, onRefuse: () -> Uni
 private fun SplitSection(
     state: SplitBolusRunner.State,
     onSwitch: (Boolean) -> Unit,
+    onFastSwitch: (Boolean) -> Unit,
     onPreview: (Double, MealType) -> Unit,
     onStart: () -> Unit,
     onCancel: () -> Unit
 ) {
     val dateUtil = LocalDateUtil.current
     var askOn by remember { mutableStateOf(false) }
+    var askFast by remember { mutableStateOf(false) }
     var carbsText by remember { mutableStateOf("") }
     var type by remember { mutableStateOf(MealType.NORMAL) }
     var confirm by remember { mutableStateOf(false) }
@@ -1039,6 +1043,11 @@ private fun SplitSection(
             Text(stringResource(R.string.learner_split_rule), style = MaterialTheme.typography.bodySmall)
             if (state.message.isNotEmpty()) Text(state.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
             if (!state.on) return@Column
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(stringResource(R.string.learner_split_fast_title), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Switch(checked = state.fastOn, onCheckedChange = { on -> if (on) askFast = true else onFastSwitch(false) })
+            }
+            Text(stringResource(R.string.learner_split_fast_rule), style = MaterialTheme.typography.bodySmall)
             state.plan?.let { p ->
                 Text(
                     stringResource(R.string.learner_split_waiting, dateUtil.timeString(p.madeAt), p.firstU, p.restU),
@@ -1105,6 +1114,18 @@ private fun SplitSection(
             }) { Text(stringResource(R.string.learner_split_turn_on)) }
         },
         dismissButton = { TextButton(onClick = { askOn = false }) { Text(stringResource(R.string.learner_cancel)) } }
+    )
+    if (askFast) AlertDialog(
+        onDismissRequest = { askFast = false },
+        title = { Text(stringResource(R.string.learner_split_fast_title)) },
+        text = { Text(stringResource(R.string.learner_split_fast_ask)) },
+        confirmButton = {
+            TextButton(onClick = {
+                askFast = false
+                onFastSwitch(true)
+            }) { Text(stringResource(R.string.learner_split_turn_on)) }
+        },
+        dismissButton = { TextButton(onClick = { askFast = false }) { Text(stringResource(R.string.learner_cancel)) } }
     )
 }
 
