@@ -116,3 +116,16 @@ the tests named next to it.
   file only as a small hook (an interface call), listed above, with a test that fails if the hook is lost.
 - Russian translation stays an overlay layer, not edits of blaqone `values-ru` files.
 - Update = run `upstream-check.yml`; merge only when it is green and the user agreed.
+
+## Diagnostic branch only — AutoISF per-cycle read audit
+
+- OpenAPSAutoISFPlugin records the eight initial values and checks the actual reads against
+  the final OapsProfileAutoIsf. The audit returns the original Double unchanged.
+- AutoIsfCycle.kt and OapsProfileAutoIsf.kt add optional cycle evidence. Missing, incomplete,
+  inconsistent, or cross-session evidence must not authorize an attribution. The record is
+  diagnostic metadata, not authenticated proof of completeness.
+- LearnerHistory.matchesWeightHistory is a veto for a separately identified candidate. It
+  needs independent timestamps, a trusted reference and stored profiles. It has no UI or
+  therapy action. The existing card rules are unchanged.
+- Check AutoIsfCycleTest and run Android CI plus a local database round-trip before integration.
+  In particular, verify profile persistence and time alignment with real scheduler jitter.

@@ -89,5 +89,6 @@ data class OapsProfileAutoIsf(
     /** Our addition: extra max IOB NGR may add per 30 min, U. */
     var night_growth_max_iob_extra: Double = 0.5,
     /** Our addition: DIA of the insulin in force, hours (the NGR learner uses it). */
-    var night_growth_dia_h: Double = 5.0
+    var night_growth_dia_h: Double = 5.0,
+    var cycleEvidence: AutoIsfCycle? = null
 )

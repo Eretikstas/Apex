@@ -12,6 +12,8 @@ import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.aps.APS
 import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.AutoIsfFactors
+import app.aaps.core.interfaces.aps.AutoIsfField
+import app.aaps.core.interfaces.aps.AutoIsfReadAudit
 import app.aaps.core.interfaces.aps.AutosensResult
 import app.aaps.core.interfaces.aps.CurrentTemp
 import app.aaps.core.interfaces.aps.GlucoseStatus
@@ -237,7 +239,15 @@ open class OpenAPSAutoISFPlugin(
     override fun getSensitivityOverviewString(): String? = null // placeholder for Auto ISF Detailed information for overview
 
     internal fun getHalfBasalExerciseTargetMgdl(): Int = preferences.get(IntKey.ApsAutoIsfHalfBasalExerciseTarget)
+    private val auditSession by lazy { dateUtil.now() }
+
+    @OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+    private val auditSequence = kotlin.concurrent.atomics.AtomicLong(0L)
+
+    @OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
     override suspend fun invoke(initiator: String, tempBasalFallback: Boolean) = withContext(Dispatchers.Default) {
+        val auditId = auditSequence.addAndFetch(1L)
+        val reads = AutoIsfReadAudit()
         aapsLogger.debug(LTag.APS, "invoke from $initiator tempBasalFallback: $tempBasalFallback")
         lastAPSResult = null
         val glucoseStatus = glucoseStatusProvider.glucoseStatusData
@@ -336,7 +346,19 @@ open class OpenAPSAutoISFPlugin(
         val guardInput = aimiGuardInput(now)
         val calm = AimiGuards.calm(guardInput, glucoseStatus.glucose, targetBg, glucoseStatus.delta)
         if (autoIsfMode) {
-            variableSensitivity = autoISF(profile, autosensResult.ratio, activity, noLift = calm != CalmReason.NONE)
+            reads.begin { field ->
+                when (field) {
+                    AutoIsfField.ACCE   -> bgAccel_ISF_weight
+                    AutoIsfField.BRAKE  -> bgBrake_ISF_weight
+                    AutoIsfField.PP     -> pp_ISF_weight
+                    AutoIsfField.DURA   -> dura_ISF_weight
+                    AutoIsfField.LOWER  -> lower_ISFrange_weight
+                    AutoIsfField.HIGHER -> higher_ISFrange_weight
+                    AutoIsfField.MIN    -> autoISF_min
+                    AutoIsfField.MAX    -> autoISF_max
+                }
+            }
+            variableSensitivity = autoISF(profile, autosensResult.ratio, activity, noLift = calm != CalmReason.NONE, reads = reads)
         }
         // Our addition (docs/OUR_CHANGES.md): the AI auditor's ISF factor, see LearnerAuditorFactors.
         val auditorIsf = LearnerAuditorFactors.isf(
@@ -550,6 +572,7 @@ open class OpenAPSAutoISFPlugin(
             determineBasalResult.iobData = iobArray
             determineBasalResult.glucoseStatus = glucoseStatus
             determineBasalResult.currentTemp = currentTemp
+            oapsProfile.cycleEvidence = reads.finish(oapsProfile, auditSession, auditId, now, calm != CalmReason.NONE)
             determineBasalResult.oapsProfileAutoIsf = oapsProfile
             determineBasalResult.mealData = mealData
             lastAPSResult = determineBasalResult
@@ -775,7 +798,7 @@ open class OpenAPSAutoISFPlugin(
         )
     }
 
-    suspend fun autoISF(profile: Profile, autosensRatio: Double? = null, activity: ActivityState = ActivityState(), noLift: Boolean = false): Double {
+    suspend fun autoISF(profile: Profile, autosensRatio: Double? = null, activity: ActivityState = ActivityState(), noLift: Boolean = false, reads: AutoIsfReadAudit = AutoIsfReadAudit()): Double {
         val autosensRatioOfRun = autosensRatio ?: lastAutosensRatio()
         val sens = profile.getProfileIsfMgdl()
         val glucose_status = glucoseStatusCalculatorAutoIsf.getGlucoseStatusData(allowOldData = false)
@@ -825,7 +848,7 @@ open class OpenAPSAutoISFPlugin(
 
         val dura05: Double = glucose_status.duraISFminutes
         val avg05: Double = glucose_status.duraISFaverage
-        val maxISFReduction: Double = autoISF_max
+        val maxISFReduction: Double = reads.read(AutoIsfField.MAX, autoISF_max)
         var sens_modified = false
         var pp_ISF = 1.0
         var acce_ISF = 1.0
@@ -847,7 +870,7 @@ open class OpenAPSAutoISFPlugin(
 
                 consoleError.add("Parabolic fit extrapolates a minimum of ${convert_bg(minmax_value)} in about $minmax_delta minutes")
                 if (minmax_delta <= 30 && minmax_value < target_bg) {   // start braking
-                    acce_weight = -bgBrake_ISF_weight
+                    acce_weight = -reads.read(AutoIsfField.BRAKE, bgBrake_ISF_weight)
                     consoleError.add("extrapolation below target soon: use bgBrake_ISF_weight instead")
                 }
             }
@@ -862,15 +885,15 @@ open class OpenAPSAutoISFPlugin(
                     if (bg_acce > 1) {
                         cap_weight = 0.5
                     }            // halve the effect below target
-                    acce_weight = bgBrake_ISF_weight
+                    acce_weight = reads.read(AutoIsfField.BRAKE, bgBrake_ISF_weight)
                 } else if (bg_acce < 0) {
-                    acce_weight = bgAccel_ISF_weight
+                    acce_weight = reads.read(AutoIsfField.ACCE, bgAccel_ISF_weight)
                 }
             } else if (acce_weight == 1.0) {                                 // above target acce goes away from target
                 if (bg_acce < 0.0) {
-                    acce_weight = bgBrake_ISF_weight
+                    acce_weight = reads.read(AutoIsfField.BRAKE, bgBrake_ISF_weight)
                 } else if (bg_acce > 0.0) {
-                    acce_weight = bgAccel_ISF_weight
+                    acce_weight = reads.read(AutoIsfField.ACCE, bgAccel_ISF_weight)
                 }
             }
             acce_ISF = 1.0 + bg_acce * cap_weight * acce_weight * fit_share
@@ -881,7 +904,7 @@ open class OpenAPSAutoISFPlugin(
         }
         autoIsfFactors.acceIsf = acce_ISF
 
-        val bg_ISF = 1 + interpolate(100 - bg_off)
+        val bg_ISF = 1 + interpolate(100 - bg_off, reads)
         consoleError.add("bg_ISF adaptation is ${round(bg_ISF, 2)}")
         autoIsfFactors.bgIsf = bg_ISF
         var liftISF: Double
@@ -896,7 +919,7 @@ open class OpenAPSAutoISFPlugin(
                 consoleError.add("Calm (AIMI protection): autoISF factor ${round(liftISF, 2)} held at 1.0")
                 liftISF = 1.0
             }
-            final_ISF = withinISFlimits(liftISF, autoISF_min, maxISFReduction, sensitivityRatio, exerciseModeActive, resistanceModeActive, stepActivityDetected, stepInactivityDetected)
+            final_ISF = withinISFlimits(liftISF, reads.read(AutoIsfField.MIN, autoISF_min), maxISFReduction, sensitivityRatio, exerciseModeActive, resistanceModeActive, stepActivityDetected, stepInactivityDetected)
             return min(720.0, round(sens / final_ISF, 1))         // observe ISF maximum of 720(?)
         } else if (bg_ISF > 1.0) {
             sens_modified = true
@@ -914,7 +937,7 @@ open class OpenAPSAutoISFPlugin(
             }
 
             else                             -> {
-                pp_ISF = 1.0 + max(0.0, bg_delta * pp_ISF_weight)
+                pp_ISF = 1.0 + max(0.0, bg_delta * reads.read(AutoIsfField.PP, pp_ISF_weight))
                 consoleError.add("pp_ISF adaptation is ${round(pp_ISF, 2)}")
                 if (pp_ISF != 1.0) {
                     sens_modified = true
@@ -925,7 +948,7 @@ open class OpenAPSAutoISFPlugin(
         autoIsfFactors.ppIsf = pp_ISF
 
         var dura_ISF = 1.0
-        val weightISF: Double = dura_ISF_weight
+        val weightISF: Double = reads.read(AutoIsfField.DURA, dura_ISF_weight)
         when {
             dura05 < 10.0      -> {
                 consoleError.add("dura_ISF by-passed; bg is only $dura05 m at level $avg05")
@@ -955,7 +978,7 @@ open class OpenAPSAutoISFPlugin(
                 consoleError.add("Calm (AIMI protection): autoISF factor ${round(liftISF, 2)} held at 1.0")
                 liftISF = 1.0
             }
-            final_ISF = withinISFlimits(liftISF, autoISF_min, maxISFReduction, sensitivityRatio, exerciseModeActive, resistanceModeActive, stepActivityDetected, stepInactivityDetected)
+            final_ISF = withinISFlimits(liftISF, reads.read(AutoIsfField.MIN, autoISF_min), maxISFReduction, sensitivityRatio, exerciseModeActive, resistanceModeActive, stepActivityDetected, stepInactivityDetected)
             return round(sens / final_ISF, 1)
         }
         consoleError.add("----------------------------------")
@@ -964,7 +987,7 @@ open class OpenAPSAutoISFPlugin(
         return round(sens / sensitivityRatio, 1)     // nothing changed
     }
 
-    fun interpolate(xdata: Double): Double {   // interpolate ISF behaviour based on polygons defining nonlinear functions defined by value pairs for ...
+    fun interpolate(xdata: Double, reads: AutoIsfReadAudit = AutoIsfReadAudit()): Double {   // interpolate ISF behaviour based on polygons defining nonlinear functions defined by value pairs for ...
         //  ...         <----------------------  glucose  ---------------------->
         val polyX = arrayOf(50.0, 60.0, 80.0, 90.0, 100.0, 110.0, 150.0, 180.0, 200.0)
         val polyY = arrayOf(-0.5, -0.5, -0.3, -0.2, 0.0, 0.0, 0.5, 0.7, 0.7)
@@ -1023,9 +1046,9 @@ open class OpenAPSAutoISFPlugin(
             }
         }
         newVal = if (xdata > 100) {
-            newVal * higher_ISFrange_weight
+            newVal * reads.read(AutoIsfField.HIGHER, higher_ISFrange_weight)
         } else {
-            newVal * lower_ISFrange_weight
+            newVal * reads.read(AutoIsfField.LOWER, lower_ISFrange_weight)
         }
         return newVal
     }

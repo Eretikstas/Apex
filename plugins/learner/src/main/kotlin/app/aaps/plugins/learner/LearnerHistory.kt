@@ -4,6 +4,10 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
+import app.aaps.core.interfaces.aps.APSResult
+import app.aaps.core.interfaces.aps.AutoIsfField
+import app.aaps.core.interfaces.aps.OapsProfileAutoIsf
+import app.aaps.core.interfaces.aps.compatibleAutoIsfChange
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.profile.ProfileFunction
@@ -28,6 +32,28 @@ class LearnerHistory(
     private val profileFunction: ProfileFunction,
     private val iobCobCalculator: IobCobCalculator,
 ) {
+
+    /**
+     * Veto for an offline candidate. Use independently supplied exact loop times, never the 5-minute
+     * cards or a list derived by filtering available results. Missing profile data means no evidence.
+     * This method neither creates a proposal nor changes any setting.
+     */
+    suspend fun matchesWeightHistory(
+        reference: OapsProfileAutoIsf,
+        expectedTimes: List<Long>,
+        candidate: AutoIsfField,
+        increased: Boolean
+    ): Boolean {
+        if (expectedTimes.size < 2 || expectedTimes.first() <= 0 ||
+            expectedTimes.zipWithNext().any { (a, b) -> b <= a || b - a !in 60_000L..300_000L }) return false
+        val rows = persistenceLayer.getApsResults(expectedTimes.first(), expectedTimes.last()).sortedBy { it.date }
+        if (rows.size != expectedTimes.size) return false
+        val profiles = rows.mapIndexed { i, row ->
+            if (row.stoppedEarly || row.algorithm != APSResult.Algorithm.AUTO_ISF || row.date != expectedTimes[i]) return false
+            row.oapsProfileAutoIsf ?: return false
+        }
+        return compatibleAutoIsfChange(reference, profiles, expectedTimes, candidate, increased)
+    }
 
     /** Special days (from, to): their glucose is left out of every card and report (`LearnerMemory.withoutSpecial`). */
     @Volatile var specialDays: List<Pair<Long, Long>> = emptyList()
