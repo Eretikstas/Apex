@@ -934,7 +934,7 @@ class HistoryReplayTest {
         }
     }
 
-    private class SituationAudit {
+    private class SituationAudit(private val episodes: Boolean = false) {
         private data class Window(
             val time: Long, val profile: List<Double>, val key: String, val lowRisk: Boolean,
             val trendRisk: Boolean, var low: Boolean = false
@@ -950,6 +950,38 @@ class HistoryReplayTest {
         }
 
         fun total(key: String) = totals[key] ?: 0
+
+        // Count a new filtered low only after three consecutive, fresh non-low readings.
+        // Do not infer independence from multiple decisions preceding the same crossing.
+        private var recovered = 0
+        private val events = sortedMapOf<String, Int>()
+        fun eventsFor(key: String) = events[key] ?: 0
+
+        private fun crossing(bg: Double?, gap: Boolean, context: DecisionContext): Boolean {
+            if (gap) recovered = 0
+            if (bg == null || !bg.isFinite() || bg <= 0 || context.unreliable || context.sensorAge != 0L) {
+                recovered = 0
+                return false
+            }
+            val first = bg < 70 && recovered == 3
+            recovered = if (bg < 70) 0 else minOf(3, recovered + 1)
+            return first
+        }
+
+        private fun episode(windows: List<Window>) {
+            fun add(key: String) { events[key] = eventsFor(key) + 1 }
+            add("total")
+            if (windows.isEmpty()) {
+                add("uncovered")
+                return
+            }
+            val settings = windows.map { it.key.substringBefore(' ') }.distinct()
+            val key = settings.singleOrNull() ?: "mixed"
+            add("$key-count")
+            if (windows.any { it.trendRisk }) add("$key-trend")
+            if (windows.any { it.lowRisk }) add("$key-context")
+            if (windows.any { it.trendRisk || (it.lowRisk && !it.key.startsWith("MAX ")) }) add("$key-filter")
+        }
 
         private fun finish(window: Window, reason: String?) {
             val result = outcomes.getValue(window.key)
@@ -986,6 +1018,7 @@ class HistoryReplayTest {
                 frame.treatmentAfterNewLow -> "rescue"
                 else -> frame.blocked
             }
+            val eligible = if (episodes && crossing(bg, gap, context)) mutableListOf<Window>() else null
             val iterator = pending.iterator()
             while (iterator.hasNext()) {
                 val window = iterator.next()
@@ -997,12 +1030,14 @@ class HistoryReplayTest {
                     else -> invalid
                 }
                 if (reason == null) {
+                    eligible?.add(window)
                     window.low = window.low || requireNotNull(bg) < 70
                     if (!window.low && frame.time - window.time < 3_600_000L) continue
                 }
                 finish(window, reason)
                 iterator.remove()
             }
+            if (eligible != null) episode(eligible)
             count("seen")
             val settings = frame.effects.keys.map { it.setting }.distinct()
             val block = when {
@@ -1034,6 +1069,10 @@ class HistoryReplayTest {
             check(total("seen") == total("started") + totals.filterKeys { it.startsWith("skip-") }.values.sum())
             for (method in listOf("trend", "context")) {
                 check(listOf("hit", "miss", "false", "clear").sumOf { total("$method-$it") } == total("complete"))
+            }
+            if (episodes) {
+                check(eventsFor("total") == eventsFor("uncovered") + events.filterKeys { it.endsWith("-count") }.values.sum())
+                println("AIMI audit WEVENT v1 " + (events + ("total" to eventsFor("total"))).entries.joinToString(" ") { "${it.key}=${it.value}" })
             }
             println("AIMI audit WCONTEXT totals " + totals.entries.joinToString(" ") { "${it.key}=${it.value}" })
             for ((key, values) in outcomes) {
@@ -1071,6 +1110,35 @@ class HistoryReplayTest {
         }
         assertEquals("absorbing-turn-active-both", first.copy(cob = 1.0, meal = true, manual = true,
             delta = -1.0, shortDelta = 1.0).situation())
+    }
+
+    @Test
+    fun `episode audit counts one crossing and keeps censored lows visible`() {
+        val ctx = DecisionContext(0.5, 0.01, 0.0, 0.0, 0.0, 0.0, 0L, false, false, true,
+            false, false, false, false, false, false, 100.0)
+        val audit = SituationAudit(true)
+        fun tick(i: Int, bg: Double, setting: WeightProbe? = null, blocked: Boolean = false) {
+            val effects = if (setting == null) emptyMap() else mapOf(ProbeChange(setting, true) to 1)
+            audit.observe(WeightFrame(i * 300_000L, bg, listOf(100.0), null, effects), ctx.copy(exercise = blocked))
+        }
+        for (i in 0..2) tick(i, 105.0, WeightProbe.MAX)
+        tick(3, 69.0)
+        tick(4, 68.0)
+        tick(5, 71.0)
+        tick(6, 65.0)
+        assertEquals(3, audit.total("context-hit"))
+        assertEquals(1, audit.eventsFor("MAX-count"))
+        assertEquals(1, audit.eventsFor("MAX-context"))
+        assertEquals(0, audit.eventsFor("MAX-filter"))
+        for (i in 7..9) tick(i, 100.0, if (i == 7) WeightProbe.PP else WeightProbe.MAX)
+        tick(10, 69.0)
+        assertEquals(1, audit.eventsFor("mixed-filter"))
+        for (i in 11..13) tick(i, 100.0, WeightProbe.MAX)
+        tick(14, 69.0, blocked = true)
+        assertEquals(1, audit.eventsFor("uncovered"))
+        for (i in 15..17) tick(i, 100.0)
+        tick(19, 69.0)
+        assertEquals(3, audit.eventsFor("total"))
     }
 
     // These are diagnostic candidates. A paired closed-loop safety test is a separate requirement.
@@ -2359,9 +2427,10 @@ class HistoryReplayTest {
         val traceEnabled = "WTRACE" in replayTokens
         require(!weightShadow || traceEnabled) { "WSHADOW needs WTRACE" }
         val weightTrace = if (traceEnabled) WeightTraceAudit(t0, if (weightShadow) WeightTraceAudit(t0) else null) else null
+        require("WEVENT" !in replayTokens || "WCONTEXT" in replayTokens)
         val situationAudit = if ("WCONTEXT" in replayTokens) {
             require(weightShadow) { "WCONTEXT requires WTRACE and WSHADOW" }
-            SituationAudit()
+            SituationAudit("WEVENT" in replayTokens)
         } else null
         val weightPair = if ("WPAIR" in replayTokens) WeightExamRandom(tok("SEED", 1.0).toLong(), days * 1440) else null
         require(weightTrace == null || causalFilter && replayTokens.none { it.startsWith("PBFIT_") }) {
