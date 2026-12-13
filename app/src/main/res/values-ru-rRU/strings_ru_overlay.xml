@@ -4929,6 +4929,8 @@
     <string name="pref_title_oaps_aimi_pregnancy_pre_tdd">Суточный инсулин до беременности (ед/сутки)</string>
     <string name="pref_title_oaps_aimi_night">AIMI: ночь</string>
     <string name="pref_title_oaps_aimi_honeymoon">AIMI: медовый месяц</string>
+    <string name="pref_title_oaps_aimi_soft_pai">Мягкий PAI</string>
+    <string name="pref_summary_oaps_aimi_soft_pai">Когда глюкоза растёт, а активного инсулина мало, AIMI усиливает ISF. Если включено, ISF уменьшается до 0,85 от значения, а не до 0,60.</string>
     <string name="pref_title_oaps_aimi_target_not_below_profile">Не опускать цель ниже профиля</string>
     <string name="pref_summary_oaps_aimi_target_not_below_profile">При быстром росте глюкозы AIMI может снизить цель, чтобы дать больше инсулина. Если включено, цель не опускается ниже цели профиля.</string>
     <string name="pref_title_oaps_aimi_t3c_adaptive_basal_enabled">AIMI T3C: адаптивный базал</string>

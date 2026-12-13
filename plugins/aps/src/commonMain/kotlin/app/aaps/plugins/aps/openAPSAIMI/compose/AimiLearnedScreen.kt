@@ -1,8 +1,8 @@
 package app.aaps.plugins.aps.openAPSAIMI.compose
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -334,9 +334,10 @@ private fun RuntimeCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            // Pills wrap to a new line: long translated labels do not fit in one row.
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(AapsSpacing.small),
+                verticalArrangement = Arrangement.spacedBy(AapsSpacing.extraSmall),
             ) {
                 pills.forEach { Pill(text = stringResource(it)) }
             }

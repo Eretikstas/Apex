@@ -7901,7 +7901,10 @@ class DetermineBasalaimiSMB2 @Inject constructor(
 
     private fun appendAimiDecisionsJsonlLine(jsonLine: String) {
         try {
-            AuditorJsonlExport.appendLine(storage, appendCap, aimiDecisionsJsonlFile(), jsonLine)
+            if (!AuditorJsonlExport.appendLine(storage, appendCap, aimiDecisionsJsonlFile(), jsonLine)) {
+                // Before, a failed write was silent and the RBT, T3C and Harmonia cards stayed empty.
+                work.consoleError.add("Failed to save AIMI Decision JSON: write refused")
+            }
         } catch (e: Exception) {
             work.consoleError.add("Failed to save AIMI Decision JSON: ${e.message}")
         }

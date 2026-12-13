@@ -116,12 +116,13 @@ object AuditorJsonlExport {
      * megabyte written and never blocks, because this runs on the loop thread. The byte count is the
      * line plus its newline, as production passes it.
      */
-    fun appendLine(storage: AimiStorage, appendCap: AimiAppendCap, decisionsFile: AimiPath, jsonLine: String) {
+    /** Returns false when the line could not be written (for example, the file belongs to another app). */
+    fun appendLine(storage: AimiStorage, appendCap: AimiAppendCap, decisionsFile: AimiPath, jsonLine: String): Boolean {
         if (!storage.exists(decisionsFile)) {
             storage.createParentDirectories(decisionsFile)
             storage.createFile(decisionsFile)
         }
         appendCap.beforeAppend(decisionsFile, jsonLine.length + 1)
-        storage.appendText(decisionsFile, "$jsonLine\n")
+        return storage.appendText(decisionsFile, "$jsonLine\n")
     }
 }

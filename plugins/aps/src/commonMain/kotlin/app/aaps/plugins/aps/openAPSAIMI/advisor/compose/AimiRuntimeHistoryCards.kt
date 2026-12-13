@@ -3,6 +3,7 @@ package app.aaps.plugins.aps.openAPSAIMI.advisor.compose
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -288,7 +289,11 @@ private fun HistoryCountRow(labelRes: TextRef, count: Int, total: Int) {
 
 @Composable
 private fun HistoryPillRow(tickCount: Int, dominantLabel: String?) {
-    Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+    // Pills wrap to a new line: long translated labels do not fit in one row.
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(AapsSpacing.small),
+        verticalArrangement = Arrangement.spacedBy(AapsSpacing.extraSmall),
+    ) {
         HistoryPill(stringResource(ApsStrings.aimi_history_period))
         HistoryPill(stringResource(ApsStrings.aimi_history_ticks, tickCount))
         dominantLabel?.let { HistoryPill(stringResource(ApsStrings.aimi_history_dominant, it)) }
