@@ -122,13 +122,19 @@ def outcomes(values):
     return "inconclusive"
 
 
+def keyed_effects(rows, sensor, body):
+    # The forecast module indexes by three fields. Use the same nested arm key as features().
+    return {(seed, (key, side)): values
+            for (seed, key, side), values in wf.effects(rows, sensor, body).items()}
+
+
 def prepare(root, bank, controls):
     rows = list(wf.matrix(root))
     sensor, trace, body = checked(bank, rows)
     checks = list(ep.matrix(root))
     _, nuisance, _ = checked(controls, checks)
     screen = Screen(features(rows, trace), features(checks, nuisance))
-    return screen, wf.effects(rows, sensor, body)
+    return screen, keyed_effects(rows, sensor, body)
 
 
 def assessment(label, changes, screen, predictions):
@@ -162,10 +168,10 @@ def evaluate(root, bank, controls, fresh):
     # Predict with cycle counters alone. Labels only index the answer key.
     queries = features(rows, trace)
     predictions = {label: screen.predict(x) for (_, label), x in queries.items()}
-    changes.update(wf.effects(rows, sensor, body))
+    changes.update(keyed_effects(rows, sensor, body))
     if len(queries) != len(ARMS) + len(CONTROLS):
         raise ValueError("Incomplete blind challenge")
-    return screen, changes, predictions
+    return screen, changes, predictions, {label: x for (_, label), x in queries.items()}
 
 
 def display(label):
@@ -175,7 +181,26 @@ def display(label):
     return key + ({"plus": " +", "minus": " −", "": ""}[side])
 
 
-def report(screen, changes, predictions):
+def explain(screen, queries):
+    # Descriptive only. Exposure of the votes does not change the frozen decision.
+    print("\n## Дополнительный разбор до применения защиты\n")
+    print("После завершения проверки отдельно выведены совпадения всех шести моделей. "
+          "Они используют пересекающиеся наборы данных. Даже единогласие не является "
+          "независимым подтверждением причины. В таблице приведены все единогласные "
+          "ненулевые совпадения.\n")
+    print("| Условие | Первый выбор всех моделей | Верно в разработке из 6 | Ложных совпадений на других пробах | Ложных совпадений на 12 контролях | Итог |")
+    print("|---|---|---:|---:|---:|---|")
+    names = {"PROFX_0.8": "Изменён базальный профиль", "UNLOG_30": "Незаписанная еда"}
+    for label, x in queries.items():
+        choices = {model(x)[0] for model in screen.models}
+        if len(choices) != 1 or None in choices:
+            continue
+        first = choices.pop()
+        print(f"| {names.get(label[0], display(label))} | {display(first)} | {len(screen.correct[first])} | "
+              f"{screen.wrong[first]} | {screen.nuisance[first]} | {display(screen.predict(x))} |")
+
+
+def report(screen, changes, predictions, queries=None):
     wrong = sum(predictions[k] not in (None, k) for k in ARMS)
     right = sum(predictions[k] == k for k in ARMS)
     controls = sum(predictions[c, ""] is not None for c in CONTROLS)
@@ -193,6 +218,8 @@ def report(screen, changes, predictions):
               f"{screen.nuisance[label]} | {display(predictions[label])} |")
     for case, name in zip(CONTROLS, ("Сдвиг базального профиля", "Незаписанная еда"), strict=True):
         print(f"| {name} | — | — | — | {display(predictions[case, ''])} |")
+    if queries is not None:
+        explain(screen, queries)
     print("\n## Отдельная проверка исходов\n")
     print("В каждой паре одна и та же последовательность воздействий. Изменён ровно один параметр. "
           "Проверяются доли времени по сенсору ниже 70, ниже 54 и выше 180 мг/дл, углеводы для "
@@ -227,6 +254,8 @@ def report(screen, changes, predictions):
     print("4. В новой последовательности 521 проверили все 16 отклонений и два случая, когда веса "
           "не менялись. Ошибка в распознавании либо ложный вывод на контрольном примере блокирует "
           "всю серию. Проверены контроль совместимости, входы, синхронность воздействий и все шаги.")
+    print("\nПри формировании отчёта после запуска исправлено несовпадение форматов ключей "
+          "таблицы исходов и проверяющего кода. Выбор параметра, правила отказа и пороги не менялись.")
     print("\nПравила подобраны на старых сериях. Независимая серия только одна. "
           "Числа совпадений не являются вероятностью безопасности. Причину конкретного снижения "
           "глюкозы по этим агрегатам установить нельзя.")

@@ -63,11 +63,36 @@ class PairedReviewTest(TestCase):
         self.assertIsNone(screen.predict(self.items[ARMS[0]]))
         self.assertTrue(screen.eligible(ARMS[1]))
 
+    def test_unanimous_but_confoundable_label_is_withheld(self):
+        from paired_review import explain
+        from contextlib import redirect_stdout
+        from io import StringIO
+        pp = ("PP", "minus")
+        self.negatives[next(iter(self.negatives))] = self.items[pp]
+        screen = Screen(self.examples, self.negatives)
+        with redirect_stdout(StringIO()) as out:
+            explain(screen, {(c, ""): self.items[pp] for c in CONTROLS})
+        self.assertEqual(out.getvalue().count("| PP − | 6 | 0 | 1 | отказ |"), 2)
+
     def test_control_error_vetoes_even_unrelated_label(self):
         screen = Screen(self.examples, self.negatives)
         for key in [(CONTROLS[0], ""), ARMS[1]]:
             answers = self.predictions | {key: ARMS[-1]}
             self.assertTrue(assessment(ARMS[0], self.observed, screen, answers)[1])
+
+    def test_report_consumes_forecast_keys_end_to_end(self):
+        from paired_review import keyed_effects, report
+        from contextlib import redirect_stdout
+        from io import StringIO
+        rows = [("reference", s, "", "", []) for s in (*DEVELOPMENT, FRESH)]
+        rows += [("probe", s, k, side, []) for s in (*DEVELOPMENT, FRESH) for k, side in ARMS]
+        sensor = {i: (Decimal(2 if row[0] == "reference" else 1),)*6 for i, row in enumerate(rows)}
+        body = {i: (8064,)+sensor[i] for i in sensor}
+        changes = keyed_effects(rows, sensor, body)
+        self.assertEqual(changes, self.observed)
+        with redirect_stdout(StringIO()) as out:
+            report(Screen(self.examples, self.negatives), changes, self.predictions)
+        self.assertIn("прошло 16 из 16", out.getvalue())
 
     def test_incomplete_or_conflicting_evidence_does_not_pass(self):
         screen = Screen(self.examples, self.negatives)
