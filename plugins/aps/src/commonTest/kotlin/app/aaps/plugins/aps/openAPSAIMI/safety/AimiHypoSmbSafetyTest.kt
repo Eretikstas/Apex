@@ -160,9 +160,18 @@ class AimiHypoSmbSafetyTest {
     }
 
     @Test
-    fun `a very fast rise asks for an SMB every minute`() {
+    fun `a very fast rise still waits the user's SMB interval`() {
+        // Upstream asked for an SMB every minute here. The user's SMB interval (base, 3 by default) is the floor now.
         val out = AimiHypoSmbSafety.smbInterval(quietInterval(delta = 16f))
-        assertEquals(1, out.minutes)
+        assertEquals(3, out.minutes)
+    }
+
+    @Test
+    fun `no path is shorter than the user's SMB interval`() {
+        val base5 = SmbIntervals(3, 3, 3, 3, 3, 3, 3, 3, base = 5)
+        assertEquals(5, AimiHypoSmbSafety.smbInterval(quietInterval(delta = 16f).copy(intervals = base5)).minutes)
+        // A meal mode interval shorter than the setting is raised to it.
+        assertEquals(5, AimiHypoSmbSafety.smbInterval(quietInterval().copy(mealTime = true, intervals = base5)).minutes)
     }
 
     @Test

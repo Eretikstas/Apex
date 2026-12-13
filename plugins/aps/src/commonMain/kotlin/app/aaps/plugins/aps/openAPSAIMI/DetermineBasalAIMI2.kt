@@ -12261,6 +12261,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                     sleep = preferences.get(IntKey.OApsAIMISleepinterval),
                     hc = preferences.get(IntKey.OApsAIMIHCinterval),
                     highBG = preferences.get(IntKey.OApsAIMIHighBGinterval),
+                    base = preferences.get(IntKey.ApsMaxSmbFrequency),
                 ),
                 pkpdThrottleIntervalAdd = work.pkpdThrottleIntervalAdd,
                 recentSteps5 = recentSteps5Minutes ?: 0,

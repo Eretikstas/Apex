@@ -204,7 +204,9 @@ internal object AimiHypoSmbSafety {
 
     fun smbInterval(input: SmbIntervalInput): SmbIntervalOutcome {
         val logs = mutableListOf<String>()
-        if (input.delta > 15f) return SmbIntervalOutcome(1, logs)
+        val base = input.intervals.base.coerceAtLeast(1)
+        // Upstream used 1 min on a fast rise. The user's SMB interval is the shortest pause.
+        if (input.delta > 15f) return SmbIntervalOutcome(base, logs)
         val modeInterval = when {
             input.snackTime -> input.intervals.snack
             input.mealTime -> input.intervals.meal
@@ -215,7 +217,7 @@ internal object AimiHypoSmbSafety {
             input.highCarbTime -> input.intervals.hc
             !input.honeymoon && input.bg > 120f -> input.intervals.highBG
             input.honeymoon && input.bg > 180f -> input.intervals.highBG
-            else -> 3
+            else -> base
         }.coerceAtLeast(1)
         var interval = modeInterval
         if ((input.recentSteps180 > 1500 && input.bg < 120f) || input.lowCarbTime) {
@@ -229,6 +231,8 @@ internal object AimiHypoSmbSafety {
         if (input.night && input.currentHour == 23 && input.delta < 10f && input.iob < input.maxSmb) {
             interval = (interval * 0.8).toInt().coerceAtLeast(1)
         }
+        // No path may be shorter than the user's SMB interval (the night step above can lower it).
+        interval = interval.coerceAtLeast(base)
         val preClampInterval = interval.coerceIn(1, SmbIntervalPolicy.DEFAULT_MAX_INTERVAL_MIN)
         val finalInterval = SmbIntervalPolicy.applyLowBgFloorAndPkpdBoost(
             intervalAfterModes = interval,
@@ -562,6 +566,11 @@ internal object AimiHypoSmbSafety {
         val sleep: Int,
         val hc: Int,
         val highBG: Int,
+        /**
+         * The general SMB interval setting (`smbinterval`). It replaces the fixed 3 min and 1 min of
+         * upstream and is the shortest pause between SMBs on every path.
+         */
+        val base: Int = 3,
     )
     data class SmbIntervalInput(
         val delta: Float,
