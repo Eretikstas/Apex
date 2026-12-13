@@ -406,4 +406,20 @@
     <string name="learner_risf_basal_drift_only">видит только дрейф, ждать карточку</string>
     <string name="learner_risf_basal_card_only">видит только карточка</string>
     <string name="learner_risf_basal_no_data">мало данных</string>
+    <string name="learner_aisf_adv_title">Советник по настройкам AutoISF (AIMI)</string>
+    <string name="learner_aisf_adv_week">Последние 7 дней: ниже 3,9 — %1$.1f %%, выше 10,0 — %2$.1f %%, гипо %3$d (после SMB %4$d)</string>
+    <string name="learner_aisf_adv_no_bursts">Повторных SMB одного размера при быстром росте не было.</string>
+    <string name="learner_aisf_adv_bursts">SMB одного размера 3 раза и больше подряд при быстром росте: %1$d раз, %2$.1f ед. Гипо в течение 3 ч после %3$d из них (%4$.0f %%), после других SMB при быстром росте — %6$.0f %% (%5$d раз).</string>
+    <string name="learner_aisf_adv_none">Изменений не предлагается.</string>
+    <string name="learner_aisf_adv_why_smb_lows">Много гипо, и большинство после SMB. Предлагается меньше SMB:</string>
+    <string name="learner_aisf_adv_why_bursts">Много гипо, и повторные SMB при быстром росте часто заканчивались гипо. Предлагается меньше SMB:</string>
+    <string name="learner_aisf_adv_why_highs">Много высоких и мало гипо. Предлагается чуть больше SMB (больше инсулина, только если вы согласны):</string>
+    <string name="learner_aisf_adv_row">%1$s: %2$.2f → %3$.2f</string>
+    <string name="learner_aisf_adv_rule" formatted="false">Только текст, ничего не меняется. Гипо: ниже 3,9 больше 4 % времени и SMB перед 40 % гипо и больше (или повторные SMB заканчиваются гипо в половине случаев) → маленькие шаги к меньшим SMB. Высокие: выше 10,0 больше 25 % и ниже 3,9 меньше 4 % → маленькие шаги к большим SMB. Меняйте одну настройку за раз и смотрите снова через неделю.</string>
+    <string name="learner_aisf_set_ratio">Доля SMB (smb delivery ratio)</string>
+    <string name="learner_aisf_set_range">Расширение предела SMB (max range extension)</string>
+    <string name="learner_aisf_set_smb_min">Макс. минут базала для предела SMB</string>
+    <string name="learner_aisf_set_uam_min">Макс. минут базала для предела SMB при UAM</string>
+    <string name="learner_aisf_set_iob_th" formatted="false">Порог IOB, %</string>
+    <string name="learner_aisf_set_max">AutoISF max</string>
 </resources>

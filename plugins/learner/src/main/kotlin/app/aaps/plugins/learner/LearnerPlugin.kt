@@ -201,6 +201,7 @@ class LearnerPlugin(
         /** AIMI: the real ISF of clean falls, and the four advisor hints. Report only. */
         val observedIsf: ObservedIsf? = null,
         val realIsf: RealIsf? = null,
+        val autoIsfAdvice: AutoIsfAdvisorCard? = null,
         val hints: List<LearnerHint> = emptyList(),
         /** The highs of the last 7 days with their likely cause (the AIMI causal map idea). Report only. */
         val highs: List<HighEvent> = emptyList(),
@@ -242,6 +243,7 @@ class LearnerPlugin(
     @Volatile private var dayScores: List<DayScore> = emptyList()
     @Volatile private var observedIsf: ObservedIsf? = null
     @Volatile private var realIsf: RealIsf? = null
+    @Volatile private var autoIsfAdvice: AutoIsfAdvisorCard? = null
     @Volatile private var hints: List<LearnerHint> = emptyList()
     @Volatile private var highs: List<HighEvent> = emptyList()
     @Volatile private var weekly: WeeklyDigest? = null
@@ -720,6 +722,11 @@ class LearnerPlugin(
         audit = runCatching { changeAudit(now) }.onFailure { aapsLogger.error(LTag.APS, "Learner: change audit failed", it) }.getOrNull()
         cr = runCatching { crCard(history.steps(now, CrCardEngine.DAYS))?.second }.onFailure { aapsLogger.error(LTag.APS, "Learner: CR card failed", it) }.getOrNull()
         observedIsf = runCatching { observedIsf(steps, runs) }.onFailure { aapsLogger.error(LTag.APS, "Learner: observed ISF failed", it) }.getOrNull()
+        autoIsfAdvice = runCatching {
+            val week = steps.takeLast(AutoIsfAdvisorEngine.DAYS * STEPS_PER_DAY)
+            val from = week.firstOrNull()?.time ?: now
+            AutoIsfAdvisorEngine.card(week, hypos.filter { it.start >= from }, RiseBurstEngine.report(runs, week), autoIsfSettings())
+        }.onFailure { aapsLogger.error(LTag.APS, "Learner: AutoISF advisor failed", it) }.getOrNull()
         realIsf = runCatching { realIsf(now) }.onFailure { aapsLogger.error(LTag.APS, "Learner: real ISF failed", it) }.getOrNull()
         refresh()
     }
@@ -740,6 +747,16 @@ class LearnerPlugin(
         }
         return result
     }
+
+    /** The AutoISF settings the advisor looks at, as they are now. */
+    private fun autoIsfSettings() = AutoIsfSettings(
+        smbDeliveryRatio = prefs.get(DoubleKey.ApsAutoIsfSmbDeliveryRatio),
+        smbMaxRangeExtension = prefs.get(DoubleKey.ApsAutoIsfSmbMaxRangeExtension),
+        maxSmbMinutes = prefs.get(PrefIntKey.ApsMaxMinutesOfBasalToLimitSmb),
+        uamMaxSmbMinutes = prefs.get(PrefIntKey.ApsUamMaxMinutesOfBasalToLimitSmb),
+        iobThresholdPct = prefs.get(PrefIntKey.ApsAutoIsfIobThPercent),
+        autoIsfMax = prefs.get(DoubleKey.ApsAutoIsfMax),
+    )
 
     /** The real ISF with the drift taken off, by part of day and AutoISF factor, with the forward check. Report only. */
     private suspend fun realIsf(now: Long): RealIsf? {
@@ -1094,6 +1111,7 @@ class LearnerPlugin(
             dayScores = dayScores,
             observedIsf = observedIsf,
             realIsf = realIsf,
+            autoIsfAdvice = autoIsfAdvice,
             hints = hints,
             highs = highs,
             cr = cr,

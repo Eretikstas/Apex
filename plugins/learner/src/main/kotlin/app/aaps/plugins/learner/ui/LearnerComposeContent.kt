@@ -77,6 +77,9 @@ import app.aaps.plugins.learner.CrSkip
 import app.aaps.plugins.learner.CrSlot
 import app.aaps.plugins.learner.GuardKind
 import app.aaps.plugins.learner.GuardStat
+import app.aaps.plugins.learner.AdviceWhy
+import app.aaps.plugins.learner.AutoIsfAdvisorCard
+import app.aaps.plugins.learner.AutoIsfSetting
 import app.aaps.plugins.learner.BasalVerdict
 import app.aaps.plugins.learner.IsfFactor
 import app.aaps.plugins.learner.IsfGroup
@@ -285,6 +288,7 @@ internal fun LearnerScreenContent(
         SelfCheckSection(status)
         ObservedIsfSection(status.observedIsf)
         RealIsfSection(status.realIsf)
+        AutoIsfAdvisorSection(status.autoIsfAdvice)
         DayScoreSection(status.dayScores)
         JournalSection(status.journal, status.busy, onUndo)
 
@@ -477,6 +481,50 @@ private fun ObservedIsfSection(isf: ObservedIsf?) {
             Text(stringResource(R.string.learner_isf_rule), style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+/** The AIMI advisor idea on AutoISF settings, and the SMB bursts in fast rises (AIMI `RiseCeilingGuard`). Text only. */
+@Composable
+private fun AutoIsfAdvisorSection(card: AutoIsfAdvisorCard?) {
+    if (card == null) return
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_aisf_adv_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.learner_aisf_adv_week, card.below70Pct, card.above180Pct, card.lows, card.smbLows), style = MaterialTheme.typography.bodyMedium)
+            val b = card.bursts
+            if (b.bursts.isEmpty()) Text(stringResource(R.string.learner_aisf_adv_no_bursts), style = MaterialTheme.typography.bodySmall)
+            else Text(
+                stringResource(
+                    R.string.learner_aisf_adv_bursts, b.bursts.size, b.bursts.sumOf { it.units }, b.bursts.count { it.lowAfter }, b.burstLowPct ?: 0.0,
+                    b.otherRuns, b.otherLowPct ?: 0.0
+                ),
+                style = MaterialTheme.typography.bodySmall
+            )
+            if (card.advice.isEmpty()) Text(stringResource(R.string.learner_aisf_adv_none), fontWeight = FontWeight.SemiBold)
+            else {
+                Text(stringResource(adviceWhy(card.advice.first().why)), fontWeight = FontWeight.SemiBold)
+                card.advice.forEach { a ->
+                    Text(stringResource(R.string.learner_aisf_adv_row, stringResource(settingName(a.setting)), a.now, a.to), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Text(stringResource(R.string.learner_aisf_adv_rule), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private fun adviceWhy(w: AdviceWhy): Int = when (w) {
+    AdviceWhy.LOWS_WITH_SMB  -> R.string.learner_aisf_adv_why_smb_lows
+    AdviceWhy.SMB_BURSTS     -> R.string.learner_aisf_adv_why_bursts
+    AdviceWhy.HIGHS_FEW_LOWS -> R.string.learner_aisf_adv_why_highs
+}
+
+private fun settingName(s: AutoIsfSetting): Int = when (s) {
+    AutoIsfSetting.SMB_DELIVERY_RATIO      -> R.string.learner_aisf_set_ratio
+    AutoIsfSetting.SMB_MAX_RANGE_EXTENSION -> R.string.learner_aisf_set_range
+    AutoIsfSetting.MAX_SMB_MINUTES         -> R.string.learner_aisf_set_smb_min
+    AutoIsfSetting.UAM_MAX_SMB_MINUTES     -> R.string.learner_aisf_set_uam_min
+    AutoIsfSetting.IOB_THRESHOLD           -> R.string.learner_aisf_set_iob_th
+    AutoIsfSetting.AUTOISF_MAX             -> R.string.learner_aisf_set_max
 }
 
 /** The real ISF with the drift taken off: drift by part of day, real ISF against the used one, the forward check. */

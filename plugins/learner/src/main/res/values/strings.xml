@@ -406,4 +406,20 @@
     <string name="learner_risf_basal_drift_only">only the drift sees it, wait for the card</string>
     <string name="learner_risf_basal_card_only">only the card sees it</string>
     <string name="learner_risf_basal_no_data">too little data</string>
+    <string name="learner_aisf_adv_title">AutoISF settings advisor (AIMI)</string>
+    <string name="learner_aisf_adv_week" comment="%1$.1f=percent of time under 3.9, %2$.1f=percent of time over 10.0, %3$d=lows, %4$d=lows with SMB as the cause">Last 7 days: under 3.9 %1$.1f %%, over 10.0 %2$.1f %%, lows %3$d (after SMB %4$d)</string>
+    <string name="learner_aisf_adv_no_bursts">No SMB bursts at the same size in fast rises.</string>
+    <string name="learner_aisf_adv_bursts" comment="%1$d=bursts, %2$.1f=units in them, %3$d=bursts with a low after, %4$.0f=that in percent, %5$d=other SMB runs in fast rises, %6$.0f=percent of them with a low after">SMB at the same size 3 times or more in a row in a fast rise: %1$d times, %2$.1f U. A low within 3 h after %3$d of them (%4$.0f %%), after other SMB in fast rises %6$.0f %% (%5$d runs).</string>
+    <string name="learner_aisf_adv_none">No change proposed.</string>
+    <string name="learner_aisf_adv_why_smb_lows">Many lows, most of them after SMB. Proposed, less SMB:</string>
+    <string name="learner_aisf_adv_why_bursts">Many lows, and SMB bursts in fast rises often ended in a low. Proposed, less SMB:</string>
+    <string name="learner_aisf_adv_why_highs">Many highs and few lows. Proposed, a little more SMB (more insulin, only if you agree):</string>
+    <string name="learner_aisf_adv_row" comment="%1$s=setting name, %2$.2f=value now, %3$.2f=proposed value">%1$s: %2$.2f → %3$.2f</string>
+    <string name="learner_aisf_adv_rule" formatted="false">Text only: nothing is changed. Lows: time under 3.9 over 4 % and SMB before 40 % of the lows or more (or SMB bursts ending in a low half of the time) -> small steps to less SMB. Highs: over 10.0 more than 25 % and under 3.9 less than 4 % -> small steps to more SMB. Change one setting at a time and look again after a week.</string>
+    <string name="learner_aisf_set_ratio">SMB delivery ratio</string>
+    <string name="learner_aisf_set_range">SMB max range extension</string>
+    <string name="learner_aisf_set_smb_min">Max minutes of basal to limit SMB</string>
+    <string name="learner_aisf_set_uam_min">Max minutes of basal to limit SMB for UAM</string>
+    <string name="learner_aisf_set_iob_th" formatted="false">IOB threshold, %</string>
+    <string name="learner_aisf_set_max">AutoISF max</string>
 </resources>
