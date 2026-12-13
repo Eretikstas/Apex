@@ -314,4 +314,32 @@
     <string name="learner_split_end_dropped">остаток отменён по времени</string>
     <string name="learner_split_end_cancelled">остаток отменён</string>
     <string name="learner_split_end_fell">глюкоза падала, остаток отменён</string>
+    <string name="learner_split_low_now">Глюкоза сейчас %1$.1f (ниже 5,0). Сначала 4–6 г быстрых углеводов. Болюс на еду лучше уменьшить или ввести позже, когда глюкоза начнёт расти.</string>
+    <string name="learner_advisors_title">Подсказки</string>
+    <string name="learner_advisors_rule">Только текст: заметка на главном экране и тихое уведомление. Дозы, значения, тревоги и настройки цикла не меняются.</string>
+    <string name="learner_low_pred_title">Прогноз гипо</string>
+    <string name="learner_low_pred_rule" formatted="false">Глюкоза ниже 6,5 и падает, и через 30 минут была бы ниже 3,9 — уведомление. Не чаще одного за 30 минут. Каждое уведомление проверяется через 40 минут. Если из последних 10 больше половины ложных, в следующий раз ждёт более глубокого падения; если почти все верные — снова предупреждает раньше.</string>
+    <string name="learner_low_pred_learned">Проверено уведомлений: %1$d из %2$d с настоящей гипо. Дополнительный запас сейчас %3$.1f.</string>
+    <string name="learner_low_pred_last">Последнее уведомление: %1$s.</string>
+    <string name="learner_low_pred">Ученик: примерно через 30 минут вероятна гипо (сейчас %1$.1f и падает).</string>
+    <string name="learner_low_pred_grams">Ученик: примерно через 30 минут вероятна гипо (сейчас %1$.1f и падает). По прошлым гипо обычно хватает %2$d г быстрых углеводов.</string>
+    <string name="learner_hypo_size">Лечение гипо: 1 г быстрых углеводов поднимает глюкозу на %1$.2f за 30 минут (по %2$d случаям). При 3,9 до 5,5 обычно хватает %3$d г.</string>
+    <string name="learner_hypo_size_none">Лечение гипо: пока мало чистых случаев (нужно не меньше 5 по 12 г и меньше, без других углеводов за 30 минут до и 60 минут после).</string>
+    <string name="learner_low_meal_title">Еда при низкой глюкозе</string>
+    <string name="learner_low_meal_rule" formatted="false">Если записана еда от 13 г при глюкозе ниже 5,0: сначала быстрые углеводы, болюс на еду меньше или позже. Такая еда часто всё равно заканчивается низкой глюкозой: еда поднимает слишком медленно.</string>
+    <string name="learner_why_low_meal">Ученик: еда при %1$.1f (ниже 5,0). Сначала 4–6 г быстрых углеводов; болюс на еду лучше уменьшить или ввести позже.</string>
+    <string name="learner_sensor_title">Подсказка о сенсоре</string>
+    <string name="learner_sensor_rule" formatted="false">После смены сенсора, записанной в AAPS: заметка на первые 2 часа и при скачке на 1,5 и больше за 5 минут в первые сутки. Значения и тревоги не меняются. В это время не калибровать, проверить глюкометром.</string>
+    <string name="learner_sensor_last_first_hours">Сенсор сменён %1$s: первые 2 часа.</string>
+    <string name="learner_sensor_last_jump">Скачок %1$s: %2$.1f → %3$.1f за 5 минут.</string>
+    <string name="learner_why_sensor_first_hours">Ученик: сенсор сменён меньше 2 ч назад, значения могут быть неточными. Не калибровать, проверить глюкометром.</string>
+    <string name="learner_why_sensor_jump">Ученик: %1$.1f → %2$.1f за 5 мин после смены сенсора, возможно ложное. Не калибровать, проверить глюкометром.</string>
+    <string name="learner_cannula_title">Подсказка о канюле</string>
+    <string name="learner_cannula_rule" formatted="false">Ученик проверяет по последним 30 дням, растёт ли глюкоза со временем канюли. Канюля старше этого возраста и 40 % и больше последних 6 часов выше 10 — вероятно, канюля, подумайте о замене. Только заметка.</string>
+    <string name="learner_cannula_band" formatted="false">Канюля %1$d–%2$d ч: выше 10 — %3$.0f %% (данных %4$.1f дн.)</string>
+    <string name="learner_cannula_band_open" formatted="false">Канюля %1$d ч и старше: выше 10 — %2$.0f %% (данных %3$.1f дн.)</string>
+    <string name="learner_cannula_learned">По вашим данным с %1$d ч канюля заметно чаще даёт высокую глюкозу. Подсказка начинается отсюда.</string>
+    <string name="learner_cannula_not_learned">По вашим данным чёткого возраста пока не видно: подсказка с %1$d ч.</string>
+    <string name="learner_cannula_now" formatted="false">Канюля %1$.0f ч, выше 10 — %2$.0f %% последних 6 ч.</string>
+    <string name="learner_why_cannula" formatted="false">Ученик: канюле %1$.0f ч, выше 10 — %2$.0f %% за 6 ч. Вероятно, канюля: подумайте о замене.</string>
 </resources>

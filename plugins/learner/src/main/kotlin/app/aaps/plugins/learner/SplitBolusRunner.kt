@@ -64,6 +64,8 @@ class SplitBolusRunner(
         val busy: Boolean = false,
         /** Why the rest still waits (null: nothing waits or not checked yet). */
         val waitReason: SplitWait? = null,
+        /** The smoothed glucose when the preview was made, mg/dL (null: not known). */
+        val previewBgMgdl: Double? = null,
         /** The last split meals with the glucose after them, newest first. */
         val report: List<SplitOutcome> = emptyList(),
         /** The first share proposals from the report (only shown). */
@@ -101,8 +103,10 @@ class SplitBolusRunner(
     /** The dose for [carbs] g of a [type] meal, shown to the family before anything is given. */
     fun preview(carbs: Double, type: MealType) {
         scope.launch {
-            val p = runCatching { planFor(carbs, type, dateUtil.now()) }.getOrNull()
-            _state.value = _state.value.copy(preview = p, message = if (p == null) rh.gs(R.string.learner_split_no_profile) else "")
+            val now = dateUtil.now()
+            val p = runCatching { planFor(carbs, type, now) }.getOrNull()
+            val bg = runCatching { history.smoothedNow(now).first }.getOrNull()
+            _state.value = _state.value.copy(preview = p, previewBgMgdl = bg, message = if (p == null) rh.gs(R.string.learner_split_no_profile) else "")
         }
     }
 

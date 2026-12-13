@@ -12,6 +12,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import app.aaps.plugins.learner.DayPart
+import app.aaps.plugins.learner.SensorHintKind
+import app.aaps.plugins.learner.LowPredictEngine
+import app.aaps.plugins.learner.HypoSizeEngine
+import app.aaps.plugins.learner.LowMealHintEngine
+import app.aaps.plugins.learner.LearnerAdvisors
 import app.aaps.plugins.learner.SplitEnd
 import app.aaps.plugins.learner.SplitWait
 import app.aaps.plugins.learner.SplitBolusRunner
@@ -125,6 +130,7 @@ private fun LearnerScreen(plugin: LearnerPlugin) {
     val status by plugin.status.collectAsStateWithLifecycle()
     val aimi by plugin.aimiBasal.status.collectAsStateWithLifecycle()
     val split by plugin.split.state.collectAsStateWithLifecycle()
+    val advisors by plugin.advisors.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         plugin.aimiBasal.refresh()
         plugin.refreshStatus()
@@ -151,7 +157,12 @@ private fun LearnerScreen(plugin: LearnerPlugin) {
         onSplitOn = plugin.split::setOn,
         onSplitPreview = plugin.split::preview,
         onSplitStart = plugin.split::startMeal,
-        onSplitCancel = plugin.split::cancel
+        onSplitCancel = plugin.split::cancel,
+        advisors = advisors,
+        onLowPred = plugin.advisors::setLowPred,
+        onLowMeal = plugin.advisors::setLowMeal,
+        onSensor = plugin.advisors::setSensor,
+        onCannula = plugin.advisors::setCannula
     )
 }
 
@@ -182,7 +193,12 @@ internal fun LearnerScreenContent(
     onSplitOn: (Boolean) -> Unit = {},
     onSplitPreview: (Double, MealType) -> Unit = { _, _ -> },
     onSplitStart: () -> Unit = {},
-    onSplitCancel: () -> Unit = {}
+    onSplitCancel: () -> Unit = {},
+    advisors: LearnerAdvisors.State = LearnerAdvisors.State(),
+    onLowPred: (Boolean) -> Unit = {},
+    onLowMeal: (Boolean) -> Unit = {},
+    onSensor: (Boolean) -> Unit = {},
+    onCannula: (Boolean) -> Unit = {}
 ) {
     val dateUtil = LocalDateUtil.current
     var confirm by remember { mutableStateOf(false) }
@@ -235,6 +251,7 @@ internal fun LearnerScreenContent(
         OurSettingsSection(status)
         SplitSection(split, onSplitOn, onSplitPreview, onSplitStart, onSplitCancel)
         SplitReportSection(split)
+        AdvisorsSection(advisors, onLowPred, onLowMeal, onSensor, onCannula)
         AiSection(onMealPhoto, auditorReport)
         LearnedSection(status, aimi)
         PctSection(status, onAcceptPct, onRefusePct)
@@ -965,7 +982,16 @@ private fun SplitSection(
                 AlertDialog(
                     onDismissRequest = { confirm = false },
                     title = { Text(stringResource(R.string.learner_split_title)) },
-                    text = { Text(stringResource(R.string.learner_split_confirm, p.carbsG, p.totalU, p.firstU, p.restU)) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+                            if (LowMealHintEngine.lowNow(state.previewBgMgdl))
+                                Text(
+                                    stringResource(R.string.learner_split_low_now, (state.previewBgMgdl ?: 0.0) / MGDL_PER_MMOL),
+                                    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error
+                                )
+                            Text(stringResource(R.string.learner_split_confirm, p.carbsG, p.totalU, p.firstU, p.restU))
+                        }
+                    },
                     confirmButton = {
                         TextButton(onClick = {
                             confirm = false
@@ -990,6 +1016,82 @@ private fun SplitSection(
         dismissButton = { TextButton(onClick = { askOn = false }) { Text(stringResource(R.string.learner_cancel)) } }
     )
 }
+
+/** The advisors: four switches (text only) and what each one knows now. */
+@Composable
+private fun AdvisorsSection(
+    state: LearnerAdvisors.State,
+    onLowPred: (Boolean) -> Unit,
+    onLowMeal: (Boolean) -> Unit,
+    onSensor: (Boolean) -> Unit,
+    onCannula: (Boolean) -> Unit
+) {
+    val dateUtil = LocalDateUtil.current
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_advisors_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.learner_advisors_rule), style = MaterialTheme.typography.bodySmall)
+            AdvisorSwitch(R.string.learner_low_pred_title, R.string.learner_low_pred_rule, state.lowPredOn, onLowPred)
+            if (state.lowPredChecked > 0)
+                Text(
+                    stringResource(R.string.learner_low_pred_learned, state.lowPredTrue, state.lowPredChecked, state.lowPredMarginMgdl / MGDL_PER_MMOL),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            state.lastWarningAt?.let { Text(stringResource(R.string.learner_low_pred_last, dateUtil.dateAndTimeString(it)), style = MaterialTheme.typography.bodySmall) }
+            Text(
+                state.hypoSize?.let { stringResource(R.string.learner_hypo_size, it.risePerGMgdl / MGDL_PER_MMOL, it.treatments, HypoSizeEngine.suggest(it, LowPredictEngine.LOW_MGDL)) }
+                    ?: stringResource(R.string.learner_hypo_size_none),
+                style = MaterialTheme.typography.bodySmall
+            )
+            AdvisorSwitch(R.string.learner_low_meal_title, R.string.learner_low_meal_rule, state.lowMealOn, onLowMeal)
+            state.lowMeal?.let {
+                Text(
+                    stringResource(R.string.learner_why_low_meal, (it.bgMgdl ?: 0.0) / MGDL_PER_MMOL),
+                    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary
+                )
+            }
+            AdvisorSwitch(R.string.learner_sensor_title, R.string.learner_sensor_rule, state.sensorOn, onSensor)
+            state.sensorHint?.let { h ->
+                Text(
+                    when (h.kind) {
+                        SensorHintKind.FIRST_HOURS -> stringResource(R.string.learner_sensor_last_first_hours, dateUtil.dateAndTimeString(h.changeAt))
+                        SensorHintKind.JUMP        ->
+                            stringResource(R.string.learner_sensor_last_jump, dateUtil.dateAndTimeString(h.at), (h.fromMgdl ?: 0.0) / MGDL_PER_MMOL, (h.toMgdl ?: 0.0) / MGDL_PER_MMOL)
+                    },
+                    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary
+                )
+            }
+            AdvisorSwitch(R.string.learner_cannula_title, R.string.learner_cannula_rule, state.cannulaOn, onCannula)
+            state.cannulaStats?.let { st ->
+                st.bands.filter { it.steps > 0 }.forEach { b ->
+                    Text(
+                        if (b.toH != null) stringResource(R.string.learner_cannula_band, b.fromH, b.toH, b.highPct, b.steps / STEPS_PER_DAY)
+                        else stringResource(R.string.learner_cannula_band_open, b.fromH, b.highPct, b.steps / STEPS_PER_DAY),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Text(
+                    if (st.learned) stringResource(R.string.learner_cannula_learned, st.hintFromH) else stringResource(R.string.learner_cannula_not_learned, st.hintFromH),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            state.cannulaHint?.let {
+                Text(stringResource(R.string.learner_cannula_now, it.ageH, it.highPct), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdvisorSwitch(title: Int, rule: Int, on: Boolean, onSwitch: (Boolean) -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Switch(checked = on, onCheckedChange = onSwitch)
+    }
+    Text(stringResource(rule), style = MaterialTheme.typography.bodySmall)
+}
+
+private const val STEPS_PER_DAY = 288.0
 
 /** The last split meals with the glucose after them, and the first share proposals (only shown). */
 @Composable

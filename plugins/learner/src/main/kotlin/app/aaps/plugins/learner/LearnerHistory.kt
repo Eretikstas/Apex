@@ -154,6 +154,24 @@ class LearnerHistory(
     suspend fun glucoseBetween(from: Long, to: Long): List<Pair<Long, Double>> =
         persistenceLayer.getBgReadingsDataFromTimeToTime(from, to, true).filter { it.value > 0 }.map { it.timestamp to it.value }
 
+    /** The newest therapy event of [type] in the last 10 days, or null. */
+    suspend fun lastEvent(now: Long, type: TE.Type): Long? =
+        persistenceLayer.getTherapyEventDataFromToTime(now - 10 * 86_400_000L, now).filter { it.type == type }.maxOfOrNull { it.timestamp }
+
+    /** Carb entries of the last 30 minutes with the sensor glucose at each (the newest value up to 10 minutes before it). */
+    suspend fun recentCarbs(now: Long): List<MealEntry> {
+        val from = now - LowMealHintEngine.SHOW_MS
+        val bgs = persistenceLayer.getBgReadingsDataFromTimeToTime(from - 600_000L, now, true)
+        return persistenceLayer.getCarbsFromTimeToTimeExpanded(from, now, true).filter { it.amount > 0 }.map { c ->
+            val before = bgs.lastOrNull { it.timestamp <= c.timestamp && c.timestamp - it.timestamp <= 600_000L }
+            MealEntry(c.timestamp, c.amount, before?.value)
+        }
+    }
+
+    /** Whether a sensor reading under [mgdl] came from [from] to [to]. */
+    suspend fun lowBetween(from: Long, to: Long, mgdl: Double): Boolean =
+        persistenceLayer.getBgReadingsDataFromTimeToTime(from, to, true).any { it.value in 1.0..<mgdl }
+
     /** The local hour of [time]. */
     fun hourOf(time: Long): Int = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).hour
 

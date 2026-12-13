@@ -314,4 +314,32 @@
     <string name="learner_split_end_dropped">rest dropped</string>
     <string name="learner_split_end_cancelled">rest cancelled</string>
     <string name="learner_split_end_fell">glucose fell, rest cancelled</string>
+    <string name="learner_split_low_now" comment="%1$.1f=glucose now, mmol/L">Glucose is %1$.1f now (under 5.0). Give 4-6 g of fast carbs first. The meal bolus is better smaller or later, when the glucose starts to rise.</string>
+    <string name="learner_advisors_title">Hints</string>
+    <string name="learner_advisors_rule">Only text: a note in the overview and a silent notice. No dose, value, alarm or loop setting is changed.</string>
+    <string name="learner_low_pred_title">Low forecast</string>
+    <string name="learner_low_pred_rule" formatted="false">Glucose under 6.5 and falling, and in 30 minutes it would be under 3.9: a notice. At most one in 30 minutes. Each notice is checked 40 minutes later. If most of the last 10 were false, it waits for a deeper fall next time; if almost all were true, it warns earlier again.</string>
+    <string name="learner_low_pred_learned" comment="%1$d=notices followed by a real low, %2$d=notices checked, %3$.1f=extra margin in mmol/L">Checked notices: %1$d of %2$d had a real low. Extra margin now %3$.1f.</string>
+    <string name="learner_low_pred_last" comment="%1$s=date and time">Last notice: %1$s.</string>
+    <string name="learner_low_pred" comment="%1$.1f=glucose now, mmol/L">Learner: a low is likely in about 30 minutes (now %1$.1f and falling).</string>
+    <string name="learner_low_pred_grams" comment="%1$.1f=glucose now, mmol/L, %2$d=grams of fast carbs">Learner: a low is likely in about 30 minutes (now %1$.1f and falling). From past lows, %2$d g of fast carbs is usually enough.</string>
+    <string name="learner_hypo_size" comment="%1$.2f=rise in mmol/L per gram in 30 min, %2$d=treatments, %3$d=grams for a glucose of 3.9">Hypo treatment: 1 g of fast carbs lifts the glucose by %1$.2f in 30 minutes (from %2$d treatments). At 3.9 about %3$d g is enough to reach 5.5.</string>
+    <string name="learner_hypo_size_none">Hypo treatment: not enough clean treatments yet (at least 5 of 12 g or less, without other carbs from 30 minutes before to 60 minutes after).</string>
+    <string name="learner_low_meal_title">Meal at a low glucose</string>
+    <string name="learner_low_meal_rule" formatted="false">A meal of 13 g or more logged at a glucose under 5.0: fast carbs first, the meal bolus smaller or later. Such a meal often ends low anyway, because the food lifts too slowly.</string>
+    <string name="learner_why_low_meal" comment="%1$.1f=glucose at the meal, mmol/L">Learner: meal at %1$.1f (under 5.0). Give 4-6 g of fast carbs first; the meal bolus is better smaller or later.</string>
+    <string name="learner_sensor_title">Sensor hint</string>
+    <string name="learner_sensor_rule" formatted="false">After a sensor change logged in AAPS: a note for the first 2 hours, and for a jump of 1.5 or more in 5 minutes during the first day. Values and alarms stay as they are. Do not calibrate then; check with a finger stick.</string>
+    <string name="learner_sensor_last_first_hours" comment="%1$s=date and time of the sensor change">Sensor changed at %1$s: first 2 hours.</string>
+    <string name="learner_sensor_last_jump" comment="%1$s=date and time of the reading, %2$.1f=value before, %3$.1f=value after, mmol/L">Jump at %1$s: %2$.1f → %3$.1f in 5 minutes.</string>
+    <string name="learner_why_sensor_first_hours">Learner: sensor changed less than 2 h ago, values may be wrong. Do not calibrate; check with a finger stick.</string>
+    <string name="learner_why_sensor_jump" comment="%1$.1f=value before, %2$.1f=value after, mmol/L">Learner: %1$.1f → %2$.1f in 5 min after a sensor change, maybe false. Do not calibrate; check with a finger stick.</string>
+    <string name="learner_cannula_title">Cannula hint</string>
+    <string name="learner_cannula_rule" formatted="false">The learner checks on the last 30 days whether highs come more often with an older cannula. A cannula older than that age and 40 % or more of the last 6 hours over 10: probably the cannula, consider a change. Only a note.</string>
+    <string name="learner_cannula_band" comment="%1$d=from hours, %2$d=to hours, %3$.0f=share over 10 in percent, %4$.1f=days of data">Cannula %1$d–%2$d h: over 10 for %3$.0f %% (%4$.1f days of data)</string>
+    <string name="learner_cannula_band_open" comment="%1$d=from hours, %2$.0f=share over 10 in percent, %3$.1f=days of data">Cannula %1$d h and older: over 10 for %2$.0f %% (%3$.1f days of data)</string>
+    <string name="learner_cannula_learned" comment="%1$d=hours">From your data: from %1$d h the cannula brings clearly more highs. The hint starts there.</string>
+    <string name="learner_cannula_not_learned" comment="%1$d=hours">Your data do not show a clear age yet: the hint starts at %1$d h.</string>
+    <string name="learner_cannula_now" comment="%1$.0f=cannula age in hours, %2$.0f=share over 10 mmol/L in the last 6 hours, percent">Cannula %1$.0f h, over 10 for %2$.0f %% of the last 6 h.</string>
+    <string name="learner_why_cannula" comment="%1$.0f=cannula age in hours, %2$.0f=share over 10 mmol/L in the last 6 hours, percent">Learner: cannula %1$.0f h and over 10 for %2$.0f %% of 6 h - probably the cannula, consider a change.</string>
 </resources>

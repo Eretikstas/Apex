@@ -300,6 +300,35 @@ class LearnerStore(private val preferences: Preferences) {
             })
         }
 
+    /** The advisors' switches (text only). On by default: the user asked for them (13.12). */
+    var lowPredOn: Boolean
+        get() = read().optBoolean(KEY_LOW_PRED_ON, true)
+        set(value) = edit { put(KEY_LOW_PRED_ON, value) }
+    var lowMealOn: Boolean
+        get() = read().optBoolean(KEY_LOW_MEAL_ON, true)
+        set(value) = edit { put(KEY_LOW_MEAL_ON, value) }
+    var sensorHintOn: Boolean
+        get() = read().optBoolean(KEY_SENSOR_ON, true)
+        set(value) = edit { put(KEY_SENSOR_ON, value) }
+    var cannulaHintOn: Boolean
+        get() = read().optBoolean(KEY_CANNULA_ON, true)
+        set(value) = edit { put(KEY_CANNULA_ON, value) }
+
+    /** The low forecast's learned margin, mg/dL. */
+    var lowPredMargin: Double
+        get() = read().optDouble(KEY_LOW_PRED_MARGIN, 0.0)
+        set(value) = edit { put(KEY_LOW_PRED_MARGIN, value) }
+
+    /** The low warnings given, oldest first: "time|1/0/-" (true low, false, not checked yet). */
+    var lowWarnings: List<LowWarning>
+        get() = read().optString(KEY_LOW_WARNINGS).ifEmpty { null }?.split(';')?.mapNotNull { e ->
+            val p = e.split('|')
+            p.getOrNull(0)?.toLongOrNull()?.let { LowWarning(it, when (p.getOrNull(1)) { "1" -> true; "0" -> false; else -> null }) }
+        }.orEmpty()
+        set(value) = edit {
+            put(KEY_LOW_WARNINGS, value.takeLast(LowPredictEngine.KEEP).joinToString(";") { "${it.at}|${when (it.trueLow) { true -> "1"; false -> "0"; null -> "-" }}" })
+        }
+
     private companion object {
 
         const val KEY_CR = "cr_proposal"
@@ -324,5 +353,11 @@ class LearnerStore(private val preferences: Preferences) {
         const val KEY_SPLIT_ON = "split_on"
         const val KEY_SPLIT = "split_plan"
         const val KEY_SPLIT_MEALS = "split_meals"
+        const val KEY_LOW_PRED_ON = "low_pred_on"
+        const val KEY_LOW_MEAL_ON = "low_meal_on"
+        const val KEY_SENSOR_ON = "sensor_hint_on"
+        const val KEY_CANNULA_ON = "cannula_hint_on"
+        const val KEY_LOW_PRED_MARGIN = "low_pred_margin"
+        const val KEY_LOW_WARNINGS = "low_warnings"
     }
 }

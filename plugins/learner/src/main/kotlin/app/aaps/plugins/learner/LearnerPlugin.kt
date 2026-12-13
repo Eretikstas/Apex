@@ -247,6 +247,9 @@ class LearnerPlugin(
         store, history, profileFunction, prefs, dateUtil, loopNotes, loop, commandQueue, runningModeGuard, notificationManager, rh, aapsLogger, scope
     )
 
+    /** The advisors: low forecast, meal at a low, hypo treatment size, sensor and cannula hints (text only). */
+    val advisors = LearnerAdvisors(store, history, loopNotes, notificationManager, dateUtil, rh, aapsLogger, scope)
+
     /**
      * The AI auditor's last report and what AutoISF takes from it now (our port of the AIMI auditor). The factors are
      * shown as AutoISF reads them: only while the auditor is on and the answer is fresh.
@@ -302,6 +305,7 @@ class LearnerPlugin(
             }
         }
         split.start()
+        advisors.start()
         auditorTicker?.cancel()
         auditorTicker = scope.launch {
             while (isActive) {
@@ -319,6 +323,7 @@ class LearnerPlugin(
         auditorTicker?.cancel()
         auditorTicker = null
         split.stop()
+        advisors.stop()
         super.onStop()
     }
 
