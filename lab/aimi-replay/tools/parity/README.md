@@ -288,3 +288,23 @@ python3 -B -m unittest discover -s tools
 [Results and release limitations](../../results/panel-689aa356.md).
 The metadata channel is a contract test only, fabricated separately from Kotlin.
 Do not pass real data or use this script for treatment.
+
+### 401 diagnostic replay and read evidence
+
+Run from the lab tree as above, with JDK 21, Kotlin 2.4.0, Gradle 9.7.1 libraries
+and the Kotlin serialization compiler plugin embeddable 2.4.0 (SER pointing
+to the jar). LIB points to Gradle's lib directory. Check out two app trees:
+
+* APP at f47d58ba6ae7da94c5fee229f70681aea5a62838
+* AUDIT at 09c4462a221528fbddb9744548f21b41c8dd0a6a
+
+Run `bash tools/parity/run_current.sh`. This is a local synthetic JVM test only.
+It keeps the original fixed-profile fixture. NGR is off and guarded by an
+assertion. The inactive NGR path has a neutral placeholder and one report-only
+formatter is adapted. The second pass forces only the noLift component of
+Calm. No clinical schedule, Android lifecycle, database or pump is simulated.
+The separate journal test uses the same curves with a complete cycle schedule,
+including cycles removed from the deliberately sparse observation log.
+It checks each profile against the actual weight reads in the extracted
+calculation. It exercises missing and stale records, not authentication.
+[Results and limitations](../../results/current-f47d58ba.md).
