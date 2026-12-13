@@ -112,4 +112,37 @@ class SplitBolusEngineTest {
         assertThat(SplitBolusEngine.decide(t0 + 120 * min, slow, 100.0, 1.0, 0.0, loopOk, step)).isEqualTo(SplitDecision.Wait(SplitWait.NO_FOOD_SEEN))
         assertThat(SplitBolusEngine.decide(t0 + 181 * min, slow, 100.0, 1.0, 0.0, loopOk, step)).isEqualTo(SplitDecision.Dropped)
     }
+
+    @Test
+    fun `the rest is never over 1 U and never over half of the dose`() {
+        // 5 U normal: first 3.0, plan rest 2.0 -> capped to 1.0
+        val big = normal(5.0)
+        assertThat(big.restU).isWithin(1e-9).of(1.0)
+        assertThat(SplitBolusEngine.decide(t0 + 30 * min, big, 150.0, 20.0, 0.0, loopOk, step)).isEqualTo(SplitDecision.Give(1.0))
+        // a first share under 50 % would leave more than half: capped to half of the dose
+        val low = SplitPlan(t0, MealType.NORMAL, totalU = 1.0, firstU = 0.3)
+        assertThat(low.restU).isWithin(1e-9).of(0.5)
+    }
+
+    @Test
+    fun `the rest goes only a minute after the notice, a stale notice is posted again`() {
+        val plan = normal()
+        assertThat(SplitBolusEngine.mustWarn(plan, t0 + 30 * min)).isTrue()
+        assertThat(SplitBolusEngine.readyToGive(plan, t0 + 30 * min)).isFalse()
+        val warned = plan.copy(warnAt = t0 + 30 * min, warnU = 0.8)
+        assertThat(SplitBolusEngine.mustWarn(warned, t0 + 30 * min + 30_000L)).isFalse()
+        assertThat(SplitBolusEngine.readyToGive(warned, t0 + 30 * min + 30_000L)).isFalse()
+        assertThat(SplitBolusEngine.readyToGive(warned, t0 + 31 * min)).isTrue()
+        assertThat(SplitBolusEngine.readyToGive(warned, t0 + 36 * min)).isFalse()
+        assertThat(SplitBolusEngine.mustWarn(warned, t0 + 36 * min)).isTrue()
+    }
+
+    @Test
+    fun `a fall under 4_5 within 3 hours after the meal is seen`() {
+        assertThat(SplitBolusEngine.fallsAfterMeal(t0 + 60 * min, t0, 75.0, -10.0)).isTrue()
+        assertThat(SplitBolusEngine.fallsAfterMeal(t0 + 60 * min, t0, 85.0, -20.0)).isFalse() // not under 4.5
+        assertThat(SplitBolusEngine.fallsAfterMeal(t0 + 60 * min, t0, 75.0, -5.0)).isFalse()  // falls slowly
+        assertThat(SplitBolusEngine.fallsAfterMeal(t0 + 181 * min, t0, 75.0, -10.0)).isFalse() // too late
+        assertThat(SplitBolusEngine.fallsAfterMeal(t0 + 60 * min, t0, null, -10.0)).isFalse()
+    }
 }

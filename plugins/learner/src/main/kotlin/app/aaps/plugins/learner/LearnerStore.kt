@@ -257,11 +257,47 @@ class LearnerStore(private val preferences: Preferences) {
     /** A split meal waiting for its rest. */
     var splitPlan: SplitPlan?
         get() = read().optJSONObject(KEY_SPLIT)?.let { o ->
-            runCatching { SplitPlan(o.getLong("at"), MealType.valueOf(o.getString("type")), o.getDouble("total"), o.getDouble("first"), o.optDouble("carbs", 0.0)) }.getOrNull()
+            runCatching {
+                SplitPlan(
+                    o.getLong("at"), MealType.valueOf(o.getString("type")), o.getDouble("total"), o.getDouble("first"), o.optDouble("carbs", 0.0),
+                    warnAt = if (o.has("warnAt")) o.getLong("warnAt") else null, warnU = o.optDouble("warnU", 0.0)
+                )
+            }.getOrNull()
         }
         set(value) = edit {
             if (value == null) remove(KEY_SPLIT)
-            else put(KEY_SPLIT, JSONObject().put("at", value.madeAt).put("type", value.type.name).put("total", value.totalU).put("first", value.firstU).put("carbs", value.carbsG))
+            else put(
+                KEY_SPLIT, JSONObject().put("at", value.madeAt).put("type", value.type.name).put("total", value.totalU).put("first", value.firstU).put("carbs", value.carbsG)
+                    .apply { value.warnAt?.let { put("warnAt", it) } }.put("warnU", value.warnU)
+            )
+        }
+
+    /** The split meals of the last 60 days, oldest first (for the report). */
+    var splitMeals: List<SplitMeal>
+        get() = read().optJSONArray(KEY_SPLIT_MEALS)?.let { a ->
+            (0 until a.length()).mapNotNull { i ->
+                runCatching {
+                    val o = a.getJSONObject(i)
+                    SplitMeal(
+                        o.getLong("at"), MealType.valueOf(o.getString("type")), o.getDouble("carbs"), o.getDouble("total"), o.getDouble("first"),
+                        o.optDouble("rest", 0.0), if (o.has("restAt")) o.getLong("restAt") else null, SplitEnd.valueOf(o.getString("end")),
+                        if (o.has("fallAt")) o.getLong("fallAt") else null
+                    )
+                }.getOrNull()
+            }
+        }.orEmpty()
+        set(value) = edit {
+            put(KEY_SPLIT_MEALS, JSONArray().apply {
+                value.forEach { m ->
+                    put(
+                        JSONObject().put("at", m.madeAt).put("type", m.type.name).put("carbs", m.carbsG).put("total", m.totalU).put("first", m.firstU)
+                            .put("rest", m.restU).put("end", m.end.name).apply {
+                                m.restAt?.let { put("restAt", it) }
+                                m.fallWarnedAt?.let { put("fallAt", it) }
+                            }
+                    )
+                }
+            })
         }
 
     private companion object {
@@ -287,5 +323,6 @@ class LearnerStore(private val preferences: Preferences) {
         const val KEY_CR_LIVE_CHANGED = "cr_live_changed_at"
         const val KEY_SPLIT_ON = "split_on"
         const val KEY_SPLIT = "split_plan"
+        const val KEY_SPLIT_MEALS = "split_meals"
     }
 }

@@ -150,6 +150,13 @@ class LearnerHistory(
     suspend fun lowInLast(now: Long, minutes: Int): Boolean =
         persistenceLayer.getBgReadingsDataFromTimeToTime(now - minutes * 60_000L, now, true).any { it.value in 1.0..<LOW_MGDL }
 
+    /** The sensor values from [from] to [to] as (time, mg/dL). */
+    suspend fun glucoseBetween(from: Long, to: Long): List<Pair<Long, Double>> =
+        persistenceLayer.getBgReadingsDataFromTimeToTime(from, to, true).filter { it.value > 0 }.map { it.timestamp to it.value }
+
+    /** The local hour of [time]. */
+    fun hourOf(time: Long): Int = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).hour
+
     /** The bolus insulin still active now (no basal part, never below 0). */
     suspend fun bolusIob(): Double = iobCobCalculator.calculateIobFromBolus().iob.coerceAtLeast(0.0)
 

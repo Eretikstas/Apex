@@ -11,6 +11,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
+import app.aaps.plugins.learner.DayPart
+import app.aaps.plugins.learner.SplitEnd
 import app.aaps.plugins.learner.SplitWait
 import app.aaps.plugins.learner.SplitBolusRunner
 import app.aaps.plugins.learner.MealType
@@ -75,6 +77,7 @@ import app.aaps.plugins.learner.aimi.AimiBasalStatus
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -231,6 +234,7 @@ internal fun LearnerScreenContent(
 
         OurSettingsSection(status)
         SplitSection(split, onSplitOn, onSplitPreview, onSplitStart, onSplitCancel)
+        SplitReportSection(split)
         AiSection(onMealPhoto, auditorReport)
         LearnedSection(status, aimi)
         PctSection(status, onAcceptPct, onRefusePct)
@@ -947,13 +951,7 @@ private fun SplitSection(
                         selected = type == t, onClick = { type = t },
                         label = {
                             Text(
-                                stringResource(
-                                    when (t) {
-                                        MealType.FAST   -> R.string.learner_split_type_fast
-                                        MealType.NORMAL -> R.string.learner_split_type_normal
-                                        MealType.SLOW   -> R.string.learner_split_type_slow
-                                    }
-                                )
+                                stringResource(t.text())
                             )
                         }
                     )
@@ -991,6 +989,64 @@ private fun SplitSection(
         },
         dismissButton = { TextButton(onClick = { askOn = false }) { Text(stringResource(R.string.learner_cancel)) } }
     )
+}
+
+/** The last split meals with the glucose after them, and the first share proposals (only shown). */
+@Composable
+private fun SplitReportSection(state: SplitBolusRunner.State) {
+    if (state.report.isEmpty()) return
+    val dateUtil = LocalDateUtil.current
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+            Text(stringResource(R.string.learner_split_report_title), style = MaterialTheme.typography.titleMedium)
+            if (state.proposals.isEmpty()) Text(stringResource(R.string.learner_split_proposals_none), style = MaterialTheme.typography.bodySmall)
+            state.proposals.forEach { p ->
+                Text(
+                    stringResource(
+                        R.string.learner_split_proposal, stringResource(p.part.text()), stringResource(p.type.text()), p.from * 100.0, p.to * 100.0,
+                        p.meals, p.lowPct, p.highPct
+                    ),
+                    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary
+                )
+            }
+            state.report.forEach { o ->
+                val m = o.meal
+                Text(
+                    stringResource(
+                        R.string.learner_split_report_row, dateUtil.dateAndTimeString(m.madeAt), stringResource(m.type.text()), m.carbsG, m.firstU, m.restU,
+                        stringResource(m.end.text()), mmolOrDash(o.bg2hMgdl), mmolOrDash(o.bg4hMgdl), mmolOrDash(o.minMgdl), mmolOrDash(o.maxMgdl)
+                    ),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
+private fun mmolOrDash(mgdl: Double?): String = mgdl?.let { String.format(Locale.getDefault(), "%.1f", it / MGDL_PER_MMOL) } ?: "–"
+
+private fun MealType.text(): Int = when (this) {
+    MealType.FAST   -> R.string.learner_split_type_fast
+    MealType.NORMAL -> R.string.learner_split_type_normal
+    MealType.SLOW   -> R.string.learner_split_type_slow
+}
+
+private fun DayPart?.text(): Int = when (this) {
+    null              -> R.string.learner_split_part_all
+    DayPart.MORNING   -> R.string.learner_split_part_morning
+    DayPart.DAY       -> R.string.learner_split_part_day
+    DayPart.EVENING   -> R.string.learner_split_part_evening
+    DayPart.NIGHT     -> R.string.learner_split_part_night
+}
+
+private fun SplitEnd.text(): Int = when (this) {
+    SplitEnd.WAITING   -> R.string.learner_split_end_waiting
+    SplitEnd.FULL      -> R.string.learner_split_end_full
+    SplitEnd.GIVEN     -> R.string.learner_split_end_given
+    SplitEnd.COVERED   -> R.string.learner_split_end_covered
+    SplitEnd.DROPPED   -> R.string.learner_split_end_dropped
+    SplitEnd.CANCELLED -> R.string.learner_split_end_cancelled
+    SplitEnd.FELL      -> R.string.learner_split_end_fell
 }
 
 private fun SplitWait.text(): Int = when (this) {

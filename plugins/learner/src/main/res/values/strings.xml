@@ -266,7 +266,7 @@
 
 %2$s</string>
     <string name="learner_split_title">Split meal bolus</string>
-    <string name="learner_split_rule" formatted="false">Off by default. GIVES INSULIN. Dose = carbs / CR of now (as the bolus calculator) minus the bolus insulin still active; a cut basal (negative basal IOB) is never added. Fast meal: all now. Normal: 60 % now. Slow: 50 % now. The rest is checked every minute from 20 min and given only when the smoothed glucose is 7.0 or more and rose 0.5 in 15 min. Never under 4.5, while falling, within 45 min after a low, when the loop predicts under 5.0 or without a recent loop run. Every other bolus since the meal (SMB and by hand) is taken off the rest. Dropped after 90 min (slow 180) with a notice. Every dose goes through the pump queue with all AAPS limits.</string>
+    <string name="learner_split_rule" formatted="false">Off by default. GIVES INSULIN. Dose = carbs / CR of now (as the bolus calculator) minus the bolus insulin still active; a cut basal (negative basal IOB) is never added. Fast meal: all now. Normal: 60 % now. Slow: 50 % now. The rest is checked every minute from 20 min and given only when the smoothed glucose is 7.0 or more and rose 0.5 in 15 min. Never under 4.5, while falling, within 45 min after a low, when the loop predicts under 5.0 or without a recent loop run. Every other bolus since the meal (SMB and by hand) is taken off the rest. Dropped after 90 min (slow 180) with a notice. The rest is never over 1 U and never over half of the dose. A notice with a cancel button comes about 1 minute before the rest. For 3 hours after the meal: under 4.5 and falling -> the rest is cancelled and an urgent notice says carbs may be needed. Every dose goes through the pump queue with all AAPS limits.</string>
     <string name="learner_split_ask_on">The split bolus GIVES INSULIN by itself (the rest of a meal bolus). Use it on a test phone and the bench first, never on the child before that. Turn it on?</string>
     <string name="learner_split_turn_on">Turn on</string>
     <string name="learner_split_carbs">Carbs, g</string>
@@ -296,4 +296,22 @@
     <string name="learner_split_wait_after_low">Waits: a low in the last 45 minutes.</string>
     <string name="learner_split_wait_no_loop">Waits: no loop run in the last 15 minutes.</string>
     <string name="learner_split_wait_loop_low">Waits: the loop predicts glucose under 5.0.</string>
+    <string name="learner_split_warn" comment="%1$.2f=rest U">Split bolus: the rest %1$.2f U goes in about 1 minute. Press Cancel the rest to stop it.</string>
+    <string name="learner_split_fall">Glucose falls after the meal bolus (under 4.5 and falling). A waiting rest is cancelled. Carbs may be needed.</string>
+    <string name="learner_split_report_title">Split meals: the last ones</string>
+    <string name="learner_split_proposals_none">No first part proposal yet: at least 5 finished meals of one type are needed.</string>
+    <string name="learner_split_proposal" formatted="false" comment="%1$s=part of the day (All day, Morning...), %2$s=meal type, %3$.0f=first part now %, %4$.0f=proposed %, %5$d=meals, %6$d=% of meals with a low, %7$d=% of meals over 10.0">%1$s, %2$s: first part %3$.0f %% → %4$.0f %% (%5$d meals: low after %6$d %%, over 10.0 after %7$d %%). Only a proposal, nothing is changed.</string>
+    <string name="learner_split_report_row" comment="%1$s=date and time, %2$s=meal type, %3$.0f=carbs g, %4$.2f=first U, %5$.2f=rest U, %6$s=how it ended, %7$s..%10$s=glucose mmol/L or a dash">%1$s, %2$s: %3$.0f g, now %4$.2f U, rest %5$.2f U (%6$s). Glucose after 2 h %7$s, after 4 h %8$s, lowest %9$s, highest %10$s</string>
+    <string name="learner_split_part_all">All day</string>
+    <string name="learner_split_part_morning">Morning</string>
+    <string name="learner_split_part_day">Day</string>
+    <string name="learner_split_part_evening">Evening</string>
+    <string name="learner_split_part_night">Night</string>
+    <string name="learner_split_end_waiting">rest waits</string>
+    <string name="learner_split_end_full">all at once</string>
+    <string name="learner_split_end_given">rest given</string>
+    <string name="learner_split_end_covered">covered by SMB</string>
+    <string name="learner_split_end_dropped">rest dropped</string>
+    <string name="learner_split_end_cancelled">rest cancelled</string>
+    <string name="learner_split_end_fell">glucose fell, rest cancelled</string>
 </resources>

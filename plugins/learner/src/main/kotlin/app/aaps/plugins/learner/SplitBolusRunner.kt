@@ -7,6 +7,8 @@ import app.aaps.core.interfaces.aps.LoopNote
 import app.aaps.core.interfaces.aps.LoopNotes
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.notifications.NotificationAction
+import app.aaps.core.interfaces.notifications.NotificationHandle
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -16,6 +18,7 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.runningMode.PumpCommandGate
 import app.aaps.core.objects.runningMode.RunningModeGuard
 import app.aaps.core.objects.wizard.DynamicCr
@@ -61,17 +64,23 @@ class SplitBolusRunner(
         val busy: Boolean = false,
         /** Why the rest still waits (null: nothing waits or not checked yet). */
         val waitReason: SplitWait? = null,
+        /** The last split meals with the glucose after them, newest first. */
+        val report: List<SplitOutcome> = emptyList(),
+        /** The first share proposals from the report (only shown). */
+        val proposals: List<ShareProposal> = emptyList(),
     )
 
     private val _state = MutableStateFlow(State(on = store.splitOn, plan = store.splitPlan))
     val state: StateFlow<State> = _state.asStateFlow()
     private val giving = AtomicBoolean(false)
     private var job: Job? = null
+    @Volatile private var warnHandle: NotificationHandle? = null
 
     /** After an app start: a rest that still waits is watched again. */
     fun start() {
         publish()
-        if (store.splitPlan != null) watch()
+        if (store.splitPlan != null || fallWatchOpen(dateUtil.now())) watch()
+        refreshReport()
     }
 
     fun stop() {
@@ -82,7 +91,10 @@ class SplitBolusRunner(
     /** The user's switch (the screen asks first). Off drops a waiting rest. */
     fun setOn(on: Boolean) {
         store.splitOn = on
-        if (!on) dropPlan()
+        if (!on) {
+            store.splitPlan?.let { endMeal(it.madeAt) { m -> m.copy(end = SplitEnd.CANCELLED) } }
+            dropPlan()
+        }
         publish()
     }
 
@@ -126,11 +138,13 @@ class SplitBolusRunner(
                 }
                 val r = commandQueue.bolus(dbi)
                 if (!r.success) return@launch done(rh.gs(R.string.learner_split_failed, r.comment))
-                if (plan.restU >= SplitBolusEngine.MIN_BOLUS_U) {
+                val waits = plan.restU >= SplitBolusEngine.MIN_BOLUS_U
+                logMeal(SplitMeal(now, plan.type, plan.carbsG, plan.totalU, plan.firstU, end = if (waits) SplitEnd.WAITING else SplitEnd.FULL))
+                if (waits) {
                     store.splitPlan = plan
                     note(rh.gs(R.string.learner_why_split_wait, plan.restU), now, SplitBolusEngine.SLOW_LIMIT_MS)
-                    watch()
                 }
+                watch()
                 aapsLogger.debug(LTag.APS, "Learner: split bolus started $plan")
                 _state.value = _state.value.copy(preview = null)
                 done(rh.gs(R.string.learner_split_started, plan.firstU, plan.restU))
@@ -147,20 +161,60 @@ class SplitBolusRunner(
 
     /** "Cancel the rest": nothing more is given for this meal. */
     fun cancel() {
+        store.splitPlan?.let { endMeal(it.madeAt) { m -> m.copy(end = SplitEnd.CANCELLED) } }
         dropPlan()
         publish(rh.gs(R.string.learner_split_cancelled))
     }
 
+    /** The waiting rest is gone; the watch goes on while the fall check of the last meal is open. */
     private fun dropPlan() {
         store.splitPlan = null
-        job?.cancel()
+        dismissWarn()
         loopNotes.clear(NOTE_SOURCE)
+        if (!fallWatchOpen(dateUtil.now())) {
+            job?.cancel()
+            job = null
+        }
+    }
+
+    private fun dismissWarn() {
+        warnHandle?.let { notificationManager.dismiss(it) }
+        warnHandle = null
+    }
+
+    /** The last meal still needs the fall check: less than 3 hours old and no fall notice yet. */
+    private fun fallWatchOpen(now: Long): Boolean =
+        store.splitMeals.lastOrNull()?.let { it.fallWarnedAt == null && now - it.madeAt in 0..SplitBolusEngine.FALL_WATCH_MS } == true
+
+    private fun logMeal(meal: SplitMeal) {
+        store.splitMeals = SplitReport.upsert(store.splitMeals, meal, dateUtil.now())
+    }
+
+    private fun endMeal(madeAt: Long, change: (SplitMeal) -> SplitMeal) {
+        store.splitMeals.firstOrNull { it.madeAt == madeAt }?.let { logMeal(change(it)) }
+        refreshReport()
+    }
+
+    /** The report of the last meals and the share proposals (glucose from the database). */
+    fun refreshReport() {
+        scope.launch {
+            runCatching {
+                val now = dateUtil.now()
+                val meals = store.splitMeals
+                val glucose = if (meals.isEmpty()) emptyList() else history.glucoseBetween(meals.first().madeAt, now)
+                val outcomes = meals.map { m -> SplitReport.outcome(m, glucose.filter { it.first in m.madeAt..m.madeAt + REPORT_WINDOW_MS }, now) }
+                _state.value = _state.value.copy(
+                    report = outcomes.reversed().take(REPORT_ROWS),
+                    proposals = SplitReport.proposals(outcomes) { history.hourOf(it) }
+                )
+            }.onFailure { aapsLogger.error(LTag.APS, "Learner: split report failed", it) }
+        }
     }
 
     private fun watch() {
         job?.cancel()
         job = scope.launch {
-            while (isActive && store.splitPlan != null) {
+            while (isActive && (store.splitPlan != null || fallWatchOpen(dateUtil.now()))) {
                 runCatching { check() }.onFailure { aapsLogger.error(LTag.APS, "Learner: split check failed", it) }
                 delay(TICK_MS)
             }
@@ -179,45 +233,92 @@ class SplitBolusRunner(
         return listOfNotNull(eventual, iobLine).minOrNull()
     }
 
-    /** Every minute while a rest waits. */
+    /** Every minute while a rest waits or the last meal is in its fall check. */
     private suspend fun check() {
-        val plan = store.splitPlan ?: return
-        if (!store.splitOn) return cancel()
         val now = dateUtil.now()
         val (bg, delta15) = history.smoothedNow(now)
+        if (checkFall(now, bg, delta15)) return
+        val plan = store.splitPlan ?: return
+        if (!store.splitOn) return cancel()
         val other = SplitBolusEngine.otherBoluses(history.bolusesSince(plan.madeAt - 60_000L, now), plan.madeAt, plan.firstU)
         val loopState = SplitLoopState(loopPrediction(now), history.lowInLast(now, AFTER_LOW_MINUTES))
         when (val d = SplitBolusEngine.decide(now, plan, bg, delta15, other, loopState, STEP)) {
-            is SplitDecision.Give -> {
-                if (runningModeGuard.rejectionMessage(PumpCommandGate.CommandKind.BOLUS) != null) return
-                store.splitPlan = null
-                val dbi = DetailedBolusInfo().apply {
-                    insulin = d.units
-                    eventType = TE.Type.MEAL_BOLUS
-                    timestamp = now
-                    notes = rh.gs(R.string.learner_split_note_rest)
-                }
-                val r = commandQueue.bolus(dbi)
-                loopNotes.clear(NOTE_SOURCE)
-                if (r.success) loopNotes.put(LoopNote(NOTE_SOURCE, rh.gs(R.string.learner_why_split_given, d.units), now, now + NOTE_SHORT_MS))
-                else notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_split_failed, r.comment), level = NotificationLevel.URGENT)
-                aapsLogger.debug(LTag.APS, "Learner: split rest ${d.units} U, success=${r.success}")
-                publish(if (r.success) rh.gs(R.string.learner_split_rest_given, d.units) else rh.gs(R.string.learner_split_failed, r.comment))
-            }
+            is SplitDecision.Give -> giveOrWarn(plan, d.units, now)
 
             SplitDecision.Covered -> {
+                endMeal(plan.madeAt) { it.copy(end = SplitEnd.COVERED) }
                 dropPlan()
                 publish(rh.gs(R.string.learner_split_covered))
             }
 
             SplitDecision.Dropped -> {
+                endMeal(plan.madeAt) { it.copy(end = SplitEnd.DROPPED) }
                 dropPlan()
                 notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_split_dropped), level = NotificationLevel.NORMAL)
                 publish(rh.gs(R.string.learner_split_dropped))
             }
 
-            is SplitDecision.Wait -> _state.value = _state.value.copy(plan = plan, waitReason = d.why)
+            is SplitDecision.Wait -> {
+                // Told "in 1 minute", but now it must wait: the notice goes away and comes again when the rest may go.
+                if (plan.warnAt != null) {
+                    store.splitPlan = plan.copy(warnAt = null, warnU = 0.0)
+                    dismissWarn()
+                }
+                _state.value = _state.value.copy(plan = store.splitPlan, waitReason = d.why)
+            }
         }
+    }
+
+    /**
+     * Glucose under 4.5 and falling within 3 hours after the last meal: a waiting rest is cancelled and the family gets an
+     * urgent notice that carbs may be needed. Once per meal. True when it fired.
+     */
+    private fun checkFall(now: Long, bg: Double?, delta15: Double?): Boolean {
+        val meal = store.splitMeals.lastOrNull() ?: return false
+        if (meal.fallWarnedAt != null || !SplitBolusEngine.fallsAfterMeal(now, meal.madeAt, bg, delta15)) return false
+        val waiting = store.splitPlan?.madeAt == meal.madeAt
+        endMeal(meal.madeAt) { it.copy(fallWarnedAt = now, end = if (waiting) SplitEnd.FELL else it.end) }
+        if (waiting) dropPlan() else if (!fallWatchOpen(now)) job?.cancel()
+        notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_split_fall), level = NotificationLevel.URGENT)
+        aapsLogger.debug(LTag.APS, "Learner: split meal, glucose falls after the meal, rest cancelled=$waiting")
+        publish(rh.gs(R.string.learner_split_fall))
+        return true
+    }
+
+    /** First a notice with a cancel button; the rest goes about a minute later if it still may go. Never more than told. */
+    private suspend fun giveOrWarn(plan: SplitPlan, units: Double, now: Long) {
+        if (runningModeGuard.rejectionMessage(PumpCommandGate.CommandKind.BOLUS) != null) return
+        if (SplitBolusEngine.mustWarn(plan, now)) {
+            store.splitPlan = plan.copy(warnAt = now, warnU = units)
+            dismissWarn()
+            warnHandle = notificationManager.post(
+                NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_split_warn, units), level = NotificationLevel.IMPORTANT,
+                actions = listOf(NotificationAction(TextRef.AndroidRes(R.string.learner_split_cancel)) { cancel() })
+            )
+            publish(rh.gs(R.string.learner_split_warn, units))
+            return
+        }
+        if (!SplitBolusEngine.readyToGive(plan, now)) return
+        val give = minOf(units, plan.warnU)
+        store.splitPlan = null
+        dismissWarn()
+        val dbi = DetailedBolusInfo().apply {
+            insulin = give
+            eventType = TE.Type.MEAL_BOLUS
+            timestamp = now
+            notes = rh.gs(R.string.learner_split_note_rest)
+        }
+        val r = commandQueue.bolus(dbi)
+        loopNotes.clear(NOTE_SOURCE)
+        if (r.success) {
+            loopNotes.put(LoopNote(NOTE_SOURCE, rh.gs(R.string.learner_why_split_given, give), now, now + NOTE_SHORT_MS))
+            endMeal(plan.madeAt) { it.copy(end = SplitEnd.GIVEN, restU = give, restAt = now) }
+        } else {
+            notificationManager.post(NotificationId.AUTOMATION_MESSAGE, rh.gs(R.string.learner_split_failed, r.comment), level = NotificationLevel.URGENT)
+            endMeal(plan.madeAt) { it.copy(end = SplitEnd.DROPPED) }
+        }
+        aapsLogger.debug(LTag.APS, "Learner: split rest $give U, success=${r.success}")
+        publish(if (r.success) rh.gs(R.string.learner_split_rest_given, give) else rh.gs(R.string.learner_split_failed, r.comment))
     }
 
     private fun done(message: String) {
@@ -240,5 +341,7 @@ class SplitBolusRunner(
         const val LOOP_MAX_AGE_MS = 15 * 60_000L
         const val PREDICTION_WINDOW_MS = 90 * 60_000L
         const val AFTER_LOW_MINUTES = 45
+        const val REPORT_ROWS = 10
+        const val REPORT_WINDOW_MS = 4 * 60 * 60_000L + 15 * 60_000L
     }
 }
