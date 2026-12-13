@@ -935,6 +935,29 @@ class HistoryReplayTest {
     }
 
     // Diagnostic only. Neither commands nor WTRACE candidates ever read from the companion audit.
+    private class WeightChecks(tokens: Set<String>, start: Long, causalFilter: Boolean) {
+        val shadow = "WSHADOW" in tokens
+        val trace = if ("WTRACE" in tokens) WeightTraceAudit(start, if (shadow) WeightTraceAudit(start) else null) else null
+        val rounding = if ("WROUND" in tokens) RoundingAudit() else null
+        val situations = if ("WCONTEXT" in tokens) SituationAudit("WEVENT" in tokens) else null
+
+        init {
+            require(!shadow || trace != null) { "WSHADOW needs WTRACE" }
+            require("WEVENT" !in tokens || situations != null)
+            require(rounding == null || ("WEVENT" in tokens && "WPAIR" in tokens))
+            require(situations == null || shadow) { "WCONTEXT requires WTRACE and WSHADOW" }
+            require(trace == null || causalFilter && tokens.none { it.startsWith("PBFIT_") }) {
+                "WTRACE requires LACAUSE and the baseline parabola"
+            }
+        }
+
+        fun report() {
+            trace?.report()
+            situations?.report()
+            rounding?.report(requireNotNull(situations))
+        }
+    }
+
     private class RoundingAudit {
         private val roundedAudit = WeightTraceAudit(0L)
         private val follow = SituationAudit(episodes = true, followOnly = true)
@@ -2548,23 +2571,9 @@ class HistoryReplayTest {
         val lexpl = replayTokens.contains("LEXPL")
         val shapeAudit = replayTokens.contains("SHAPEAUDIT")
         val parabolaExperiment = ParabolaReplayAudit(replayTokens, wAttr)
-        val weightShadow = "WSHADOW" in replayTokens
-        val traceEnabled = "WTRACE" in replayTokens
-        require(!weightShadow || traceEnabled) { "WSHADOW needs WTRACE" }
-        val weightTrace = if (traceEnabled) WeightTraceAudit(t0, if (weightShadow) WeightTraceAudit(t0) else null) else null
-        require("WEVENT" !in replayTokens || "WCONTEXT" in replayTokens)
-        val rounding = if ("WROUND" in replayTokens) {
-            require("WEVENT" in replayTokens && "WPAIR" in replayTokens)
-            RoundingAudit()
-        } else null
-        val situationAudit = if ("WCONTEXT" in replayTokens) {
-            require(weightShadow) { "WCONTEXT requires WTRACE and WSHADOW" }
-            SituationAudit("WEVENT" in replayTokens)
-        } else null
+        val checks = WeightChecks(replayTokens, t0, causalFilter)
+        val weightTrace = checks.trace
         val weightPair = if ("WPAIR" in replayTokens) WeightExamRandom(tok("SEED", 1.0).toLong(), days * 1440) else null
-        require(weightTrace == null || causalFilter && replayTokens.none { it.startsWith("PBFIT_") }) {
-            "WTRACE requires LACAUSE and the baseline parabola"
-        }
         require(!lcr3 || causalFilter) { "LCR3 requires LACAUSE for causal exclusions" }
         require(!lexpl || (causalFilter && crAudit && stage0 && lisf2 && lcr3 && wAttr)) {
             "LEXPL requires LACAUSE, CRAUDIT, LSTAGE0, LISF2, LCR3 and WATTR"
@@ -3283,11 +3292,11 @@ class HistoryReplayTest {
                     devStreak >= 2 && !row.optBoolean("afterMeal"), profBasal.toList(),
                     { weights, legacy -> autoIsf321Sens(winV, winT, t, tick, weights = weights, onLegacyBrake = legacy) },
                     { isf -> runTickAutoIsf(weightProbeEngine, tick, meta, t, chained, gs, smbOk, liveVs = isf) },
-                    if (weightShadow) { weights ->
+                    if (checks.shadow) { weights ->
                         autoIsf321Sens(winV, winT, t, tick, weights = weights, appSignal = gs)
                     } else null,
-                    rounding = rounding,
-                    observeContext = situationAudit?.let { monitor ->
+                    rounding = checks.rounding,
+                    observeContext = checks.situations?.let { monitor ->
                         { frame, equivalent ->
                             val insulin = chained.iobArray.first()
                             val context = DecisionContext(
@@ -3303,8 +3312,7 @@ class HistoryReplayTest {
                                     frame.blocked == "noise",
                                 profileIsf = tick.getJSONObject("prof").getDouble("isf")
                             )
-                            if (rounding != null) rounding.observe(frame, context, monitor, equivalent)
-                            else monitor.observe(frame, context)
+                            checks.rounding?.observe(frame, context, monitor, equivalent) ?: monitor.observe(frame, context)
                         }
                     })
             } catch (ex: Exception) {
@@ -3892,9 +3900,7 @@ class HistoryReplayTest {
         }
         write(outPath, out)
         parabolaExperiment.report(out, t0, days, failed)
-        weightTrace?.report()
-        situationAudit?.report()
-        rounding?.report(requireNotNull(situationAudit))
+        checks.report()
         weightPair?.report(out, t0 + days / 2 * 86_400_000L)
         // RGSHADOW runs only after the completed synthetic replay. It reads rows without mutating them.
         if (replayTokens.contains("RGSHADOW")) {
