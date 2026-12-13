@@ -89,6 +89,10 @@ class RawPreferenceStoreScanTest {
         "implementation/src/jvmMain/kotlin/app/aaps/implementation/maintenance/cloud/DesktopGoogleDriveProvider.kt" to "cloud export, desktop part",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/cloud/GoogleTokens.kt" to "holds the cloud token store the providers above use",
 
+        // --- Our own cache files, not settings ---
+        "plugins/learner/src/main/kotlin/app/aaps/plugins/learner/ai/utils/AndroidAimiKeyValueCache.kt" to
+            "learner AI cache (the Gemini model list) in its own named file, never the settings store",
+
         // --- Runs before DI exists ---
         "implementation/src/androidMain/kotlin/app/aaps/implementation/utils/fabric/FabricPrivacyImpl.kt" to "reads before the graph is built (DI cycle)",
         "implementation/src/iosMain/kotlin/app/aaps/implementation/utils/fabric/FabricPrivacyImpl.kt" to "same, on iOS",

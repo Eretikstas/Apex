@@ -11,11 +11,8 @@ import dev.zacsweers.metro.SingleIn
 /**
  * Android half of [AimiKeyValueCache].
  *
- * Every named [store] is its own `SharedPreferences` file, exactly as each of the three original
- * callers had it (`"aimi_gemini_cache"`, `"AimiAdvisorHistory"`, ...). A `null` [store] resolves to
- * the same default preferences file `<packageName>_preferences` that
- * [app.aaps.core.interfaces.sharedPreferences.SP] already targets, so a value written through one
- * path is visible through the other.
+ * Every named store is its own `SharedPreferences` file (for example `"aimi_gemini_cache"`). It is
+ * a cache, not a setting, so it never touches the main settings store.
  *
  * Every write commits synchronously (`commit()`, not `apply()`) so the reported success/failure is
  * real and an immediate read-back sees it, and every operation is wrapped: a broken cache must
