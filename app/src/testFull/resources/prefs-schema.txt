@@ -331,6 +331,11 @@ learner_aimi_basal_multiplier|DoubleNonKey|true
 learner_aimi_basal_state|LearnerStringNonKey|false
 learner_aimi_basal|BooleanKey|true
 learner_aimi_peak_dia|BooleanKey|true
+learner_auditor_at|LongNonKey|false
+learner_auditor_isf_at|LongNonKey|false
+learner_auditor_isf_factor|DoubleNonKey|true
+learner_auditor_smb_factor|DoubleNonKey|true
+learner_auditor_tbr_factor|DoubleNonKey|true
 learner_cr_live_at|LongNonKey|false
 learner_cr_live|StringNonKey|true
 learner_quick_launch_added|LearnerStringNonKey|false

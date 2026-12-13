@@ -255,4 +255,14 @@
     <string name="learner_our_ai">AI (AIMI)</string>
     <string name="learner_ai_rule">AIMI tools that use an AI service: the provider and your key are in Our settings → AI. Without a key or internet they do nothing; the loop works as before. The photo and your text go to the provider you chose.</string>
     <string name="learner_ai_meal_photo">Meal photo: carbs from a picture</string>
+    <string name="learner_our_auditor">AI auditor</string>
+    <string name="learner_ai_auditor_rule">AI auditor: after each AutoISF run it checks the decision (local check, the AI only on risk, with your key). Its answer acts on the next run and can only lower SMB and temp basal. ISF only when you allow it. Off by default.</string>
+    <string name="learner_ai_auditor_show">Auditor report</string>
+    <string name="learner_ai_auditor_hide">Hide auditor report</string>
+    <string name="learner_on">on</string>
+    <string name="learner_off">off</string>
+    <string name="learner_ai_auditor_state" comment="%1$s=on or off, %2$s=mode (AUDIT_ONLY, SOFT_MODULATION, HIGH_RISK_ONLY), %3$.2f, %4$.2f, %5$.2f=factors, 1.00 means no change">Auditor %1$s, mode %2$s. AutoISF takes now: SMB x%3$.2f, temp basal x%4$.2f, ISF x%5$.2f</string>
+    <string name="learner_ai_auditor_report">%1$s
+
+%2$s</string>
 </resources>

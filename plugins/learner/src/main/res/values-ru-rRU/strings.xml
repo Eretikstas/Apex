@@ -255,4 +255,14 @@
     <string name="learner_our_ai">Нейросети (AIMI)</string>
     <string name="learner_ai_rule">Инструменты AIMI с нейросетью: выбор нейросети и твой ключ — в «Наших настройках» → «Нейросети». Без ключа или интернета они молчат, цикл работает как раньше. Фото и твой текст уходят в выбранную нейросеть.</string>
     <string name="learner_ai_meal_photo">Фото еды: углеводы по снимку</string>
+    <string name="learner_our_auditor">ИИ-аудитор</string>
+    <string name="learner_ai_auditor_rule">ИИ-аудитор: после каждого цикла AutoISF проверяет решение (своя проверка на телефоне, нейросеть только при риске и только с вашим ключом). Ответ действует на следующий цикл и может только уменьшить SMB и временный базал. ISF — только если вы разрешили. По умолчанию выключен.</string>
+    <string name="learner_ai_auditor_show">Отчёт аудитора</string>
+    <string name="learner_ai_auditor_hide">Скрыть отчёт аудитора</string>
+    <string name="learner_on">включён</string>
+    <string name="learner_off">выключен</string>
+    <string name="learner_ai_auditor_state">Аудитор %1$s, режим %2$s. AutoISF сейчас берёт: SMB ×%3$.2f, временный базал ×%4$.2f, ISF ×%5$.2f</string>
+    <string name="learner_ai_auditor_report">%1$s
+
+%2$s</string>
 </resources>

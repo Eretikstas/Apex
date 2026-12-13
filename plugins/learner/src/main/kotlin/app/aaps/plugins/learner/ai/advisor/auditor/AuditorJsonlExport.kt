@@ -2,7 +2,6 @@ package app.aaps.plugins.learner.ai.advisor.auditor
 
 import app.aaps.plugins.learner.ai.model.DecisionResult
 import app.aaps.plugins.learner.ai.utils.AimiPath
-import app.aaps.plugins.learner.ai.retention.AimiAppendCap
 import app.aaps.plugins.learner.ai.utils.AimiStorage
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -105,23 +104,27 @@ object AuditorJsonlExport {
             put("advisory_only", true)
         }
 
+    /** Our port: the journal file is moved to `.old` (one old file is kept) when it passes this size. */
+    const val MAX_FILE_BYTES: Long = 5L * 1024 * 1024
+
     /**
      * Adds one JSONL record to [decisionsFile].
      *
-     * Same three steps as before the port: create the parent directory and the file when it is not
-     * there, then append. [AimiStorage] answers `false` instead of throwing, so a full disk drops a
-     * journal line rather than a dosing tick.
+     * Creates the parent directory and the file when they are not there, then appends. [AimiStorage]
+     * answers `false` instead of throwing, so a full disk drops a journal line rather than a loop run.
      *
-     * [appendCap] moves the file aside first if it has passed its hard cap. Costs one size check per
-     * megabyte written and never blocks, because this runs on the loop thread. The byte count is the
-     * line plus its newline, as production passes it.
+     * Our port: AIMI's retention system (hard cap, overflow file, archive worker) is not ported. Here the
+     * file is simply moved to `.old` once it passes [MAX_FILE_BYTES], so the journal stays under twice that.
      */
-    fun appendLine(storage: AimiStorage, appendCap: AimiAppendCap, decisionsFile: AimiPath, jsonLine: String) {
+    fun appendLine(storage: AimiStorage, decisionsFile: AimiPath, jsonLine: String) {
         if (!storage.exists(decisionsFile)) {
             storage.createParentDirectories(decisionsFile)
             storage.createFile(decisionsFile)
+        } else if (storage.sizeBytes(decisionsFile) > MAX_FILE_BYTES) {
+            val old = storage.sibling(decisionsFile, ".old")
+            storage.delete(old)
+            if (storage.copy(decisionsFile, old)) storage.writeText(decisionsFile, "")
         }
-        appendCap.beforeAppend(decisionsFile, jsonLine.length + 1)
         storage.appendText(decisionsFile, "$jsonLine\n")
     }
 }

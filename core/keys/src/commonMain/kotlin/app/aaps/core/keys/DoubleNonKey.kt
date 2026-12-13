@@ -15,4 +15,14 @@ enum class DoubleNonKey(
 
     /** Our addition: the multiplier the learner gives for now, also when the dynamic CR switch is off (overview). */
     DynamicCrPreview("dynamic_cr_preview", 1.0),
+
+    /**
+     * Our addition: the AI auditor's answer for the next AutoISF run (written by the learner, time in
+     * `LongNonKey.LearnerAuditorAt`). SMB and temp basal factors are 1.0 or lower; AutoISF only lowers with them.
+     */
+    LearnerAuditorSmbFactor("learner_auditor_smb_factor", 1.0),
+    LearnerAuditorTbrFactor("learner_auditor_tbr_factor", 1.0),
+
+    /** Our addition: the ISF factor the auditor's profile check allows now (0.85-1.15), time in `LongNonKey.LearnerAuditorIsfAt`. */
+    LearnerAuditorIsfFactor("learner_auditor_isf_factor", 1.0),
 }

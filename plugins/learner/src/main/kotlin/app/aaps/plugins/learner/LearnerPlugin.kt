@@ -24,6 +24,7 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.DoubleKey
+import app.aaps.core.keys.DoubleNonKey
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.StringNonKey
@@ -35,6 +36,9 @@ import app.aaps.core.keys.KeysStrings
 import app.aaps.core.ui.compose.icons.IcStats
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.learner.aimi.AimiBasalRunner
+import app.aaps.plugins.learner.ai.advisor.auditor.AutoIsfAuditorRunner
+import app.aaps.plugins.learner.ai.advisor.auditor.ui.AuditorReportFormatter
+import app.aaps.core.objects.learner.LearnerAuditorFactors
 import app.aaps.plugins.learner.ui.LearnerComposeContent
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -86,6 +90,8 @@ class LearnerPlugin(
     val persistenceLayer: PersistenceLayer,
     private val geminiModelResolver: GeminiModelResolver,
     private val aimiHttp: AimiHttp,
+    /** Our port of the AIMI AI auditor, run on each AutoISF result (off unless the user turns it on). */
+    private val auditorRunner: AutoIsfAuditorRunner,
 ) : PluginBaseWithPreferences(
     PluginDescription()
         .mainType(PluginType.GENERAL)
@@ -133,6 +139,12 @@ class LearnerPlugin(
                     StringKey.AimiAdvisorDeepSeekKey,
                     StringKey.AimiAdvisorClaudeKey,
                     StringKey.AimiAdvisorClaudeModel,
+                    BooleanKey.AimiAuditorEnabled,
+                    StringKey.AimiAuditorMode,
+                    PrefIntKey.AimiAuditorMaxPerHour,
+                    PrefIntKey.AimiAuditorTimeoutSeconds,
+                    PrefIntKey.AimiAuditorMinConfidence,
+                    BooleanKey.AimiAuditorProfileFactors,
                 )
             ),
             PreferenceSubScreenDef(
@@ -206,6 +218,7 @@ class LearnerPlugin(
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var ticker: Job? = null
     private var aimiTicker: Job? = null
+    private var auditorTicker: Job? = null
     private val applying = AtomicBoolean(false)
     @Volatile private var reportsAt = 0L
     @Volatile private var hypos: List<HypoEvent> = emptyList()
@@ -221,6 +234,32 @@ class LearnerPlugin(
     @Volatile private var audit: ChangeAudit? = null
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
+
+    /**
+     * The AI auditor's last report and what AutoISF takes from it now (our port of the AIMI auditor). The factors are
+     * shown as AutoISF reads them: only while the auditor is on and the answer is fresh.
+     */
+    fun auditorReport(): String {
+        val now = dateUtil.now()
+        val enabled = prefs.get(BooleanKey.AimiAuditorEnabled)
+        val doses = LearnerAuditorFactors.doses(
+            enabled = enabled,
+            smbFactor = prefs.get(DoubleNonKey.LearnerAuditorSmbFactor),
+            tbrFactor = prefs.get(DoubleNonKey.LearnerAuditorTbrFactor),
+            writtenAt = prefs.get(LongNonKey.LearnerAuditorAt),
+            now = now,
+        )
+        val isfFresh = now - prefs.get(LongNonKey.LearnerAuditorIsfAt) <= LearnerAuditorFactors.MAX_AGE_MS
+        val isf = if (enabled && prefs.get(BooleanKey.AimiAuditorProfileFactors) && isfFresh) prefs.get(DoubleNonKey.LearnerAuditorIsfFactor) else 1.0
+        val (report, _) = AuditorReportFormatter.buildFullReportMessageWithFallback(rh)
+        val state = rh.gs(
+            R.string.learner_ai_auditor_state,
+            rh.gs(if (enabled) R.string.learner_on else R.string.learner_off),
+            prefs.get(StringKey.AimiAuditorMode),
+            doses.smb, doses.tbr, isf
+        )
+        return rh.gs(R.string.learner_ai_auditor_report, state, report)
+    }
 
     /** Our addition (user 11.12): the learner on the main screen toolbar, once per phone. */
     private fun addToQuickLaunchOnce() {
@@ -250,6 +289,13 @@ class LearnerPlugin(
                 delay(AimiBasalRunner.TICK_MS)
             }
         }
+        auditorTicker?.cancel()
+        auditorTicker = scope.launch {
+            while (isActive) {
+                runCatching { auditorRunner.tick() }.onFailure { aapsLogger.error(LTag.APS, "Learner: AI auditor failed", it) }
+                delay(AutoIsfAuditorRunner.TICK_MS)
+            }
+        }
     }
 
     override suspend fun onStop() {
@@ -257,6 +303,8 @@ class LearnerPlugin(
         ticker = null
         aimiTicker?.cancel()
         aimiTicker = null
+        auditorTicker?.cancel()
+        auditorTicker = null
         super.onStop()
     }
 
@@ -965,6 +1013,7 @@ class LearnerPlugin(
                 OurSwitch(R.string.learner_our_dyn_cr_stronger, prefs.get(BooleanKey.ApsAutoIsfDynamicCrStronger)),
                 OurSwitch(R.string.learner_our_aimi_basal, prefs.get(BooleanKey.LearnerAimiBasal)),
                 OurSwitch(R.string.learner_our_peak_dia, prefs.get(BooleanKey.LearnerAimiPeakDia)),
+                OurSwitch(R.string.learner_our_auditor, prefs.get(BooleanKey.AimiAuditorEnabled)),
             ),
             guards = guards,
             conflicts = conflicts,

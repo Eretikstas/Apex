@@ -23,6 +23,10 @@ enum class LongNonKey(
 
     /** Our addition (docs/OUR_CHANGES.md): when the live AIMI basal learner last wrote its multiplier. AutoISF ignores an old one. */
     LearnerAimiBasalAt("learner_aimi_basal_at", 0L, exportable = false),
+    /** Our addition: when the learner wrote the AI auditor's SMB / temp basal factors. */
+    LearnerAuditorAt("learner_auditor_at", 0L, exportable = false),
+    /** Our addition: when the learner wrote the AI auditor's ISF factor. */
+    LearnerAuditorIsfAt("learner_auditor_isf_at", 0L, exportable = false),
 
     /** Our addition (docs/OUR_CHANGES.md): when AutoISF last wrote the dynamic CR multiplier. The wizard ignores an old one. */
     DynamicCrAt("dynamic_cr_at", 0L, exportable = false),

@@ -134,7 +134,8 @@ private fun LearnerScreen(plugin: LearnerPlugin) {
         onAcceptCr = plugin::acceptCr,
         onRefuseCr = plugin::refuseCr,
         onTransferHours = plugin::transferHours,
-        onMealPhoto = { page = LearnerPage.MEAL }
+        onMealPhoto = { page = LearnerPage.MEAL },
+        auditorReport = plugin::auditorReport
     )
 }
 
@@ -159,7 +160,8 @@ internal fun LearnerScreenContent(
     onAcceptCr: () -> Unit = {},
     onRefuseCr: () -> Unit = {},
     onTransferHours: () -> Unit = {},
-    onMealPhoto: () -> Unit = {}
+    onMealPhoto: () -> Unit = {},
+    auditorReport: () -> String = { "" }
 ) {
     val dateUtil = LocalDateUtil.current
     var confirm by remember { mutableStateOf(false) }
@@ -210,7 +212,7 @@ internal fun LearnerScreenContent(
         } ?: Text(stringResource(R.string.learner_no_proposal), style = MaterialTheme.typography.bodyMedium)
 
         OurSettingsSection(status)
-        AiSection(onMealPhoto)
+        AiSection(onMealPhoto, auditorReport)
         LearnedSection(status, aimi)
         PctSection(status, onAcceptPct, onRefusePct)
         CrSection(status, onAcceptCr, onRefuseCr)
@@ -279,12 +281,18 @@ private fun OurSettingsSection(status: Status) {
 
 /** The AIMI AI tools (our port): the meal photo. The provider and key are in "Our settings" → AI. */
 @Composable
-private fun AiSection(onMealPhoto: () -> Unit) {
+private fun AiSection(onMealPhoto: () -> Unit, auditorReport: () -> String) {
+    var report by remember { mutableStateOf<String?>(null) }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(AapsSpacing.large), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
             Text(stringResource(R.string.learner_our_ai), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.learner_ai_rule), style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = onMealPhoto) { Text(stringResource(R.string.learner_ai_meal_photo)) }
+            Text(stringResource(R.string.learner_ai_auditor_rule), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { report = if (report == null) auditorReport() else null }) {
+                Text(stringResource(if (report == null) R.string.learner_ai_auditor_show else R.string.learner_ai_auditor_hide))
+            }
+            report?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }

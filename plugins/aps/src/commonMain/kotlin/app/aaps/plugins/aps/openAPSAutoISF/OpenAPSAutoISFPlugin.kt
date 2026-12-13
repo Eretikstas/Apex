@@ -16,6 +16,7 @@ import app.aaps.core.interfaces.aps.AutosensResult
 import app.aaps.core.interfaces.aps.CurrentTemp
 import app.aaps.core.interfaces.aps.GlucoseStatus
 import app.aaps.core.interfaces.aps.OapsProfileAutoIsf
+import app.aaps.core.interfaces.aps.RT
 import app.aaps.core.interfaces.bgQualityCheck.BgQualityCheck
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.Constraint
@@ -55,6 +56,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.core.objects.extensions.convertedToAbsolute
 import app.aaps.core.objects.extensions.plannedRemainingMinutes
+import app.aaps.core.objects.learner.LearnerAuditorFactors
 import app.aaps.core.objects.extensions.target
 import app.aaps.core.objects.profile.ProfileSealed
 import app.aaps.core.objects.wizard.DynamicCr
@@ -171,6 +173,31 @@ open class OpenAPSAutoISFPlugin(
         val value = preferences.get(DoubleNonKey.LearnerAimiBasalMultiplier)
         if (!value.isFinite()) return 1.0
         return value.coerceIn(AIMI_BASAL_FLOOR, preferences.get(DoubleKey.LearnerAimiBasalMax).coerceAtLeast(1.0))
+    }
+
+    /**
+     * Our addition (docs/OUR_CHANGES.md): the AI auditor's SMB and temp basal factors, see LearnerAuditorFactors. They
+     * can only lower the result. A temp basal is lowered only when this run sets one.
+     */
+    private fun applyAuditorDoses(rt: RT, now: Long) {
+        val doses = LearnerAuditorFactors.doses(
+            enabled = preferences.get(BooleanKey.AimiAuditorEnabled),
+            smbFactor = preferences.get(DoubleNonKey.LearnerAuditorSmbFactor),
+            tbrFactor = preferences.get(DoubleNonKey.LearnerAuditorTbrFactor),
+            writtenAt = preferences.get(LongNonKey.LearnerAuditorAt),
+            now = now,
+        )
+        if (doses.neutral) return
+        val smb = rt.units
+        if (doses.smb < 1.0 && smb != null && smb > 0.0) {
+            rt.units = smb * doses.smb
+            rt.reason.append("; AI auditor SMB x${round(doses.smb, 2)}: ${round(smb, 2)} -> ${round(smb * doses.smb, 2)} U")
+        }
+        val rate = rt.rate
+        if (doses.tbr < 1.0 && rate != null && rate > 0.0 && (rt.duration ?: 0) > 0) {
+            rt.rate = rate * doses.tbr
+            rt.reason.append("; AI auditor temp basal x${round(doses.tbr, 2)}: ${round(rate, 2)} -> ${round(rate * doses.tbr, 2)} U/h")
+        }
     }
 
     private fun phoneSteps() = MonitorSteps(
@@ -310,6 +337,22 @@ open class OpenAPSAutoISFPlugin(
         val calm = AimiGuards.calm(guardInput, glucoseStatus.glucose, targetBg, glucoseStatus.delta)
         if (autoIsfMode) {
             variableSensitivity = autoISF(profile, autosensResult.ratio, activity, noLift = calm != CalmReason.NONE)
+        }
+        // Our addition (docs/OUR_CHANGES.md): the AI auditor's ISF factor, see LearnerAuditorFactors.
+        val auditorIsf = LearnerAuditorFactors.isf(
+            enabled = preferences.get(BooleanKey.AimiAuditorEnabled),
+            allowed = preferences.get(BooleanKey.AimiAuditorProfileFactors),
+            factor = preferences.get(DoubleNonKey.LearnerAuditorIsfFactor),
+            writtenAt = preferences.get(LongNonKey.LearnerAuditorIsfAt),
+            now = now,
+            bgMgdl = glucoseStatus.glucose,
+            deltaMgdl = glucoseStatus.delta,
+            shortAvgDeltaMgdl = glucoseStatus.shortAvgDelta,
+            calm = calm != CalmReason.NONE,
+        )
+        if (autoIsfMode && auditorIsf != 1.0) {
+            consoleError.add("AI auditor ISF x${round(auditorIsf, 2)}: ${round(variableSensitivity, 1)} -> ${round(variableSensitivity * auditorIsf, 1)}; ")
+            variableSensitivity *= auditorIsf
         }
 
         // Our addition (docs/OUR_CHANGES.md): dynamic CR from the learner, by part of the day (core/objects DynamicCr).
@@ -498,6 +541,7 @@ open class OpenAPSAutoISFPlugin(
             autoIsfFactors.smbOn = determineBasalAutoISF.lastSmbOn
             autoIsfFactors.smbOffReason = determineBasalAutoISF.lastSmbOffReason
             it.autoIsf = autoIsfFactors.finiteOnly()
+            applyAuditorDoses(it, now)
             val determineBasalResult = apsResultProvider().with(it)
             // Preserve input data
             determineBasalResult.inputConstraints = inputConstraints
