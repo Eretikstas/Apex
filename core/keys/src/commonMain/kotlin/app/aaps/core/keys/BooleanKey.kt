@@ -363,6 +363,12 @@ enum class BooleanKey(
     OApsAIMIpregnancy("key_use_AimiPregnancy",false, title = KeysStrings.pref_title_oaps_aimi_pregnancy),
     OApsAIMInight("OApsAIMI_Enable_night",false, title = KeysStrings.pref_title_oaps_aimi_night),
     OApsAIMIhoneymoon("key_use_Aimi_honeymoon",false, title = KeysStrings.pref_title_oaps_aimi_honeymoon),
+    OApsAIMITargetNotBelowProfile(
+        "key_aimi_target_not_below_profile",
+        false,
+        title = KeysStrings.pref_title_oaps_aimi_target_not_below_profile,
+        summary = KeysStrings.pref_summary_oaps_aimi_target_not_below_profile,
+    ),
     OApsAIMIT3cAdaptiveBasalEnabled("key_use_aimi_t3c_adaptive_basal", true, title = KeysStrings.pref_title_oaps_aimi_t3c_adaptive_basal_enabled),
     /** T3C basal-first: let the physiological tree (risk gate) + activity belief shape the BASAL aggressiveness.
      *  Raises the aggressiveness ceiling toward the configured value only when the tree says risk is LOW/MODERATE
@@ -764,6 +770,15 @@ enum class BooleanKey(
         dependency = OApsAIMIPkpdHyperReversion,
         title = KeysStrings.pref_title_oaps_aimi_pkpd_stack_aware_guard_b,
         summary = KeysStrings.pref_summary_oaps_aimi_pkpd_stack_aware_guard_b,
+    ),
+    /** Trial (2026-12, to remove if it does not help): during an FCL meal (< 120 min) the hybrid
+     *  prediction momentum decays by 0.97 per 5 min instead of 0.85, because FCL gives the curve no meal
+     *  size. Raises the eventual BG during FCL, so it can give more insulin. See `FclMealMomentum`. */
+    OApsAIMIPkpdFclMealMomentum(
+        key = "key_aimi_pkpd_fcl_meal_momentum",
+        defaultValue = false,
+        title = KeysStrings.pref_title_oaps_aimi_pkpd_fcl_meal_momentum,
+        summary = KeysStrings.pref_summary_oaps_aimi_pkpd_fcl_meal_momentum,
     ),
     /** 🩸 pkpd DIA/peak learning gate read from the glucose curve (opt-in). The causal learning score
      *  rewards a confident meal guess, so on UAM days 65–77 % of the ticks that trained DIA/peak were

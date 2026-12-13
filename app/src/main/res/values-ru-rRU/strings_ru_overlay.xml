@@ -4929,6 +4929,8 @@
     <string name="pref_title_oaps_aimi_pregnancy_pre_tdd">Суточный инсулин до беременности (ед/сутки)</string>
     <string name="pref_title_oaps_aimi_night">AIMI: ночь</string>
     <string name="pref_title_oaps_aimi_honeymoon">AIMI: медовый месяц</string>
+    <string name="pref_title_oaps_aimi_target_not_below_profile">Не опускать цель ниже профиля</string>
+    <string name="pref_summary_oaps_aimi_target_not_below_profile">При быстром росте глюкозы AIMI может снизить цель, чтобы дать больше инсулина. Если включено, цель не опускается ниже цели профиля.</string>
     <string name="pref_title_oaps_aimi_t3c_adaptive_basal_enabled">AIMI T3C: адаптивный базал</string>
     <string name="pref_title_oaps_aimi_t3c_physio_informed_enabled">AIMI T3C: учёт физиологии</string>
     <string name="pref_title_oaps_aimi_auto_drive_active">AIMI: Autodrive включён</string>
@@ -5292,4 +5294,5 @@ AIMI читает **заметки** в журнале терапии. Заме�
 **Для помощи:** выгрузите **пакет поддержки AIMI** и делитесь им только с тем, кому доверяете. Файлы данных лежат в папке AAPS, например `oapsaimi2_records.csv` и `oapsaimi_pkpd_records.csv`.
 
 Если глюкоза ведёт себя непонятно, разомкните цикл и поговорите с врачом.</string>
+    <string name="aimi_safe_start_notification">AIMI безопасный старт: один раз изменено настроек: %1$d (меньше SMB и преболюсы, цель не ниже профиля, обучение включено). Базал не менялся. Список в логе.</string>
 </resources>

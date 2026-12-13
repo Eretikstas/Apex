@@ -53,6 +53,9 @@ internal interface AimiBasalScheduleCalls {
     fun recentSteps180(): Int
     fun setTargetBg(value: Float)
     fun targetBg(): Float
+
+    /** True when the user does not allow the hyper branch to set a target below the profile target. */
+    fun targetNotBelowProfile(): Boolean = false
 }
 
 /**
@@ -144,6 +147,7 @@ internal fun decideBasalSchedule(
             var hyperTarget = max(baseTarget, profile.target_bg - (bg - profile.target_bg) / 3).toInt()
             hyperTarget = (hyperTarget * min(circadianSensitivity, 1.0)).toInt()
             hyperTarget = max(hyperTarget, baseTarget.toInt())
+            if (calls.targetNotBelowProfile()) hyperTarget = max(hyperTarget, profile.target_bg.toInt())
 
             calls.setTargetBg(hyperTarget.toFloat())
             targetBgLocal = hyperTarget.toDouble()

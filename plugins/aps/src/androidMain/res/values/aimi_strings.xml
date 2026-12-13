@@ -2262,4 +2262,5 @@
 <string name="aimi_learned_tpo_none">No temporary protection is active.</string>
 <string name="aimi_learned_runtime_title">Decision engines (T3C and Harmonia)</string>
 <string name="aimi_learned_reset_title">Reset</string>
+    <string name="aimi_safe_start_notification" comment="%1$d=number of changed settings, e.g. 12">AIMI safe start: %1$d settings were changed once (smaller SMB and preboluses, target not below profile, learning on). Basal was not changed. The list is in the log.</string>
 </resources>

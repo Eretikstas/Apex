@@ -56,6 +56,7 @@ import app.aaps.core.interfaces.iob.GlucoseStatusProvider
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -211,6 +212,12 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 
+/** Set once the one time "safe start" of this build has run. */
+private const val SAFE_START_DONE_KEY = "aimi_safe_start_v7_done"
+
+/** Stored key of `MlBooleanKey.AimiInference` in the ML module. */
+private const val ML_AIMI_INFERENCE_KEY = "aimi_ml_aimi_inference"
+
 // Key 250: the APS-algorithm range is 200 (Loop), 210/220/230 (AMA/SMB/AutoISF) and 240
 // (Autotune), all unchanged per ApsPluginRegistrations.kt's own note. 250 is the next free slot in
 // that range - grepped every @IntKey/@MetroIntKey in the tree before picking it.
@@ -351,6 +358,107 @@ open class OpenAPSAIMIPlugin  @Inject constructor(
         sp.remove(legacyClassicKey)
     }
 
+    /**
+     * One time "safe start" for this build. It runs once, on the first start, and never again.
+     *
+     * SMB and meal settings are only moved toward less insulin: a value that is already safer is kept.
+     * Basal settings are not touched. The learning and analytics switches are turned on, as the user
+     * asked. The ML model still changes doses only after its own check and the user's own tap.
+     */
+    private fun applySafeStartOnce() {
+        if (sp.getBoolean(SAFE_START_DONE_KEY, false)) return
+        val changes = mutableListOf<String>()
+        fun capDouble(key: DoubleKey, max: Double) {
+            val now = preferences.get(key)
+            if (now > max) {
+                preferences.put(key, max)
+                changes += "${key.key}: $now -> $max"
+            }
+        }
+        fun floorDouble(key: DoubleKey, min: Double) {
+            val now = preferences.get(key)
+            if (now < min) {
+                preferences.put(key, min)
+                changes += "${key.key}: $now -> $min"
+            }
+        }
+        fun floorInt(key: IntKey, min: Int) {
+            val now = preferences.get(key)
+            if (now < min) {
+                preferences.put(key, min)
+                changes += "${key.key}: $now -> $min"
+            }
+        }
+        fun setBoolean(key: BooleanKey, value: Boolean) {
+            if (preferences.get(key) != value) {
+                preferences.put(key, value)
+                changes += "${key.key}: ${!value} -> $value"
+            }
+        }
+
+        // SMB size and the TDD guess AIMI uses for its own maths.
+        capDouble(DoubleKey.OApsAIMITDD7, 16.0)
+        capDouble(DoubleKey.OApsAIMIMaxSMB, 0.5)
+        capDouble(DoubleKey.OApsAIMIHighBGMaxSMB, 0.5)
+        // Extra SMB IOB room in "priority" moments (meal or fast rise). Not basal.
+        capDouble(DoubleKey.OApsAIMIPriorityMaxIobFactor, 1.0)
+        capDouble(DoubleKey.OApsAIMIPriorityMaxIobExtraU, 0.5)
+        // Time between SMBs.
+        for (key in listOf(
+            IntKey.ApsMaxSmbFrequency, IntKey.OApsAIMIHighBGinterval, IntKey.OApsAIMImealinterval,
+            IntKey.OApsAIMILunchinterval, IntKey.OApsAIMIDinnerinterval, IntKey.OApsAIMIHCinterval,
+            IntKey.OApsAIMISnackinterval, IntKey.OApsAIMIBFinterval, IntKey.OApsAIMISleepinterval,
+        )) floorInt(key, 5)
+        // Preboluses.
+        capDouble(DoubleKey.OApsAIMIautodrivePrebolus, 0.3)
+        capDouble(DoubleKey.OApsAIMIautodrivesmallPrebolus, 0.1)
+        for (key in listOf(
+            DoubleKey.OApsAIMIMealPrebolus, DoubleKey.OApsAIMIBFPrebolus, DoubleKey.OApsAIMIBFPrebolus2,
+            DoubleKey.OApsAIMILunchPrebolus, DoubleKey.OApsAIMILunchPrebolus2,
+            DoubleKey.OApsAIMIDinnerPrebolus, DoubleKey.OApsAIMIDinnerPrebolus2,
+        )) capDouble(key, 1.0)
+        capDouble(DoubleKey.OApsAIMISnackPrebolus, 0.5)
+        capDouble(DoubleKey.OApsAIMIHighCarbPrebolus, 1.5)
+        capDouble(DoubleKey.OApsAIMIHighCarbPrebolus2, 1.5)
+        // ISF may not drop much below the profile ISF.
+        floorDouble(DoubleKey.OApsAIMIIsfFusionMinFactor, 0.85)
+        // Rise is not weighted more than the plain delta.
+        floorDouble(DoubleKey.OApsAIMIcombinedDelta, 1.0)
+        floorDouble(DoubleKey.OApsAIMIAutodriveAcceleration, 1.0)
+        // Paths that release extra insulin past the guards.
+        for (key in listOf(
+            BooleanKey.OApsAIMIMealHyperBypassEnabled, BooleanKey.OApsAIMIHyperDroppingExemptEnabled,
+            BooleanKey.OApsAIMIEffectiveIobReleaseEnabled, BooleanKey.OApsAIMIHyperTrajectoryRelease,
+            BooleanKey.OApsAIMIHyperTrajectoryReleaseAggressive, BooleanKey.OApsAIMIautodriveAggressiveSmbFloor,
+            BooleanKey.OApsAIMIPkpdFclMealMomentum, BooleanKey.OApsAIMIRecursiveBeliefWavelet,
+        )) setBoolean(key, false)
+        // Target protection.
+        setBoolean(BooleanKey.OApsAIMITargetNotBelowProfile, true)
+        setBoolean(BooleanKey.OApsAIMIhoneymoon, true)
+        // Learning, analytics and AI helpers on.
+        for (key in listOf(
+            BooleanKey.AimiAuditorEnabled, BooleanKey.OApsAIMIAuditorProfileFactors,
+            BooleanKey.OApsAIMIContextEnabled, BooleanKey.OApsAIMIContextLLMEnabled,
+            BooleanKey.AimiPhysioAssistantEnable, BooleanKey.AimiPhysioLLMAnalysisEnable,
+            BooleanKey.OApsAIMIAimiSmbComparatorEnabled, BooleanKey.OApsAIMIMLtraining,
+            BooleanKey.OApsAIMIPkpdEnabled,
+        )) setBoolean(key, true)
+        // Learned DIA and peak move slowly.
+        capDouble(DoubleKey.OApsAIMIPkpdMaxDiaChangePerDayH, 1.0)
+        capDouble(DoubleKey.OApsAIMIPkpdMaxPeakChangePerDayMin, 10.0)
+        // ML plugin silent evaluation. The key lives in the ML module, which this module does not see.
+        if (!sp.getBoolean(ML_AIMI_INFERENCE_KEY, false)) {
+            sp.putBoolean(ML_AIMI_INFERENCE_KEY, true)
+            changes += "$ML_AIMI_INFERENCE_KEY: false -> true"
+        }
+
+        sp.putBoolean(SAFE_START_DONE_KEY, true)
+        aapsLogger.info(LTag.APS, "AIMI safe start: ${changes.size} changes: ${changes.joinToString("; ")}")
+        if (changes.isNotEmpty()) {
+            notificationManager.post(NotificationId.AIMI_SAFE_START, rh.gs(ApsStrings.aimi_safe_start_notification, changes.size))
+        }
+    }
+
     override suspend fun onStart() {
         super.onStart()
         AimiGlassDashboardSnapshotFeed.configureContextScreenAvailable(
@@ -423,6 +531,7 @@ open class OpenAPSAIMIPlugin  @Inject constructor(
         EndogenousPhaseHysteresis.reset()
         InsulinSlopePreserveHysteresis.reset()
         migrateClassicAutodriveToV3()
+        applySafeStartOnce()
         ClaudeModelResolver.bind(preferences)
         preferences.registerPreferences(AimiLongKey.entries)
         preferences.registerPreferences(AimiStringKey.entries)
