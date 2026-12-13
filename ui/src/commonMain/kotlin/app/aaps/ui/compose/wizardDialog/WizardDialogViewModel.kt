@@ -31,6 +31,7 @@ import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventAutosensCalculationFinished
 import app.aaps.core.interfaces.rx.events.EventShowDialog
+import app.aaps.core.interfaces.rx.events.EventSplitMealStart
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.keys.BooleanKey
@@ -66,6 +67,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.time.TimeSource
 
 @Stable
@@ -250,7 +252,9 @@ class WizardDialogViewModel(
                 bgAgeMinutes = bgAgeMinutes,
                 // Initial IOB display
                 totalIOB = -totalIOB,
-                forcedRecordOnly = forcedRecordOnly
+                forcedRecordOnly = forcedRecordOnly,
+                // Our addition: only on the phone that gives the bolus, never on a client.
+                splitAvailable = !config.AAPSCLIENT && preferences.get(BooleanNonKey.SplitMealAvailable)
             )
         }
 
@@ -306,6 +310,15 @@ class WizardDialogViewModel(
             )
         }
         recalculate()
+    }
+
+    /** Our addition: the "split" box of the learner's split meal bolus. */
+    fun toggleSplit(checked: Boolean) {
+        _uiState.update { it.copy(split = checked) }
+    }
+
+    fun updateSplitSlow(slow: Boolean) {
+        _uiState.update { it.copy(splitSlow = slow) }
     }
 
     fun updateCarbsType(value: CarbsType) {
@@ -591,10 +604,14 @@ class WizardDialogViewModel(
     fun deliverManualWizard() {
         val state = uiState.value
         val effectiveCarbs = state.carbsType.carbsNow(state.carbs)
+        // Our addition (user 13.12): with the split box on, the wizard gives only the first share now (its own percentage
+        // x 60 % or 50 %); the learner gives the rest later with its own rules, or nothing.
+        val split = state.splitUsed && !config.AAPSCLIENT
+        val splitPercentage = if (split) (state.percentage * state.splitShare).roundToInt().coerceAtLeast(1) else state.percentage
         // null → recompute on the master's active profile (index 0 = "Active"); else the selected stored profile by name.
         val profileName = if (state.selectedProfileIndex == 0) null else state.profileNames.getOrNull(state.selectedProfileIndex)
         val inputs = MasterActionExecutor.WizardInputs(
-            bg = state.bg, carbs = effectiveCarbs, percentage = state.percentage, directCorrection = state.directCorrection,
+            bg = state.bg, carbs = effectiveCarbs, percentage = splitPercentage, directCorrection = state.directCorrection,
             carbTime = state.carbTime, useBg = state.useBg, useCob = state.useCOB, useIob = state.useIOB,
             useTt = state.useTT, useTrend = state.useTrend, alarm = state.alarmChecked, notes = state.notes,
             eCarbsGrams = state.eCarbs, eCarbsDelayMinutes = state.eCarbsDelayMinutes + state.carbTime, eCarbsDurationHours = state.eCarbsDurationHours,
@@ -614,6 +631,8 @@ class WizardDialogViewModel(
                         // Confirmed → close the wizard (Cancel leaves it open with inputs intact, like the insulin dialog).
                         _sideEffect.tryEmit(SideEffect.NavigateBack)
                         appScope.launch {
+                            // Taken before the bolus: the learner finds the first part in the history by this time.
+                            val startedAt = dateUtil.now()
                             val result = wizardExecutor.commit(prepared.id, asAdvisor, Sources.WizardDialog, label)
                             // Device-local reminder cleanup on the ACTING device, mirroring the Carbs/Insulin dialogs:
                             // these one-shot Automation "remind me to bolus/eat" events live on the phone the user acted
@@ -625,6 +644,15 @@ class WizardDialogViewModel(
                                 if ((detail?.totalInsulin ?: 0.0) > 0.0) automation.removeAutomationEventBolusReminder()
                                 // Advisor = "correct now, eat later" re-schedules an eat reminder, so don't clear it here.
                                 if (!asAdvisor && (detail?.carbs ?: 0) > 0) automation.removeAutomationEventEatReminder()
+                                // The rest of a split meal goes to the learner. Not for "correct now, eat later".
+                                val first = detail?.totalInsulin ?: 0.0
+                                if (split && !asAdvisor && first > 0.0)
+                                    rxBus.send(
+                                        EventSplitMealStart(
+                                            madeAt = startedAt, slow = state.splitSlow, totalU = first * state.percentage / splitPercentage,
+                                            firstU = first, carbsG = (detail?.carbs ?: effectiveCarbs).toDouble()
+                                        )
+                                    )
                             }
                         }
                     }

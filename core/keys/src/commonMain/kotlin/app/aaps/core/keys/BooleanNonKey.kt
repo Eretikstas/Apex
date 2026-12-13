@@ -53,4 +53,8 @@ enum class BooleanNonKey(
 
     // AutoISF fork: the AutoISF chip on the overview is open.
     OverviewAutoIsfChipExpanded("overview_autoisf_chip_expanded", false),
+
+    // Our addition (docs/OUR_CHANGES.md): the learner's split meal bolus is on and free on this phone, so the bolus
+    // wizard may offer its "split" box. Written by the learner only. Device state, not a user setting.
+    SplitMealAvailable("split_meal_available", false, exportable = false),
 }

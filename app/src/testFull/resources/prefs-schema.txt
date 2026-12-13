@@ -539,6 +539,7 @@ sn_input|MedtrumStringNonKey|true
 snooze_dst_in24h|DstHelperLongKey|true
 snooze_loop_disabled|DstHelperLongKey|true
 snoozedTo%s|LongComposedKey|true
+split_meal_available|BooleanNonKey|false
 startupwizard_processed|BooleanNonKey|true
 stats_tab|StringNonKey|false
 statuslights_bage_critical|IntKey|true

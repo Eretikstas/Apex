@@ -87,8 +87,23 @@ data class WizardDialogUiState(
     /** An SMB is being delivered on this phone (always false on a client: its master decides). */
     val smbBeingDelivered: Boolean = false,
     /** The user has changed the BG field. From then on it keeps their value and no longer follows new readings. */
-    val bgEdited: Boolean = false
+    val bgEdited: Boolean = false,
+    /**
+     * Our addition (docs/OUR_CHANGES.md, user 13.12): the learner's split meal bolus is on, on this phone, so the
+     * "split" box is shown. [split] is the box (off each time the wizard opens), [splitSlow] the meal type.
+     */
+    val splitAvailable: Boolean = false,
+    val split: Boolean = false,
+    val splitSlow: Boolean = false,
 )
+
+/** Share of the meal bolus given now when split: normal meal 60 %, slow 50 % (the learner's `SplitBolusEngine`). */
+val WizardDialogUiState.splitShare: Double
+    get() = if (splitSlow) 0.5 else 0.6
+
+/** The split is used for this bolus: the box is on, there are carbs, and the pump gives it on this phone. */
+val WizardDialogUiState.splitUsed: Boolean
+    get() = splitAvailable && split && carbs > 0 && !forcedRecordOnly
 
 /**
  * A new sensor reading came in. The BG field follows it until the user has edited the field: the BG is sent to the

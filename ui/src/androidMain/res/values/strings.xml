@@ -425,4 +425,8 @@
     <string name="overview_dynamic_cr_label">Carb ratio: profile and now</string>
     <string name="overview_dynamic_cr_live" comment="Wheat badge in the AutoISF chip, dynamic CR on. %1$s = profile CR, %2$s = CR in use now. Example: 10.0→11.0">%1$s→%2$s</string>
     <string name="overview_dynamic_cr_preview" comment="Wheat badge, the learned CR is not used now (dynamic CR off, a stronger CR not allowed or just after a low): %1$s = profile CR in use, %2$s = what the dynamic CR would be. Example: 10.0 (11.0)">%1$s (%2$s)</string>
+    <string name="wizard_split_title">Split the bolus (learner)</string>
+    <string name="wizard_split_normal" formatted="false">Normal meal, 60 % now</string>
+    <string name="wizard_split_slow" formatted="false">Slow meal, 50 % now</string>
+    <string name="wizard_split_hint" comment="%1$s=insulin now with unit, %2$s=most insulin later with unit. Example: Now 1.20 U. Later up to 0.80 U, only when glucose rises (7.0 or more), with a cancel notice.">Now %1$s. Later up to %2$s, only when glucose rises (7.0 or more), with a cancel notice. The learner gives it.</string>
 </resources>

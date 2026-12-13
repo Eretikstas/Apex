@@ -17,6 +17,8 @@ import app.aaps.core.interfaces.plugin.PluginBaseWithPreferences
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.EventSplitMealStart
 import app.aaps.plugins.learner.ai.advisor.meal.FoodRecognitionService
 import app.aaps.plugins.learner.ai.llm.gemini.GeminiModelResolver
 import app.aaps.plugins.learner.ai.utils.AimiHttp
@@ -99,6 +101,8 @@ class LearnerPlugin(
     loop: Loop,
     commandQueue: CommandQueue,
     runningModeGuard: RunningModeGuard,
+    /** For the split box of the bolus wizard (`EventSplitMealStart`). */
+    private val rxBus: RxBus,
 ) : PluginBaseWithPreferences(
     PluginDescription()
         .mainType(PluginType.GENERAL)
@@ -245,6 +249,7 @@ class LearnerPlugin(
     @Volatile private var dayScores: List<DayScore> = emptyList()
     @Volatile private var observedIsf: ObservedIsf? = null
     @Volatile private var realIsf: RealIsf? = null
+    private var wizardSplit: Job? = null
     @Volatile private var autoIsfAdvice: AutoIsfAdvisorCard? = null
     @Volatile private var hints: List<LearnerHint> = emptyList()
     @Volatile private var highs: List<HighEvent> = emptyList()
@@ -326,6 +331,14 @@ class LearnerPlugin(
             }
         }
         split.start()
+        // The bolus wizard gave the first part of a split meal: the rest is watched here (user 13.12).
+        wizardSplit?.cancel()
+        wizardSplit = scope.launch {
+            rxBus.toFlow(EventSplitMealStart::class).collect { e ->
+                runCatching { split.startFromWizard(e.madeAt, if (e.slow) MealType.SLOW else MealType.NORMAL, e.totalU, e.firstU, e.carbsG) }
+                    .onFailure { aapsLogger.error(LTag.APS, "Learner: split from the wizard failed", it) }
+            }
+        }
         advisors.start()
         auditorTicker?.cancel()
         auditorTicker = scope.launch {
@@ -343,6 +356,8 @@ class LearnerPlugin(
         aimiTicker = null
         auditorTicker?.cancel()
         auditorTicker = null
+        wizardSplit?.cancel()
+        wizardSplit = null
         split.stop()
         advisors.stop()
         super.onStop()

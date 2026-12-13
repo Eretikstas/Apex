@@ -187,4 +187,14 @@ class SplitBolusEngineTest {
         val d = SplitBolusEngine.decide(t0 + 25 * min, plan, 140.0, 18.0, 0.4, loopOk, step, fastOn = true, steps5Mgdl = rising)
         assertThat((d as SplitDecision.Give).units).isWithin(1e-9).of(0.4)
     }
+
+    @Test
+    fun `the early half counts even before it is in the history`() {
+        // Early 0.4 given, the history does not show it yet: only 0.4 more, not 0.8.
+        val d = SplitBolusEngine.decide(t0 + 25 * min, normal().copy(earlyU = 0.4), 140.0, 18.0, 0.0, loopOk, step, fastOn = true, steps5Mgdl = rising)
+        assertThat((d as SplitDecision.Give).units).isWithin(1e-9).of(0.4)
+        // SMB on top of it in the history: the bigger one counts.
+        val more = SplitBolusEngine.decide(t0 + 25 * min, normal().copy(earlyU = 0.4), 140.0, 18.0, 0.6, loopOk, step, fastOn = true, steps5Mgdl = rising)
+        assertThat((more as SplitDecision.Give).units).isWithin(1e-9).of(0.2)
+    }
 }

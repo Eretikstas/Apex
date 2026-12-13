@@ -17,6 +17,7 @@ import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.runningMode.PumpCommandGate
@@ -91,6 +92,7 @@ class SplitBolusRunner(
     fun stop() {
         job?.cancel()
         job = null
+        prefs.put(BooleanNonKey.SplitMealAvailable, false)
     }
 
     /** The user's switch (the screen asks first). Off drops a waiting rest. */
@@ -171,6 +173,25 @@ class SplitBolusRunner(
         }
     }
 
+    /**
+     * The bolus wizard gave the first part of a split meal ([firstU] of [totalU]). Only the rest is planned here, with
+     * the same rules and limits as a meal started on the learner screen. Nothing happens when the split is off or a
+     * rest already waits.
+     */
+    fun startFromWizard(madeAt: Long, type: MealType, totalU: Double, firstU: Double, carbsG: Double) {
+        if (!store.splitOn || store.splitPlan != null || firstU <= 0.0 || totalU <= firstU) return
+        val plan = SplitPlan(madeAt, type, totalU, firstU, carbsG)
+        val waits = plan.restU >= SplitBolusEngine.MIN_BOLUS_U
+        logMeal(SplitMeal(madeAt, plan.type, plan.carbsG, plan.totalU, plan.firstU, end = if (waits) SplitEnd.WAITING else SplitEnd.FULL))
+        if (waits) {
+            store.splitPlan = plan
+            note(rh.gs(R.string.learner_why_split_wait, plan.restU), dateUtil.now(), SplitBolusEngine.SLOW_LIMIT_MS)
+        }
+        watch()
+        aapsLogger.debug(LTag.APS, "Learner: split bolus from the wizard $plan")
+        publish(rh.gs(R.string.learner_split_started, plan.firstU, plan.restU))
+    }
+
     /** "Cancel the rest": nothing more is given for this meal. */
     fun cancel() {
         store.splitPlan?.let {
@@ -184,6 +205,7 @@ class SplitBolusRunner(
     /** The waiting rest is gone; the watch goes on while the fall check of the last meal is open. */
     private fun dropPlan() {
         store.splitPlan = null
+        prefs.put(BooleanNonKey.SplitMealAvailable, store.splitOn)
         dismissWarn()
         loopNotes.clear(NOTE_SOURCE)
         if (!fallWatchOpen(dateUtil.now())) {
@@ -355,6 +377,8 @@ class SplitBolusRunner(
     }
 
     private fun publish(message: String = _state.value.message) {
+        // The split box in the bolus wizard is shown only while a new split meal may start.
+        prefs.put(BooleanNonKey.SplitMealAvailable, store.splitOn && store.splitPlan == null)
         _state.value = _state.value.copy(on = store.splitOn, fastOn = store.splitFastOn, plan = store.splitPlan, message = message, waitReason = if (store.splitPlan == null) null else _state.value.waitReason)
     }
 

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -124,6 +125,7 @@ import app.aaps.ui.UiStrings
 import app.aaps.ui.compose.components.RecordOnlyBanner
 import app.aaps.ui.compose.components.SmbBeingDeliveredBanner
 import kotlinx.coroutines.launch
+import kotlin.math.floor
 
 @Composable
 fun WizardDialogScreen(
@@ -220,7 +222,9 @@ fun WizardDialogScreen(
         onCalculationExpandToggle = viewModel::toggleCalculationExpanded,
         onNavigateBack = onNavigateBack,
         onConfirmClick = { showConfirmation = true },
-        onSettingsClick = { showSettings = true }
+        onSettingsClick = { showSettings = true },
+        onSplitToggle = viewModel::toggleSplit,
+        onSplitSlowChange = viewModel::updateSplitSlow
     )
 }
 
@@ -248,7 +252,9 @@ internal fun WizardDialogContent(
     onCalculationExpandToggle: () -> Unit,
     onNavigateBack: () -> Unit,
     onConfirmClick: () -> Unit,
-    onSettingsClick: () -> Unit
+    onSettingsClick: () -> Unit,
+    onSplitToggle: (Boolean) -> Unit = {},
+    onSplitSlowChange: (Boolean) -> Unit = {}
 ) {
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
@@ -757,6 +763,11 @@ internal fun WizardDialogContent(
                         }
                     }
 
+                    // Our addition (docs/OUR_CHANGES.md, user 13.12): split the meal bolus, the learner gives the rest.
+                    if (uiState.splitAvailable && uiState.carbs > 0) {
+                        SplitMealRow(uiState = uiState, onSplitToggle = onSplitToggle, onSplitSlowChange = onSplitSlowChange)
+                    }
+
                     // Direct Correction: collapsed, so there is no second open field under the carbs
                     // one. They looked alike, and grams typed into this one were bolused as units
                     // (reported on Discord). Nudging still works from the collapsed row; the pencil
@@ -1067,3 +1078,41 @@ private fun carbsTypeEffect(type: CarbsType): String =
         type.eCarbsDelayMinutes,
         type.eCarbsDurationHours
     )
+
+/**
+ * Our addition (docs/OUR_CHANGES.md, user 13.12): the box that splits the meal bolus. Off each time the wizard opens.
+ * When on, the wizard gives the first share now and the learner's split bolus gives the rest later, only when the
+ * glucose rises, never more than 1 U or half of the dose, with a cancel notice a minute before.
+ */
+@Composable
+private fun SplitMealRow(uiState: WizardDialogUiState, onSplitToggle: (Boolean) -> Unit, onSplitSlowChange: (Boolean) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = uiState.split, onCheckedChange = onSplitToggle)
+            Text(stringResource(UiStrings.wizard_split_title), style = MaterialTheme.typography.bodyLarge)
+        }
+        if (!uiState.split) return@Column
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            SegmentedButton(selected = !uiState.splitSlow, onClick = { onSplitSlowChange(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2), icon = {}) {
+                Text(stringResource(UiStrings.wizard_split_normal))
+            }
+            SegmentedButton(selected = uiState.splitSlow, onClick = { onSplitSlowChange(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2), icon = {}) {
+                Text(stringResource(UiStrings.wizard_split_slow))
+            }
+        }
+        val total = uiState.totalInsulin
+        if (total > 0.0) {
+            val step = uiState.bolusStep.takeIf { it > 0.0 } ?: 0.05
+            val first = floor(total * uiState.splitShare / step + 1e-9) * step
+            val rest = minOf(1.0, total * 0.5, total - first).coerceAtLeast(0.0)
+            Text(
+                stringResource(
+                    UiStrings.wizard_split_hint,
+                    stringResource(InterfacesStrings.format_insulin_units, first),
+                    stringResource(InterfacesStrings.format_insulin_units, rest)
+                ),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}

@@ -135,7 +135,8 @@ object SplitBolusEngine {
         now: Long, plan: SplitPlan, bgMgdl: Double?, delta15Mgdl: Double?, otherBolusU: Double, loop: SplitLoopState, stepU: Double,
         fastOn: Boolean = false, steps5Mgdl: Pair<Double, Double>? = null,
     ): SplitDecision {
-        val rest = floorTo(plan.restU - otherBolusU.coerceAtLeast(0.0), stepU)
+        // The early half counts even when its record is not in the history yet (user 13.12): never given twice.
+        val rest = floorTo(plan.restU - maxOf(otherBolusU.coerceAtLeast(0.0), plan.earlyU), stepU)
         if (rest < MIN_BOLUS_U) return SplitDecision.Covered
         val age = now - plan.madeAt
         val limit = if (plan.type == MealType.SLOW) SLOW_LIMIT_MS else NORMAL_LIMIT_MS
