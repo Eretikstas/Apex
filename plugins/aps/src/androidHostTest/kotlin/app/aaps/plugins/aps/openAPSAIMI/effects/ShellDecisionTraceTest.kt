@@ -1321,7 +1321,7 @@ class ShellDecisionTraceTest {
         val ci = (450.0 / 35.0).toFloat()
         val expectedLimit = (15.0 / ci).toFloat() * 0.80f
         assertEquals(1.2f, getField(tick, "basalaimi") as Float, 0f)
-        assertEquals(30f, getField(tick, "variableSensitivity") as Float, 0.001f)
+        assertEquals(42.5f, getField(tick, "variableSensitivity") as Float, 0.001f)
         assertEquals(expectedLimit, getField(tick, "aimilimit") as Float, 0f)
         assertEquals(BASAL_TDD_PAI_TRACE, trace)
     }
@@ -5469,6 +5469,7 @@ class ShellDecisionTraceTest {
             READ key=IntKey.OApsAIMISleepinterval value=0
             READ key=IntKey.OApsAIMIHCinterval value=0
             READ key=IntKey.OApsAIMIHighBGinterval value=0
+            READ key=IntKey.ApsMaxSmbFrequency value=0
             READ key=BooleanKey.OApsAIMIRiseCeilingGuard value=false
             READ key=BooleanKey.OApsAIMIIobSurveillanceGuard value=false
             READ key=DoubleKey.OApsAIMIHighBg value=0.00
@@ -6648,6 +6649,7 @@ class ShellDecisionTraceTest {
             READ key=IntKey.OApsAIMISleepinterval value=0
             READ key=IntKey.OApsAIMIHCinterval value=0
             READ key=IntKey.OApsAIMIHighBGinterval value=0
+            READ key=IntKey.ApsMaxSmbFrequency value=0
             LOG 📦 CACHE TDD24H=MISSING reason=tdd24h_missing
             READ key=BooleanKey.OApsAIMIRiseCeilingGuard value=false
             READ key=BooleanKey.OApsAIMIPredictionAuthorityEnabled value=false
@@ -7189,8 +7191,8 @@ class ShellDecisionTraceTest {
             LOG 🤰 GESTATION basalAimi x2.00 (last hour > 100 6.0%): 0.50->1.00U/h
             LOG Basal boosté (+20%) pour accélération BG.
             LOG PAI Logic: Base ISF=50.0
-            LOG PAI: BG rising & IOB badly timed. AGGRESSIVE.
-            LOG PAI: Urgency factor 0.60 applied. New ISF=30.0
+            LOG PAI: BG rising & IOB badly timed. SOFT (0.85).
+            LOG PAI: Urgency factor 0.85 applied. New ISF=42.5
         """.trimIndent()
 
         private val BASAL_FIRST_REDUCTION_TRACE = """
@@ -7450,6 +7452,7 @@ READ key=IntKey.OApsAIMIDinnerinterval value=0
 READ key=IntKey.OApsAIMISleepinterval value=0
 READ key=IntKey.OApsAIMIHCinterval value=0
 READ key=IntKey.OApsAIMIHighBGinterval value=0
+READ key=IntKey.ApsMaxSmbFrequency value=0
 LOG 📦 CACHE TDD24H=MISSING reason=tdd24h_missing
 READ key=BooleanKey.OApsAIMIRiseCeilingGuard value=false
 READ key=BooleanKey.OApsAIMIPredictionAuthorityEnabled value=false
@@ -7607,6 +7610,7 @@ READ key=IntKey.OApsAIMIDinnerinterval value=0
 READ key=IntKey.OApsAIMISleepinterval value=0
 READ key=IntKey.OApsAIMIHCinterval value=0
 READ key=IntKey.OApsAIMIHighBGinterval value=0
+READ key=IntKey.ApsMaxSmbFrequency value=0
 LOG LOW_BG_INTERVAL_BOOST bg=54 interval=5m
 LOG 📦 CACHE TDD24H=MISSING reason=tdd24h_not_ready
 READ key=BooleanKey.OApsAIMIRiseCeilingGuard value=false
@@ -7723,6 +7727,7 @@ READ key=IntKey.OApsAIMIDinnerinterval value=0
 READ key=IntKey.OApsAIMISleepinterval value=0
 READ key=IntKey.OApsAIMIHCinterval value=0
 READ key=IntKey.OApsAIMIHighBGinterval value=0
+READ key=IntKey.ApsMaxSmbFrequency value=0
 LOG 📦 CACHE TDD24H=MISSING reason=tdd24h_not_ready
 READ key=BooleanKey.OApsAIMIRiseCeilingGuard value=false
 READ key=BooleanKey.OApsAIMIIobSurveillanceGuard value=false
@@ -7835,6 +7840,7 @@ READ key=IntKey.OApsAIMIDinnerinterval value=0
 READ key=IntKey.OApsAIMISleepinterval value=0
 READ key=IntKey.OApsAIMIHCinterval value=0
 READ key=IntKey.OApsAIMIHighBGinterval value=0
+READ key=IntKey.ApsMaxSmbFrequency value=0
 LOG 📦 CACHE TDD24H=MISSING reason=tdd24h_not_ready
 READ key=BooleanKey.OApsAIMIRiseCeilingGuard value=false
 READ key=BooleanKey.OApsAIMIIobSurveillanceGuard value=false

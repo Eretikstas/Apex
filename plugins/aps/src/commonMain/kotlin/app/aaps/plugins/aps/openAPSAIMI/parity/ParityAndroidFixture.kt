@@ -49,7 +49,7 @@ object ParityAndroidFixture {
         tbrMinutes=30
         smb=absent
         eventual=4070900000000000
-        isf=403e000000000000
+        isf=4045400000000000
         virtualCob=0000000000000000
         modelWord0=3f9eea89
         healthKit=present
