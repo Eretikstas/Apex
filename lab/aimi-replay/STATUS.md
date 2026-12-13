@@ -1,3 +1,8 @@
+### 2026-12-13 — Isolated rounding check after WEVENT
+
+- [Grid results](results/shadow-grid-49075016843.md) and [Kotlin fixture generator](tools/shadow_grid.py). Two identical local Kotlin runs with Android dependencies stubbed. Across 1,696 scripted curves × 17 settings, rounding alone reproduced 148 / 148 observed command disagreements. 111 involved basal, 50 SMB, 13 both. All eight command-change and masking fixtures passed. Generated diff passed git apply --check. No APK or CI change.
+- This identifies a possible mechanism, not the cause of the 3,180 interrupted windows in [the full run](results/run-49075016843.md). Keep the original command agreement veto. A future paired audit should classify disagreements at the same tick without changing the historical calculation.
+
 ### 2026-12-13 — WEVENT episode audit, MAX filter on hold
 
 - [Optional Kotlin audit e1bcec11](https://github.com/Eretikstas/Apex/commit/e1bcec1126ffa952fdbc9dcdec96c403a7623f05), [green compile and tests](results/compile-e1bcec11.md), [frozen batch and criteria b6524e3a](results/dispatch-b6524e3a.md), [scorer and tests c3e0d174](https://github.com/Eretikstas/Apex/commit/c3e0d174805dbef36cf6de7766ce771dada3b7ec). [Lab 49075016843](results/run-49075016843.md) completed 21/21 × 16,128 ticks with no failures. CTRL13A passed. Seed 379 matched the previous run 49032070440 job 2 for both WEVENT on/off on all six outcomes, schedules, model safety, trace and context counts. Its missed MAX low was one distinct episode. 22 Python tests passed.
