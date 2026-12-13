@@ -73,6 +73,7 @@ import app.aaps.core.ui.compose.navigation.label
 import app.aaps.core.ui.compose.rememberBringIntoViewOnExpand
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
+import app.aaps.ui.UiStrings
 import app.aaps.ui.compose.dashboard.glassSheetContainerColor
 import app.aaps.ui.compose.dashboard.isGlassChrome
 
@@ -292,6 +293,26 @@ internal fun ManageBottomSheetContent(
                         onNavigate = onNavigate,
                         modifier = modifier
                     )
+                }
+            }
+        }
+
+        // Section: AIMI and learning. Hidden on an unpaired client, like the editors above.
+        if (showMutatingActions) {
+            HorizontalDivider(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+            SectionHeader(stringResource(UiStrings.manage_aimi_section))
+            GridSection(modifier = Modifier.padding(horizontal = 16.dp)) {
+                manageAimiTiles().forEach { tile ->
+                    add { modifier ->
+                        ManageGridItem(
+                            text = stringResource(tile.label),
+                            icon = tile.icon,
+                            color = ElementType.RUNNING_MODE.color(),
+                            onDismiss = onDismiss,
+                            onClick = { onNavigate(tile.request) },
+                            modifier = modifier
+                        )
+                    }
                 }
             }
         }

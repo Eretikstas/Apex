@@ -23,7 +23,7 @@ import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.ui.UiStrings
 
 /** Plugin that owns the AIMI screens below, as `NavigationRequest.PluginPreferences.pluginKey` expects it. */
-private const val AIMI_PLUGIN_CLASS_NAME = "OpenAPSAIMIPlugin"
+internal const val AIMI_PLUGIN_CLASS_NAME = "OpenAPSAIMIPlugin"
 private const val AIMI_PROFILE_ADVISOR_SCREEN_KEY = "aimi_profile_advisor_compose"
 private const val AIMI_MEAL_ADVISOR_SCREEN_KEY = "aimi_meal_advisor_compose"
 private const val AIMI_CONTEXT_SCREEN_KEY = "aimi_context_compose"

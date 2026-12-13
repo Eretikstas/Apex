@@ -1088,4 +1088,11 @@ If glucose behaves in a way you do not understand, open the loop and talk to you
     <string name="essential_maintenance_label" comment="Shown when the user taps the small maintenance dot by the glucose shape. %1$s=what is due (Sensor, Patch or cannula, Insulin, Reservoir, Battery), %2$s=its age, or what is left (insulin in the reservoir, battery charge), as the status lights show it. Examples: Sensor: 9d 18h, Reservoir: 12 U">%1$s: %2$s</string>
     <string name="configuration_more_plugins" comment="Small button in Configuration, after the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
 
+    <string name="manage_aimi_section">AIMI and learning</string>
+    <string name="manage_aimi_settings">AIMI settings</string>
+    <string name="manage_aimi_learned">What AIMI learned</string>
+    <string name="manage_aimi_learners">Learning state</string>
+    <string name="manage_aimi_last_decision">Last decision</string>
+    <string name="manage_aimi_report">AIMI report</string>
+    <string name="manage_aimi_ml">AIMI ML model</string>
 </resources>

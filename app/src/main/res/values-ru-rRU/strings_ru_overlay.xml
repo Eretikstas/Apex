@@ -5297,4 +5297,11 @@ AIMI читает **заметки** в журнале терапии. Заме�
 
 Если глюкоза ведёт себя непонятно, разомкните цикл и поговорите с врачом.</string>
     <string name="aimi_safe_start_notification">AIMI безопасный старт: один раз изменено настроек: %1$d (меньше SMB и преболюсы, цель не ниже профиля, обучение включено). Базал не менялся. Список в логе.</string>
+    <string name="manage_aimi_section">AIMI и обучение</string>
+    <string name="manage_aimi_settings">Настройки AIMI</string>
+    <string name="manage_aimi_learned">Что изучил AIMI</string>
+    <string name="manage_aimi_learners">Состояние обучения</string>
+    <string name="manage_aimi_last_decision">Последнее решение</string>
+    <string name="manage_aimi_report">Отчёт AIMI</string>
+    <string name="manage_aimi_ml">Модель AIMI ML</string>
 </resources>
