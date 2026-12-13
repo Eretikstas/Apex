@@ -52,6 +52,11 @@ enum class BooleanKey(
         key = "overview_ring_show_graphs", defaultValue = true, title = KeysStrings.pref_title_ring_show_graphs, summary = KeysStrings.pref_summary_ring_show_graphs,
         dependency = OverviewRingLayout
     ),
+    // Our addition (user 13.12): the ring screen shows the day as a 24 hour dial instead of the time in range ring.
+    OverviewRingClock(
+        key = "overview_ring_clock", defaultValue = true, title = KeysStrings.pref_title_ring_clock, summary = KeysStrings.pref_summary_ring_clock,
+        dependency = OverviewRingLayout
+    ),
     OverviewShowTreatmentButton(key = "show_treatment_button", defaultValue = false, title = KeysStrings.pref_title_show_treatment_button, defaultedBySM = true),
     OverviewShowWizardButton(key = "show_wizard_button", defaultValue = true, title = KeysStrings.pref_title_show_wizard_button, defaultedBySM = true),
     OverviewShowInsulinButton(key = "show_insulin_button", defaultValue = true, title = KeysStrings.pref_title_show_insulin_button, defaultedBySM = true),

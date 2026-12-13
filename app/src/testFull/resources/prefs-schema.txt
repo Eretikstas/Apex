@@ -461,6 +461,8 @@ openhumans_refresh_token|OhStringKey|true
 openhumans_upload_offset|OhLongKey|false
 overview_autoisf_chip_expanded|BooleanNonKey|true
 overview_autoisf_chip_pinned|StringNonKey|true
+overview_ring_clock_graph_done|BooleanNonKey|true
+overview_ring_clock|BooleanKey|true
 overview_ring_dark_from|IntKey|true
 overview_ring_dark_to|IntKey|true
 overview_ring_layout|BooleanKey|true

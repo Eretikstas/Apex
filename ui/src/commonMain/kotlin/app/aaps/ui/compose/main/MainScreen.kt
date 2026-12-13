@@ -193,7 +193,9 @@ fun MainScreen(
 
     // Our change (docs/OUR_CHANGES.md): with the "Кольцо" overview the whole main screen has the ring look (light by day, dark by night).
     val ringNight by LocalPreferences.current.observe(BooleanKey.OverviewRingLayout).collectAsState()
-    AapsRingThemeIf(ringNight) {
+    // The 24 hour dial is always dark (user 13.12), bars included.
+    val ringClock by LocalPreferences.current.observe(BooleanKey.OverviewRingClock).collectAsState()
+    AapsRingThemeIf(ringNight, alwaysDark = ringClock) {
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {

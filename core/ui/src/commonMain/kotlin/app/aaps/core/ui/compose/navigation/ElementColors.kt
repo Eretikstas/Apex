@@ -52,7 +52,10 @@ data class ElementColors(
     val loopDisabled: Color,
     val loopSuperBolus: Color,
     val loopDisconnected: Color,
-    val loopSuspended: Color
+    val loopSuspended: Color,
+    // Our addition (user 13.12): on the glucose graph a bolus is blue and an SMB red, so they are told apart at once.
+    val bolusMarker: Color,
+    val smbMarker: Color
 )
 
 /**
@@ -103,6 +106,8 @@ val LightElementColors = ElementColors(
     loopSuperBolus = Color(0xFFFFA500),   // orange
     loopDisconnected = Color(0xFF939393), // gray
     loopSuspended = Color(0xFFF6CE22),    // yellow
+    bolusMarker = Color(0xFF1E88E5),      // blue
+    smbMarker = Color(0xFFE53935),        // red
 )
 
 /**
@@ -153,6 +158,8 @@ val DarkElementColors = ElementColors(
     loopSuperBolus = Color(0xFFFFA500),   // orange
     loopDisconnected = Color(0xFF939393), // gray
     loopSuspended = Color(0xFFF6CE22),    // yellow
+    bolusMarker = Color(0xFF4C8DFF),      // blue
+    smbMarker = Color(0xFFFF5A5F),        // red
 )
 
 /**

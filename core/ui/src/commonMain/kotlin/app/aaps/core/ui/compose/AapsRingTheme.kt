@@ -98,15 +98,18 @@ private fun hourNow(): Int {
     return hour
 }
 
-/** The ring look, light or dark navy by the user's choice (Appearance): auto by time, as AAPS, light or dark. */
+/**
+ * The ring look, light or dark navy by the user's choice (Appearance): auto by time, as AAPS, light or dark.
+ * [alwaysDark]: dark whatever the choice (the 24 hour dial, user 13.12).
+ */
 @Composable
-fun AapsRingTheme(content: @Composable () -> Unit) {
+fun AapsRingTheme(alwaysDark: Boolean = false, content: @Composable () -> Unit) {
     val preferences = LocalPreferences.current
     val mode by preferences.observe(StringKey.OverviewRingTheme).collectAsState()
     val from by preferences.observe(IntKey.OverviewRingDarkFrom).collectAsState()
     val to by preferences.observe(IntKey.OverviewRingDarkTo).collectAsState()
     val appDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val dark = ringLookIsDark(mode, appDark, hourNow(), from, to)
+    val dark = alwaysDark || ringLookIsDark(mode, appDark, hourNow(), from, to)
     if (!dark) {
         // Light: the light AAPS scheme even when the app theme around is dark (choice "light" or a day hour in "auto").
         val scheme = if (appDark) lightColorScheme() else MaterialTheme.colorScheme
@@ -146,6 +149,6 @@ fun AapsRingTheme(content: @Composable () -> Unit) {
 
 /** [AapsRingTheme] when [on], the normal theme around it when not. */
 @Composable
-fun AapsRingThemeIf(on: Boolean, content: @Composable () -> Unit) {
-    if (on) AapsRingTheme(content) else content()
+fun AapsRingThemeIf(on: Boolean, alwaysDark: Boolean = false, content: @Composable () -> Unit) {
+    if (on) AapsRingTheme(alwaysDark, content) else content()
 }

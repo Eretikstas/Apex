@@ -106,6 +106,7 @@ class BuiltInSearchables(
             BooleanKey.OverviewShowNotesInDialogs,
             BooleanKey.OverviewRingLayout,
             BooleanKey.OverviewRingShowGraphs,
+            BooleanKey.OverviewRingClock,
             StringKey.OverviewRingTheme,
             IntKey.OverviewRingDarkFrom,
             IntKey.OverviewRingDarkTo,

@@ -23,4 +23,10 @@
     <string name="ring_limited">Ограничение уменьшило SMB с %1$.2f ед до %2$.2f ед.</string>
     <string name="ring_eventual">Ожидается в конце: %1$s</string>
     <string name="ring_decided_at">Решение в %1$s</string>
+    <string name="ring_clock_tap_hint">Нажмите на час на циферблате, чтобы увидеть, что было в это время.</string>
+    <string name="ring_clock_hour_title">%1$s – %2$s</string>
+    <string name="ring_clock_hour_glucose">Глюкоза от %1$s до %2$s</string>
+    <string name="ring_clock_hour_no_glucose">В этот час нет значений глюкозы</string>
+    <string name="ring_clock_hour_insulin">Болюс %1$.2f ед · SMB %2$.2f ед</string>
+    <string name="ring_clock_hour_carbs">Углеводы %1$d г</string>
 </resources>

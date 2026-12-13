@@ -40,6 +40,7 @@ import app.aaps.core.interfaces.overview.graph.TbrState
 import app.aaps.core.interfaces.overview.graph.TimeRange
 import app.aaps.core.interfaces.rx.events.Event
 import app.aaps.core.keys.BooleanKey
+import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.UnitDoubleKey
@@ -133,7 +134,16 @@ class RingScreenshotTest {
     @Test
     fun nightScreen() = shoot("ring_night_screen", dark = true, phone = true)
 
-    private fun shoot(name: String, dark: Boolean, phone: Boolean = false) {
+    /** The 24 hour dial (user 13.12): always dark, also when the app is light. */
+    @Test
+    fun clock() = shoot("clock", dark = false, clock = true)
+
+    @Test
+    fun clockScreen() = shoot("clock_screen", dark = false, phone = true, clock = true)
+
+    private fun shoot(name: String, dark: Boolean, phone: Boolean = false, clock: Boolean = false) {
+        whenever(screen.preferences.observe(BooleanKey.OverviewRingClock)).thenReturn(MutableStateFlow(clock))
+        whenever(screen.preferences.get(BooleanNonKey.OverviewRingClockGraphDone)).thenReturn(true)
         whenever(screen.preferences.observe(StringKey.GeneralDarkMode)).thenReturn(MutableStateFlow(if (dark) "dark" else "light"))
         // The ring look follows the AAPS scheme in the pictures (day = light, night = dark).
         whenever(screen.preferences.observe(StringKey.OverviewRingTheme)).thenReturn(MutableStateFlow("app"))
@@ -148,7 +158,7 @@ class RingScreenshotTest {
                 Portrait(dark, if (phone) PHONE_HEIGHT_DP else HEIGHT_DP) {
                     screen.Content {
                         // The ring look (light by day, dark by night), bars included, as in MainScreen.
-                        AapsRingTheme { Surface(Modifier.fillMaxSize()) {
+                        AapsRingTheme(alwaysDark = clock) { Surface(Modifier.fillMaxSize()) {
                             if (phone) Column(Modifier.fillMaxSize()) {
                                 MainTopBar(SearchUiState(), onMenuClick = {}, onPreferencesClick = {}, onSearchQueryChange = {}, onSearchClear = {}, onSearchActiveChange = {})
                                 Box(Modifier.weight(1f)) { Overview(dark) }
@@ -184,6 +194,8 @@ class RingScreenshotTest {
         whenever(screen.preferences.observe(UnitDoubleKey.OverviewHighMark)).thenReturn(MutableStateFlow(10.0))
         whenever(screen.preferences.observe(UnitDoubleKey.OverviewLowMark)).thenReturn(MutableStateFlow(3.9))
         whenever(screen.dateUtil.now()).thenReturn(NOW)
+        // Today began 17 h ago: "now" is 17:00 on the dial.
+        whenever(screen.dateUtil.beginOfDay(any())).thenReturn(NOW - 17 * 3_600_000L)
         whenever(screen.dateUtil.timeString(any<Long>())).thenAnswer { inv ->
             val z = Instant.ofEpochMilli(inv.arguments[0] as Long).atZone(ZoneOffset.ofHours(3))
             String.format(Locale.ROOT, "%02d:%02d", z.hour, z.minute)
@@ -231,6 +243,10 @@ class RingScreenshotTest {
         whenever(request.date).thenReturn(NOW - 120_000L)
         whenever(request.json()).thenReturn(null)
         whenever(request.mealData).thenReturn(null)
+        whenever(request.predictionsAsGv).thenReturn((1..24).map { k ->
+            val v = 155.0 + 30.0 * sin(Math.PI * minOf(k, 12) / 12.0)
+            GV(timestamp = NOW + k * 300_000L, value = v, raw = v, noise = null, trendArrow = TrendArrow.NONE, sourceSensor = SourceSensor.UAM_PREDICTION)
+        }.toMutableList())
         val run = Loop.LastRun().apply { this.request = request }
         whenever(viewModels.loop.lastRun).thenReturn(run)
     }

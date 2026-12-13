@@ -416,6 +416,12 @@
     <string name="ring_limited" comment="%1$.2f=micro bolus the loop wanted, %2$.2f=what the limit allowed">A limit cut the SMB from %1$.2f U to %2$.2f U.</string>
     <string name="ring_eventual" comment="%1$s=glucose with unit">Expected at the end: %1$s</string>
     <string name="ring_decided_at" comment="%1$s=time of the decision">Decision at %1$s</string>
+    <string name="ring_clock_tap_hint">Tap an hour on the dial to see what happened then.</string>
+    <string name="ring_clock_hour_title" comment="%1$s=start time, %2$s=end time. Example: 14:00 – 15:00">%1$s – %2$s</string>
+    <string name="ring_clock_hour_glucose" comment="%1$s=lowest glucose with unit, %2$s=highest glucose with unit">Glucose from %1$s to %2$s</string>
+    <string name="ring_clock_hour_no_glucose">No glucose readings in this hour</string>
+    <string name="ring_clock_hour_insulin" comment="%1$.2f=bolus units, %2$.2f=SMB units">Bolus %1$.2f U · SMB %2$.2f U</string>
+    <string name="ring_clock_hour_carbs" comment="%1$d=carbs in grams">Carbs %1$d g</string>
     <string name="overview_dynamic_cr_label">Carb ratio: profile and now</string>
     <string name="overview_dynamic_cr_live" comment="Wheat badge in the AutoISF chip, dynamic CR on. %1$s = profile CR, %2$s = CR in use now. Example: 10.0→11.0">%1$s→%2$s</string>
     <string name="overview_dynamic_cr_preview" comment="Wheat badge, dynamic CR off: %1$s = profile CR in use, %2$s = what the dynamic CR would be. Example: 10.0 (11.0)">%1$s (%2$s)</string>

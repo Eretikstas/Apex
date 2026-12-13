@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.GV
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.aps.LoopNote
@@ -40,6 +41,12 @@ data class RingUiState(
     val stats: RingStats? = null,
     /** Notes of other plugins (the learner) for the "why", newest first. */
     val notes: List<LoopNote> = emptyList(),
+    /** The 24 hour dial: today's glucose, the loop prediction after now, and the minute of the day now. */
+    val clockPoints: List<ClockPoint> = emptyList(),
+    val clockPrediction: List<ClockPoint> = emptyList(),
+    val clockNowMinute: Int = 0,
+    /** The hour the user tapped on the dial, or null. */
+    val clockHour: ClockHourSummary? = null,
 )
 
 /**
@@ -63,12 +70,13 @@ class RingViewModel(
     val uiState: StateFlow<RingUiState> = _uiState.asStateFlow()
 
     init {
-        rxBus.toFlow(EventLoopUpdateGui::class).onEach { refreshWhy(); refreshNotes() }.launchIn(viewModelScope)
+        rxBus.toFlow(EventLoopUpdateGui::class).onEach { refreshWhy(); refreshNotes(); refreshClock() }.launchIn(viewModelScope)
         rxBus.toFlow(EventRefreshOverview::class).onEach { refreshWhy() }.launchIn(viewModelScope)
-        persistenceLayer.observeChanges<GV>().onEach { refreshStats(settle = true) }.launchIn(viewModelScope)
+        persistenceLayer.observeChanges<GV>().onEach { refreshStats(settle = true); refreshClock(settle = true) }.launchIn(viewModelScope)
         loopNotes.notes.onEach { refreshNotes() }.launchIn(viewModelScope)
         refreshWhy()
         refreshStats()
+        refreshClock()
     }
 
     private fun refreshNotes() {
@@ -116,6 +124,64 @@ class RingViewModel(
             // runCatching above also catches the cancel: a count that was cancelled must not land.
             ensureActive()
             _uiState.update { if (it.period == period) it.copy(stats = RingLogic.stats(values)) else it }
+        }
+    }
+
+    private var clockJob: Job? = null
+
+    // Today's readings since local midnight and the loop's prediction line for the next two hours.
+    private fun refreshClock(settle: Boolean = false) {
+        clockJob?.cancel()
+        clockJob = viewModelScope.launch {
+            if (settle) delay(STATS_SETTLE_MS)
+            val now = dateUtil.now()
+            val midnight = dateUtil.beginOfDay(now)
+            val values = runCatching {
+                persistenceLayer.getBgReadingsDataFromTimeToTime(midnight, now, true).map { it.timestamp to it.value }
+            }.getOrDefault(emptyList())
+            val series = runCatching {
+                loop.lastRun?.request?.predictionsAsGv.orEmpty().groupBy({ it.sourceSensor.text }, { it.timestamp to it.value })
+            }.getOrDefault(emptyMap())
+            ensureActive()
+            _uiState.update {
+                it.copy(
+                    clockPoints = RingClockLogic.points(values, midnight),
+                    clockPrediction = RingClockLogic.prediction(series, now, midnight),
+                    clockNowMinute = ((now - midnight) / 60_000L).toInt().coerceIn(0, RingClockLogic.MINUTES_PER_DAY - 1)
+                )
+            }
+        }
+    }
+
+    private var hourJob: Job? = null
+
+    /** A tap on an hour of the dial: what happened in that hour of today. A tap on the same hour, or a future hour, closes it. */
+    fun selectHour(hour: Int?) {
+        hourJob?.cancel()
+        val now = dateUtil.now()
+        val midnight = dateUtil.beginOfDay(now)
+        val (start, end) = hour?.let { RingClockLogic.hourWindow(it, midnight) } ?: (0L to 0L)
+        if (hour == null || hour == _uiState.value.clockHour?.hour || start > now) {
+            _uiState.update { it.copy(clockHour = null) }
+            return
+        }
+        hourJob = viewModelScope.launch {
+            val until = minOf(end, now)
+            val bg = runCatching { persistenceLayer.getBgReadingsDataFromTimeToTime(start, until, true).map { it.value }.filter { it > 0 } }.getOrDefault(emptyList())
+            val boluses = runCatching { persistenceLayer.getBolusesFromTimeToTime(start, until, true).filter { it.isValid } }.getOrDefault(emptyList())
+            val carbs = runCatching { persistenceLayer.getCarbsFromTimeToTimeExpanded(start, until, true).filter { it.isValid } }.getOrDefault(emptyList())
+            ensureActive()
+            _uiState.update {
+                it.copy(
+                    clockHour = ClockHourSummary(
+                        hour = hour, start = start, end = end,
+                        minMgdl = bg.minOrNull(), maxMgdl = bg.maxOrNull(),
+                        bolusU = boluses.filter { b -> b.type == BS.Type.NORMAL }.sumOf { b -> b.amount },
+                        smbU = boluses.filter { b -> b.type == BS.Type.SMB }.sumOf { b -> b.amount },
+                        carbsG = carbs.sumOf { c -> c.amount }
+                    )
+                )
+            }
         }
     }
 

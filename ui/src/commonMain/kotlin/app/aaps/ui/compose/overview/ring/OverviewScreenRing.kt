@@ -6,6 +6,7 @@ import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.ui.compose.overview.OverviewChipsColumn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsRingTheme
 import app.aaps.core.ui.compose.LocalRingLook
@@ -121,9 +122,19 @@ fun OverviewScreenRing(
             preferences.put(BooleanNonKey.OverviewRingPredictionOffDone, false)
         }
     }
+    val clock by preferences.observe(BooleanKey.OverviewRingClock).collectAsStateWithLifecycle()
+    // Once, with the dial (user 13.12): the big graph a bit taller. The user can set its height again (graph pencil).
+    LaunchedEffect(clock) {
+        if (clock && !preferences.get(BooleanNonKey.OverviewRingClockGraphDone)) {
+            val config = graphViewModel.graphConfigFlow.value
+            if (config.bgHeight < CLOCK_GRAPH_HEIGHT_DP) graphViewModel.updateGraphConfig(config.copy(bgHeight = CLOCK_GRAPH_HEIGHT_DP))
+            preferences.put(BooleanNonKey.OverviewRingClockGraphDone, true)
+        }
+    }
 
     // The ring look (user 21.11, cards and tiles like the AIMI screen): light by day, dark navy by night.
-    AapsRingTheme {
+    // The 24 hour dial is always dark (user 13.12).
+    AapsRingTheme(alwaysDark = clock) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -180,25 +191,49 @@ fun OverviewScreenRing(
         val role = LocalClientRole.current
         fun tileAction(shown: Boolean, element: ElementType): (() -> Unit)? =
             if (shown && commandsAllowed && role.allows(element.role)) ({ onNavigate(NavigationRequest.Element(element)) }) else null
-        // Cannula, insulin left and pump battery on the left of the ring, sensor, IOB and COB on the right.
-        RingHero(
-            bgInfo = bgInfoState.bgInfo,
-            timeAgo = bgInfoState.timeAgoText,
-            stats = ringState.stats,
-            unitLabel = profileUtil.unitLabel,
-            // A tap opens the same action the status row had (fill, cannula change, battery change, sensor insert).
-            left = {
-                StatusTile(statusState.insulinStatus, onClick = tileAction(statusState.showFill, ElementType.FILL))
-                StatusTile(statusState.cannulaStatus, onClick = tileAction(statusState.showFill, ElementType.CANNULA_CHANGE))
-                StatusTile(statusState.batteryStatus, onClick = tileAction(statusState.showPumpBatteryChange, ElementType.BATTERY_CHANGE))
-            },
-            right = {
-                StatusTile(statusState.sensorStatus, onClick = tileAction(true, ElementType.SENSOR_INSERT))
-                RingTile(icon = null, title = stringResource(CoreUiStrings.iob), value = iobUiState.text.ifEmpty { "—" }, onClick = onIobChipClick)
-                RingTile(icon = null, title = stringResource(CoreUiStrings.cob), value = cobUiState.text.ifEmpty { "—" })
+        if (clock) {
+            // The 24 hour dial with insulin, cannula, battery and sensor in its corners; IOB and COB under it.
+            RingClockHero(
+                bgInfo = bgInfoState.bgInfo,
+                timeAgo = bgInfoState.timeAgoText,
+                unitLabel = profileUtil.unitLabel,
+                eventualText = eventualText,
+                points = ringState.clockPoints,
+                prediction = ringState.clockPrediction,
+                nowMinute = ringState.clockNowMinute,
+                onHour = ringViewModel::selectHour,
+                topStart = { StatusTile(statusState.insulinStatus, onClick = tileAction(statusState.showFill, ElementType.FILL)) },
+                topEnd = { StatusTile(statusState.sensorStatus, onClick = tileAction(true, ElementType.SENSOR_INSERT)) },
+                bottomStart = { StatusTile(statusState.cannulaStatus, onClick = tileAction(statusState.showFill, ElementType.CANNULA_CHANGE)) },
+                bottomEnd = { StatusTile(statusState.batteryStatus, onClick = tileAction(statusState.showPumpBatteryChange, ElementType.BATTERY_CHANGE)) },
+            )
+            RingClockHourCard(summary = ringState.clockHour, onClose = { ringViewModel.selectHour(null) })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RingTile(icon = null, title = stringResource(CoreUiStrings.iob), value = iobUiState.text.ifEmpty { "—" }, modifier = Modifier.weight(1f), onClick = onIobChipClick)
+                RingTile(icon = null, title = stringResource(CoreUiStrings.cob), value = cobUiState.text.ifEmpty { "—" }, modifier = Modifier.weight(1f))
             }
-        )
-        RingPeriodRow(period = ringState.period, stats = ringState.stats, onPick = ringViewModel::selectPeriod)
+        } else {
+            // Cannula, insulin left and pump battery on the left of the ring, sensor, IOB and COB on the right.
+            RingHero(
+                bgInfo = bgInfoState.bgInfo,
+                timeAgo = bgInfoState.timeAgoText,
+                stats = ringState.stats,
+                unitLabel = profileUtil.unitLabel,
+                // A tap opens the same action the status row had (fill, cannula change, battery change, sensor insert).
+                left = {
+                    StatusTile(statusState.insulinStatus, onClick = tileAction(statusState.showFill, ElementType.FILL))
+                    StatusTile(statusState.cannulaStatus, onClick = tileAction(statusState.showFill, ElementType.CANNULA_CHANGE))
+                    StatusTile(statusState.batteryStatus, onClick = tileAction(statusState.showPumpBatteryChange, ElementType.BATTERY_CHANGE))
+                },
+                right = {
+                    StatusTile(statusState.sensorStatus, onClick = tileAction(true, ElementType.SENSOR_INSERT))
+                    RingTile(icon = null, title = stringResource(CoreUiStrings.iob), value = iobUiState.text.ifEmpty { "—" }, onClick = onIobChipClick)
+                    RingTile(icon = null, title = stringResource(CoreUiStrings.cob), value = cobUiState.text.ifEmpty { "—" })
+                }
+            )
+        }
+        // The dial shows the day itself: no time in range card with it (user 13.12).
+        if (!clock) RingPeriodRow(period = ringState.period, stats = ringState.stats, onPick = ringViewModel::selectPeriod)
         RingWhyCard(why = ringState.why, whyTime = ringState.whyTime, eventualText = eventualText, notes = ringState.notes)
 
         AutoIsfChip(
@@ -232,3 +267,6 @@ fun OverviewScreenRing(
     }
 }
 }
+
+/** The big graph height the dial screen starts with (user 13.12: a bit taller than the default 200). */
+private const val CLOCK_GRAPH_HEIGHT_DP = 240

@@ -261,12 +261,11 @@ fun BgGraphCompose(
     // Neutral, so it does not read as a second range next to the LOW and HIGH bands
     val targetLineColor = MaterialTheme.colorScheme.onSurfaceVariant
     val activityColor = AapsTheme.elementColors.activity
-    val insulinColor = AapsTheme.elementColors.insulin
-    // Basal and SMBs are insulin too: the same colour as a bolus. Both are weaker: the basal line runs the
-    // whole width of the graph, and the SMBs come every few minutes, so at full colour they would compete
-    // with the curve and the bolus. Together they read as one quiet strip of what the loop did.
-    val basalColor = insulinColor.copy(alpha = SECOND_TIER_ALPHA)
-    val smbColor = insulinColor.copy(alpha = SECOND_TIER_ALPHA)
+    // User 13.12: a bolus is blue and an SMB red on this graph (their own theme colours); the basal stays insulin coloured.
+    val insulinColor = AapsTheme.elementColors.bolusMarker
+    // The basal is weaker: its line runs the whole width of the graph and would compete with the curve.
+    val basalColor = AapsTheme.elementColors.insulin.copy(alpha = SECOND_TIER_ALPHA)
+    val smbColor = AapsTheme.elementColors.smbMarker
     val carbsColor = AapsTheme.elementColors.carbs
     val bgCheckColor = AapsTheme.elementColors.bgCheck
 
