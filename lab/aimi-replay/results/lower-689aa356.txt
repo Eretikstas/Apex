@@ -1,0 +1,160 @@
+0 LOWER- 0 kept 1 3 branch1063_1063=4 branch1068_1068=7 branch1236_1236=7 branch1256_1256=3 branch984_984=50 combined=77 durationConverged=10 durationOnly=2 durationRound=55 isf=71 isfRound=3 limits=33 projected=1 sameFactor=373 sameRequest=3 ticks=557
+0 LOWER+ 0 kept 1 2 branch1063_1063=3 branch1063_1068=1 branch1068_1068=6 branch1236_1236=8 branch1256_1256=3 branch984_984=50 combined=77 differentPath=1 durationConverged=10 durationOnly=1 durationRound=55 isf=71 isfRound=3 limits=33 projected=1 sameFactor=373 sameRequest=3 ticks=557
+0 LOWER- 0 lost 2 3 branch1068_1068=6 branch1236_1236=3 branch1256_1256=3 branch984_984=17 combined=42 durationConverged=5 durationOnly=1 durationRound=20 isf=29 isfRound=2 limits=18 projected=2 sameFactor=216 sameRequest=1 ticks=307
+0 LOWER+ 0 lost 0 0 branch1068_1068=6 branch1236_1236=3 branch1256_1256=3 branch984_984=19 combined=41 durationConverged=6 durationRound=23 isf=31 isfRound=2 limits=17 sameFactor=216 sameRequest=2 ticks=307
+0 LOWER- 1 kept 1 1 branch1063_1063=3 branch1068_1068=16 branch1236_1236=9 branch1256_1256=3 branch984_984=33 combined=58 durationConverged=11 durationRound=46 isf=64 isfRound=1 limits=26 projected=1 sameFactor=407 sameRequest=6 ticks=556
+0 LOWER+ 1 kept 0 0 branch1063_1063=3 branch1068_1068=16 branch1236_1236=8 branch1256_1256=3 branch984_984=34 combined=57 durationConverged=11 durationRound=46 isf=64 isfRound=4 limits=24 sameFactor=407 sameRequest=7 ticks=556
+0 LOWER- 1 lost 2 2 branch1068_1068=5 branch1236_1236=8 branch1236_1256=1 branch1256_1256=2 branch984_984=12 combined=45 durationConverged=9 durationRound=13 isf=28 isfRound=1 limits=19 projected=3 sameFactor=215 sameRequest=3 ticks=308
+0 LOWER+ 1 lost 1 1 branch1068_1068=5 branch1236_1236=9 branch1256_1256=2 branch984_984=13 combined=45 durationConverged=11 durationRound=14 isf=29 isfRound=1 limits=18 projected=1 sameFactor=215 sameRequest=3 ticks=308
+1 LOWER- 0 kept 0 0 branch1063_1063=3 branch1068_1068=4 branch1236_1236=3 branch1251_1251=1 branch1256_1256=1 branch984_984=18 combined=39 durationConverged=6 durationRound=22 isf=30 isfRound=3 limits=12 sameFactor=472 sameRequest=2 ticks=556
+1 LOWER+ 0 kept 0 0 branch1063_1063=3 branch1063_984=1 branch1068_1068=4 branch1236_1236=2 branch1251_1251=1 branch1256_1256=2 branch984_984=17 combined=38 differentPath=1 durationConverged=6 durationRound=21 isf=30 isfRound=4 limits=12 sameFactor=472 sameRequest=2 ticks=556
+1 LOWER- 0 lost 0 0 branch1063_1063=2 branch1068_1068=2 branch1236_1236=1 branch984_984=16 combined=44 durationConverged=2 durationRound=19 isf=21 limits=23 sameFactor=220 ticks=308
+1 LOWER+ 0 lost 0 0 branch1063_1063=2 branch1068_1068=2 branch1236_1236=1 branch984_984=18 combined=43 durationConverged=2 durationRound=21 isf=23 limits=22 sameFactor=220 ticks=308
+1 LOWER- 1 lost 1 1 branch1063_1063=5 branch1068_1068=2 branch1236_1236=2 branch984_984=15 combined=27 durationConverged=1 durationRound=20 isf=24 isfRound=3 limits=24 projected=1 sameFactor=229 sameRequest=2 ticks=307
+1 LOWER+ 1 lost 0 1 branch1063_1063=6 branch1068_1068=4 branch1236_1236=2 branch984_984=16 combined=26 durationConverged=3 durationOnly=1 durationRound=21 isf=28 isfRound=2 limits=22 sameFactor=229 sameRequest=3 ticks=307
+1 LOWER- 1 kept 2 2 branch1063_1063=10 branch1068_1068=4 branch1236_1236=7 branch984_984=25 combined=56 durationConverged=5 durationRound=35 isf=46 isfRound=1 limits=20 projected=2 sameFactor=434 sameRequest=4 ticks=557
+1 LOWER+ 1 kept 2 3 branch1063_1063=10 branch1068_1068=3 branch1236_1236=7 branch984_984=25 combined=56 durationConverged=6 durationOnly=1 durationRound=34 isf=45 isfRound=2 limits=20 projected=2 sameFactor=434 sameRequest=2 ticks=557
+2 LOWER- 0 kept 1 1 branch1068_1068=1 branch1236_1236=2 branch1256_1256=3 branch984_1063=1 branch984_984=14 combined=32 differentPath=1 durationConverged=5 durationRound=14 isf=21 isfRound=4 limits=11 projected=1 sameFactor=488 ticks=556
+2 LOWER+ 0 kept 1 1 branch1063_1063=1 branch1068_1068=3 branch1236_1236=2 branch1256_1256=4 branch984_984=15 combined=32 durationConverged=6 durationRound=17 isf=25 limits=11 projected=1 sameFactor=488 sameRequest=1 ticks=556
+2 LOWER- 0 lost 0 0 branch1063_1063=2 branch1068_1068=3 branch1236_1236=2 branch984_984=14 combined=45 durationConverged=2 durationRound=17 isf=21 isfRound=1 limits=18 sameFactor=223 sameRequest=2 ticks=308
+2 LOWER+ 0 lost 1 1 branch1063_1063=2 branch1068_1068=3 branch1236_1236=2 branch984_984=14 combined=45 durationConverged=2 durationRound=17 isf=21 isfRound=1 limits=18 projected=1 sameFactor=223 sameRequest=1 ticks=308
+2 LOWER- 1 kept 2 2 branch1063_1063=9 branch1068_1068=5 branch1236_1236=5 branch1256_1256=1 branch984_984=26 combined=62 durationConverged=4 durationRound=35 isf=46 limits=15 projected=2 sameFactor=435 sameRequest=5 ticks=558
+2 LOWER+ 1 kept 3 4 branch1063_1063=9 branch1068_1063=1 branch1068_1068=4 branch1236_1236=5 branch1256_1256=1 branch984_984=28 combined=62 durationConverged=4 durationOnly=3 durationRound=34 isf=48 limits=13 projected=3 sameFactor=435 sameRequest=4 ticks=558
+2 LOWER- 1 lost 2 2 branch1063_1063=4 branch1068_1068=4 branch1236_1236=3 branch984_1068=1 branch984_984=12 combined=33 durationConverged=2 durationRound=16 isf=24 isfRound=1 limits=22 projected=2 sameFactor=226 sameRequest=4 ticks=306
+2 LOWER+ 1 lost 0 0 branch1063_1063=3 branch1068_1068=4 branch1236_1236=2 branch1256_1256=1 branch984_984=14 combined=32 durationConverged=3 durationRound=17 isf=24 isfRound=2 limits=22 sameFactor=226 sameRequest=4 ticks=306
+3 LOWER- 0 lost 1 1 branch1068_1068=1 branch1236_1236=1 branch984_984=13 combined=33 durationConverged=1 durationRound=13 isf=15 isfRound=2 limits=22 projected=1 sameFactor=235 ticks=307
+3 LOWER+ 0 lost 1 1 branch1068_1068=1 branch1236_1236=1 branch984_984=14 combined=33 durationRound=14 isf=16 isfRound=2 limits=21 projected=1 sameFactor=235 sameRequest=1 ticks=307
+3 LOWER- 0 kept 1 2 branch1063_1063=2 branch1068_1068=2 branch1236_1236=3 branch984_984=29 combined=45 durationConverged=2 durationOnly=1 durationRound=30 isf=36 isfRound=3 limits=22 projected=1 sameFactor=451 sameRequest=2 ticks=557
+3 LOWER+ 0 kept 0 1 branch1063_1063=3 branch1068_1068=2 branch1236_1236=3 branch984_984=32 combined=45 durationConverged=3 durationOnly=1 durationRound=34 isf=40 isfRound=1 limits=20 sameFactor=451 sameRequest=2 ticks=557
+3 LOWER- 1 kept 0 0 branch1063_1063=1 branch1068_1068=2 branch1236_1236=5 branch1256_1256=2 branch984_984=20 combined=34 durationConverged=9 durationRound=21 isf=30 limits=16 sameFactor=477 ticks=557
+3 LOWER+ 1 kept 0 0 branch1063_1063=1 branch1068_1068=2 branch1236_1236=4 branch1256_1256=2 branch984_984=20 combined=34 durationConverged=8 durationRound=21 isf=29 isfRound=1 limits=16 sameFactor=477 ticks=557
+3 LOWER- 1 lost 0 0 branch1063_1063=2 branch1068_1068=2 branch1236_1236=1 branch1256_1256=1 branch984_984=15 combined=46 durationConverged=2 durationRound=18 isf=21 isfRound=1 limits=15 sameFactor=224 sameRequest=1 ticks=307
+3 LOWER+ 1 lost 0 1 branch1063_1063=2 branch1068_1068=2 branch1236_1236=1 branch1256_1256=1 branch984_984=15 combined=46 durationConverged=2 durationOnly=1 durationRound=17 isf=21 isfRound=1 limits=15 sameFactor=224 sameRequest=1 ticks=307
+4 LOWER- 0 kept 0 2 branch1063_1063=4 branch1068_1068=5 branch1236_1236=1 branch1251_1251=1 branch1256_1256=2 branch984_984=23 combined=42 durationConverged=4 durationOnly=3 durationRound=25 isf=36 isfRound=4 limits=23 sameFactor=453 sameRequest=4 ticks=558
+4 LOWER+ 0 kept 0 1 branch1063_1063=4 branch1068_1068=5 branch1236_1236=2 branch1251_1251=1 branch1256_1256=3 branch984_984=23 combined=42 durationConverged=6 durationOnly=1 durationRound=27 isf=38 isfRound=2 limits=23 sameFactor=453 sameRequest=4 ticks=558
+4 LOWER- 0 lost 1 2 branch1063_1063=4 branch1068_1068=1 branch1236_1236=6 branch984_984=10 combined=37 durationConverged=5 durationOnly=2 durationRound=13 isf=21 limits=20 projected=1 sameFactor=228 ticks=306
+4 LOWER+ 0 lost 1 1 branch1063_1063=4 branch1068_1068=1 branch1236_1236=6 branch984_984=11 combined=37 durationConverged=4 durationRound=16 isf=22 limits=19 projected=2 sameFactor=228 ticks=306
+4 LOWER- 1 kept 1 1 branch1063_1063=1 branch1063_1068=1 branch1068_1068=1 branch1236_1236=3 branch1256_1256=2 branch984_984=18 combined=37 durationConverged=5 durationRound=20 isf=26 limits=24 projected=1 sameFactor=469 ticks=556
+4 LOWER+ 1 kept 0 0 branch1063_1063=2 branch1068_1068=1 branch1236_1236=2 branch1256_1256=2 branch984_984=18 combined=37 durationConverged=4 durationRound=21 isf=25 isfRound=1 limits=24 sameFactor=469 ticks=556
+4 LOWER- 1 lost 1 1 branch1063_1063=2 branch1068_1068=1 branch1236_1236=2 branch1251_1251=1 branch1256_1256=1 branch984_984=19 combined=42 durationConverged=3 durationRound=21 isf=26 isfRound=1 limits=22 projected=1 sameFactor=217 sameRequest=1 ticks=308
+4 LOWER+ 1 lost 0 1 branch1063_1063=2 branch1068_1068=1 branch1236_1236=2 branch1251_1251=1 branch1256_1256=2 branch984_984=19 combined=42 durationConverged=5 durationOnly=1 durationRound=20 isf=27 isfRound=1 limits=21 sameFactor=217 sameRequest=1 ticks=308
+5 LOWER- 0 kept 0 0 branch1063_1063=2 branch1068_1068=5 branch1236_1236=2 branch1256_1256=2 branch984_984=15 combined=39 durationConverged=4 durationRound=20 isf=26 isfRound=2 limits=20 sameFactor=470 sameRequest=2 ticks=557
+5 LOWER+ 0 kept 0 0 branch1063_1063=2 branch1068_1068=5 branch1236_1236=3 branch1256_1256=2 branch984_984=16 combined=39 durationConverged=5 durationRound=21 isf=28 limits=20 sameFactor=470 sameRequest=2 ticks=557
+5 LOWER- 0 lost 0 0 branch1063_1063=1 branch1068_1068=1 branch1236_1236=1 branch1251_1251=1 branch1256_1256=2 branch984_1068=1 branch984_984=9 combined=35 differentPath=1 durationConverged=5 durationRound=10 isf=16 isfRound=1 limits=27 sameFactor=228 ticks=307
+5 LOWER+ 0 lost 1 1 branch1063_1063=1 branch1068_1068=2 branch1236_1236=1 branch1251_1251=1 branch1256_1256=1 branch984_984=12 combined=33 durationConverged=3 durationRound=13 isf=18 isfRound=1 limits=27 projected=1 sameFactor=228 sameRequest=1 ticks=307
+5 LOWER- 1 kept 1 2 branch1063_1063=4 branch1068_1068=5 branch1236_1236=2 branch1251_1251=1 branch1256_1256=2 branch984_984=26 combined=42 durationConverged=5 durationOnly=1 durationRound=32 isf=40 isfRound=1 limits=29 projected=1 sameFactor=444 sameRequest=1 ticks=556
+5 LOWER+ 1 kept 2 3 branch1063_1063=4 branch1068_1068=5 branch1236_1236=2 branch1251_1236=1 branch1256_1256=3 branch984_984=27 combined=41 differentPath=1 durationConverged=3 durationOnly=1 durationRound=33 isf=42 limits=29 projected=2 sameFactor=444 sameRequest=2 ticks=556
+5 LOWER- 1 lost 1 2 branch1068_1068=1 branch1236_1236=3 branch1256_1256=1 branch984_984=18 combined=50 durationConverged=3 durationOnly=1 durationRound=17 isf=23 limits=20 projected=1 sameFactor=215 sameRequest=1 ticks=308
+5 LOWER+ 1 lost 0 1 branch1068_1068=1 branch1236_1236=3 branch1256_1256=1 branch984_984=18 combined=50 durationConverged=4 durationOnly=1 durationRound=17 isf=23 limits=20 sameFactor=215 sameRequest=1 ticks=308
+6 LOWER- 0 kept 0 1 branch1063_1063=4 branch1068_1068=4 branch1236_1236=1 branch1256_1256=2 branch984_984=23 combined=31 durationConverged=5 durationOnly=1 durationRound=27 isf=34 isfRound=1 limits=26 sameFactor=464 sameRequest=1 ticks=556
+6 LOWER+ 0 kept 0 0 branch1063_1063=4 branch1068_1068=3 branch1236_1236=1 branch1256_1256=2 branch984_984=23 combined=31 durationConverged=5 durationRound=27 isf=33 isfRound=2 limits=26 sameFactor=464 sameRequest=1 ticks=556
+6 LOWER- 0 lost 0 1 branch1063_1063=2 branch1068_1068=2 branch1236_1236=3 branch1256_1256=2 branch984_1063=1 branch984_984=17 combined=36 durationConverged=5 durationOnly=1 durationRound=20 isf=27 isfRound=2 limits=24 sameFactor=219 sameRequest=1 ticks=308
+6 LOWER+ 0 lost 1 1 branch1063_1063=2 branch1236_1236=3 branch1256_1256=2 branch984_984=18 combined=36 durationConverged=4 durationRound=20 isf=25 isfRound=4 limits=24 projected=1 sameFactor=219 ticks=308
+6 LOWER- 1 lost 0 0 branch1063_1063=3 branch1068_1068=2 branch1236_1236=1 branch1256_1256=2 branch984_984=13 combined=35 durationConverged=3 durationLimit=1 durationRound=15 isf=21 isfRound=1 limits=22 sameFactor=228 sameRequest=2 ticks=307
+6 LOWER+ 1 lost 0 1 branch1063_1063=3 branch1068_1068=2 branch1236_1236=1 branch1256_1256=3 branch984_984=13 combined=35 durationConverged=4 durationOnly=1 durationRound=15 isf=22 limits=22 sameFactor=228 sameRequest=2 ticks=307
+6 LOWER- 1 kept 1 2 branch1063_1063=2 branch1068_1068=2 branch1236_1236=2 branch1256_1256=1 branch984_984=17 combined=43 durationConverged=2 durationOnly=1 durationRound=18 isf=24 isfRound=4 limits=26 projected=1 sameFactor=460 sameRequest=2 ticks=557
+6 LOWER+ 1 kept 1 1 branch1063_1063=2 branch1068_1068=4 branch1236_1236=2 branch1256_1256=1 branch984_984=17 combined=43 durationConverged=4 durationRound=19 isf=26 isfRound=2 limits=26 projected=1 sameFactor=460 sameRequest=2 ticks=557
+7 LOWER- 0 kept 1 1 branch1063_1063=3 branch1068_1068=6 branch1236_1236=1 branch1256_1256=1 branch984_984=25 combined=35 durationConverged=1 durationRound=29 isf=36 isfRound=2 limits=37 projected=1 sameFactor=446 sameRequest=5 ticks=556
+7 LOWER+ 0 kept 1 1 branch1063_1063=3 branch1068_1068=4 branch1236_1236=2 branch1256_1256=1 branch984_984=26 combined=34 durationConverged=3 durationRound=30 isf=36 isfRound=3 limits=37 projected=1 sameFactor=446 sameRequest=2 ticks=556
+7 LOWER- 0 lost 1 1 branch1236_1236=2 branch984_984=16 combined=42 durationConverged=1 durationRound=16 isf=18 limits=29 projected=1 sameFactor=219 ticks=308
+7 LOWER+ 0 lost 1 1 branch1236_1236=2 branch984_984=17 combined=41 durationConverged=1 durationRound=17 isf=19 limits=29 projected=1 sameFactor=219 ticks=308
+7 LOWER- 1 kept 0 0 branch1063_1063=3 branch1068_1068=2 branch1236_1236=4 branch1251_1251=1 branch1256_1256=1 branch984_984=18 combined=27 durationConverged=5 durationRound=23 isf=29 limits=27 sameFactor=475 sameRequest=1 ticks=558
+7 LOWER+ 1 kept 1 1 branch1063_1063=3 branch1068_1068=1 branch1236_1236=4 branch1251_1251=1 branch1256_1256=1 branch984_984=19 combined=26 durationConverged=4 durationRound=23 isf=29 isfRound=1 limits=27 projected=1 sameFactor=475 sameRequest=1 ticks=558
+7 LOWER- 1 lost 0 0 branch1063_1063=1 branch1068_1068=2 branch984_984=12 combined=33 durationRound=14 isf=15 limits=20 sameFactor=238 sameRequest=1 ticks=306
+7 LOWER+ 1 lost 0 0 branch1063_1063=1 branch1068_1068=2 branch984_984=13 combined=32 durationRound=15 isf=16 limits=20 sameFactor=238 sameRequest=1 ticks=306
+8 LOWER- 0 lost 0 0 branch1063_1063=1 branch1236_1236=1 branch1256_1256=1 branch984_984=13 combined=47 durationConverged=2 durationRound=14 isf=16 isfRound=2 limits=23 sameFactor=219 ticks=307
+8 LOWER+ 0 lost 0 0 branch1236_1236=1 branch1256_1256=1 branch984_984=14 combined=47 durationConverged=2 durationRound=14 isf=16 isfRound=2 limits=23 sameFactor=219 ticks=307
+8 LOWER- 0 kept 1 1 branch1068_1068=2 branch1236_1236=3 branch1256_1256=3 branch984_984=13 combined=49 durationConverged=5 durationRound=13 isf=21 isfRound=3 limits=39 projected=1 sameFactor=445 sameRequest=2 ticks=557
+8 LOWER+ 0 kept 0 0 branch1068_1068=3 branch1236_1236=5 branch1256_1256=3 branch984_984=14 combined=48 durationConverged=8 durationRound=15 isf=25 isfRound=2 limits=37 sameFactor=445 sameRequest=2 ticks=557
+8 LOWER- 1 kept 2 2 branch1068_1068=2 branch1236_1236=3 branch1256_1256=1 branch984_984=9 combined=34 durationConverged=2 durationRound=10 isf=15 limits=38 projected=2 sameFactor=470 sameRequest=1 ticks=557
+8 LOWER+ 1 kept 1 2 branch1068_1068=2 branch1236_1236=3 branch984_984=10 combined=33 durationConverged=2 durationOnly=1 durationRound=10 isf=15 isfRound=1 limits=38 projected=1 sameFactor=470 sameRequest=1 ticks=557
+8 LOWER- 1 lost 0 0 branch1063_1063=2 branch1068_1068=1 branch1236_1236=3 branch1251_1251=1 branch1256_1256=3 branch984_984=11 combined=38 durationConverged=7 durationRound=13 isf=21 limits=25 sameFactor=223 sameRequest=1 ticks=307
+8 LOWER+ 1 lost 0 1 branch1063_1063=2 branch1068_1068=1 branch1236_1236=3 branch1251_1251=1 branch1256_1256=3 branch984_984=11 combined=38 durationConverged=7 durationOnly=1 durationRound=12 isf=21 limits=25 sameFactor=223 sameRequest=1 ticks=307
+9 LOWER- 0 kept 0 1 branch1063_1063=3 branch1068_1068=1 branch1236_1236=1 branch984_984=14 combined=45 durationConverged=2 durationOnly=1 durationRound=16 isf=19 isfRound=2 limits=31 sameFactor=461 ticks=558
+9 LOWER+ 0 kept 0 0 branch1063_1063=3 branch1068_1068=1 branch1236_1236=1 branch984_984=16 combined=45 durationConverged=2 durationRound=19 isf=21 isfRound=1 limits=30 sameFactor=461 ticks=558
+9 LOWER- 0 lost 0 1 branch1063_1063=1 branch1236_1236=1 branch1251_1251=1 branch984_984=14 combined=45 durationConverged=2 durationOnly=1 durationRound=14 isf=17 limits=26 sameFactor=218 ticks=306
+9 LOWER+ 0 lost 0 1 branch1063_1063=1 branch1236_1236=1 branch1251_1251=1 branch984_984=14 combined=45 durationConverged=2 durationOnly=1 durationRound=14 isf=17 limits=26 sameFactor=218 ticks=306
+9 LOWER- 1 kept 0 0 branch1068_1068=1 branch1236_1236=1 branch984_984=11 combined=38 durationConverged=1 durationRound=11 isf=13 isfRound=1 limits=43 sameFactor=461 sameRequest=1 ticks=556
+9 LOWER+ 1 kept 0 0 branch1068_1068=1 branch1236_1236=1 branch984_984=11 combined=38 durationConverged=1 durationRound=11 isf=13 isfRound=1 limits=43 sameFactor=461 sameRequest=1 ticks=556
+9 LOWER- 1 lost 0 1 branch1063_1063=1 branch1068_1068=2 branch1236_1236=3 branch1256_1256=2 branch984_984=12 combined=39 durationConverged=5 durationOnly=1 durationRound=12 isf=20 limits=26 sameFactor=223 sameRequest=2 ticks=308
+9 LOWER+ 1 lost 2 2 branch1063_1063=1 branch1068_1068=2 branch1236_1236=3 branch1256_1256=2 branch984_984=12 combined=39 durationConverged=4 durationRound=13 isf=20 limits=26 projected=2 sameFactor=223 sameRequest=1 ticks=308
+10 LOWER- 0 kept 2 2 branch1068_1068=2 branch1236_1236=2 branch1256_1256=2 branch984_984=8 combined=33 durationConverged=3 durationRound=8 isf=14 isfRound=1 limits=36 projected=2 sameFactor=473 sameRequest=1 ticks=557
+10 LOWER+ 0 kept 0 0 branch1068_1068=2 branch1236_1236=2 branch1256_1256=2 branch984_984=8 combined=33 durationConverged=4 durationRound=8 isf=14 isfRound=1 limits=36 sameFactor=473 sameRequest=2 ticks=557
+10 LOWER- 0 lost 0 0 branch1063_1063=1 branch1236_1236=4 branch1256_1256=3 branch984_984=11 combined=42 durationConverged=7 durationRound=12 isf=19 limits=23 sameFactor=223 ticks=307
+10 LOWER+ 0 lost 0 0 branch1063_1063=1 branch1236_1236=4 branch1256_1256=3 branch984_984=11 combined=42 durationConverged=7 durationRound=12 isf=19 limits=23 sameFactor=223 ticks=307
+10 LOWER- 1 kept 0 1 branch1063_1063=1 branch1068_1068=2 branch1256_1256=3 branch984_984=20 combined=37 durationConverged=2 durationOnly=1 durationRound=20 isf=26 limits=37 sameFactor=456 sameRequest=3 ticks=556
+10 LOWER+ 1 kept 0 0 branch1063_1063=1 branch1068_1068=2 branch1256_1256=3 branch984_984=20 combined=37 durationConverged=2 durationRound=21 isf=26 limits=37 sameFactor=456 sameRequest=3 ticks=556
+10 LOWER- 1 lost 0 0 branch1063_1063=1 branch1068_1068=3 branch1236_1236=1 branch1251_1251=1 branch984_984=10 combined=37 durationConverged=2 durationRound=11 isf=16 limits=32 sameFactor=223 sameRequest=3 ticks=308
+10 LOWER+ 1 lost 0 0 branch1063_1063=1 branch1068_1068=3 branch1236_1236=1 branch1251_1251=1 branch984_984=10 combined=37 durationConverged=2 durationRound=11 isf=16 limits=32 sameFactor=223 sameRequest=3 ticks=308
+11 LOWER- 0 kept 0 1 branch1063_1063=1 branch1068_1068=2 branch1236_1236=3 branch1256_1256=1 branch984_984=9 combined=30 durationConverged=4 durationOnly=1 durationRound=9 isf=16 isfRound=1 limits=44 sameFactor=465 sameRequest=2 ticks=556
+11 LOWER+ 0 kept 1 1 branch1063_1063=1 branch1068_1068=3 branch1236_1068=1 branch1236_1236=1 branch1256_1256=2 branch984_984=9 combined=30 durationConverged=3 durationRound=11 isf=17 isfRound=1 limits=43 projected=1 sameFactor=465 sameRequest=2 ticks=556
+11 LOWER- 0 lost 1 1 branch1063_1063=3 branch1068_1068=1 branch1236_1236=4 branch1256_1256=2 branch984_984=11 combined=32 durationConverged=4 durationRound=15 isf=21 isfRound=1 limits=28 projected=1 sameFactor=226 sameRequest=1 ticks=308
+11 LOWER+ 0 lost 1 1 branch1063_1063=3 branch1068_1068=1 branch1236_1236=4 branch1256_1256=2 branch984_984=12 combined=32 durationConverged=4 durationOnly=1 durationRound=15 isf=22 isfRound=1 limits=27 projected=1 sameFactor=226 sameRequest=1 ticks=308
+11 LOWER- 1 lost 0 0 branch1063_1063=1 branch984_984=11 combined=33 durationRound=12 isf=12 isfRound=1 limits=34 sameFactor=227 ticks=307
+11 LOWER+ 1 lost 0 0 branch1063_1063=1 branch984_984=12 combined=33 durationRound=13 isf=13 limits=34 sameFactor=227 ticks=307
+11 LOWER- 1 kept 0 0 branch1068_1068=1 branch1236_1236=1 branch1256_1256=1 branch984_984=11 combined=47 durationConverged=2 durationRound=11 isf=14 limits=45 sameFactor=451 sameRequest=1 ticks=557
+11 LOWER+ 1 kept 0 1 branch1068_1068=1 branch1236_1236=1 branch1256_1256=1 branch984_984=12 combined=47 durationConverged=2 durationOnly=1 durationRound=11 isf=15 limits=44 sameFactor=451 sameRequest=1 ticks=557
+12 LOWER- 0 kept 0 0 branch1063_1063=2 branch1068_1068=2 branch1256_1256=1 branch984_984=10 combined=42 durationConverged=1 durationRound=12 isf=15 isfRound=1 limits=44 sameFactor=454 sameRequest=2 ticks=556
+12 LOWER+ 0 kept 1 1 branch1063_1063=2 branch1068_1068=2 branch1256_1256=1 branch984_984=10 combined=42 durationConverged=1 durationRound=12 isf=15 isfRound=2 limits=43 projected=1 sameFactor=454 sameRequest=1 ticks=556
+12 LOWER- 0 lost 0 1 branch1063_1063=1 branch1068_1068=1 branch1236_1236=1 branch1256_1256=1 branch984_984=9 combined=39 durationConverged=3 durationOnly=1 durationRound=9 isf=13 limits=31 sameFactor=225 ticks=308
+12 LOWER+ 0 lost 0 0 branch1063_1063=1 branch1068_1068=1 branch984_984=11 combined=38 durationConverged=1 durationRound=12 isf=13 isfRound=2 limits=30 sameFactor=225 ticks=308
+12 LOWER- 1 kept 0 1 branch1063_1063=2 branch1236_1236=2 branch984_984=7 combined=37 durationConverged=2 durationOnly=1 durationRound=8 isf=11 limits=44 sameFactor=466 ticks=558
+12 LOWER+ 1 kept 1 1 branch1063_1063=2 branch1236_1236=2 branch984_984=8 combined=37 durationConverged=1 durationRound=10 isf=12 limits=43 projected=1 sameFactor=466 ticks=558
+12 LOWER- 1 lost 0 0 branch1063_1063=2 branch1068_1068=1 branch1236_1236=1 branch984_984=5 combined=41 durationConverged=1 durationRound=7 isf=9 limits=36 sameFactor=220 sameRequest=1 ticks=306
+12 LOWER+ 1 lost 1 1 branch1063_1063=2 branch1068_1068=1 branch1236_1236=1 branch984_984=5 combined=41 durationConverged=1 durationRound=7 isf=9 limits=36 projected=1 sameFactor=220 ticks=306
+13 LOWER- 0 lost 0 0 branch1063_1063=2 branch1256_1256=1 branch984_984=8 combined=37 durationConverged=1 durationRound=10 isf=11 isfRound=1 limits=31 sameFactor=227 ticks=307
+13 LOWER+ 0 lost 0 0 branch1063_1063=2 branch1068_1068=1 branch1256_1256=1 branch984_984=8 combined=37 durationConverged=1 durationRound=10 isf=12 limits=31 sameFactor=227 sameRequest=1 ticks=307
+13 LOWER- 0 kept 0 0 branch1068_1068=1 branch1236_1236=1 branch1256_1256=1 branch984_984=8 combined=34 durationConverged=2 durationRound=9 isf=11 isfRound=1 limits=50 sameFactor=461 ticks=557
+13 LOWER+ 0 kept 0 0 branch1068_1068=1 branch1236_1236=1 branch1256_1256=1 branch984_984=8 combined=34 durationConverged=2 durationRound=9 isf=11 isfRound=1 limits=50 sameFactor=461 ticks=557
+13 LOWER- 1 kept 0 0 branch1068_1068=1 branch984_984=9 combined=39 durationRound=9 isf=10 limits=45 sameFactor=463 sameRequest=1 ticks=557
+13 LOWER+ 1 kept 0 0 branch1068_1068=1 branch984_984=9 combined=39 durationRound=9 isf=10 limits=45 sameFactor=463 sameRequest=1 ticks=557
+13 LOWER- 1 lost 0 0 branch1063_1063=1 branch1068_1068=1 branch1256_1256=1 branch984_984=7 combined=37 durationConverged=1 durationRound=8 isf=10 isfRound=1 limits=40 sameFactor=219 sameRequest=1 ticks=307
+13 LOWER+ 1 lost 0 1 branch1063_1063=1 branch1068_1068=1 branch1256_1256=1 branch984_984=8 combined=37 durationConverged=1 durationOnly=1 durationRound=8 isf=11 limits=40 sameFactor=219 sameRequest=1 ticks=307
+14 LOWER- 0 kept 0 0 branch1256_1256=1 branch984_984=7 combined=43 durationConverged=1 durationRound=7 isf=8 limits=51 sameFactor=456 ticks=558
+14 LOWER+ 0 kept 0 0 branch1256_1256=1 branch984_984=7 combined=42 durationConverged=1 durationRound=7 isf=8 isfRound=1 limits=51 sameFactor=456 ticks=558
+14 LOWER- 0 lost 0 0 branch1063_1063=2 branch1256_1256=2 branch984_984=5 combined=37 durationConverged=2 durationRound=7 isf=9 limits=40 sameFactor=220 ticks=306
+14 LOWER+ 0 lost 0 0 branch1063_1063=2 branch1256_1256=1 branch984_984=5 combined=37 durationConverged=1 durationRound=7 isf=8 isfRound=1 limits=40 sameFactor=220 ticks=306
+14 LOWER- 1 kept 0 0 branch1063_1063=2 branch1068_1068=1 branch984_984=4 combined=46 durationRound=7 isf=7 limits=42 sameFactor=461 ticks=556
+14 LOWER+ 1 kept 0 0 branch1063_1063=2 branch1068_1068=1 branch984_984=4 combined=46 durationRound=7 isf=7 limits=42 sameFactor=461 ticks=556
+14 LOWER- 1 lost 0 0 branch1256_1256=1 branch984_984=7 combined=35 durationConverged=1 durationRound=7 isf=8 limits=42 sameFactor=223 ticks=308
+14 LOWER+ 1 lost 0 1 branch1256_1256=1 branch984_984=7 combined=35 durationConverged=1 durationOnly=1 durationRound=6 isf=8 limits=42 sameFactor=223 ticks=308
+15 LOWER- 0 kept 0 0 branch1236_1236=2 branch1251_1251=1 branch1256_1256=1 branch984_984=7 combined=45 durationConverged=4 durationRound=7 isf=11 isfRound=1 limits=48 sameFactor=452 ticks=557
+15 LOWER+ 0 kept 0 0 branch1063_1063=1 branch1236_1236=2 branch1251_1251=1 branch1256_1256=1 branch984_984=7 combined=45 durationConverged=4 durationRound=8 isf=12 limits=48 sameFactor=452 ticks=557
+15 LOWER- 0 lost 0 0 branch1063_1063=3 branch1068_1068=1 branch1251_1251=1 branch984_984=2 combined=46 durationConverged=1 durationRound=6 isf=7 limits=37 sameFactor=217 ticks=307
+15 LOWER+ 0 lost 0 0 branch1063_1063=3 branch1068_1068=1 branch1251_1251=1 branch984_984=2 combined=46 durationConverged=1 durationRound=6 isf=7 limits=37 sameFactor=217 ticks=307
+15 LOWER- 1 kept 0 0 branch1063_1063=1 branch1068_1068=1 branch1236_1236=2 branch984_984=3 combined=39 durationConverged=2 durationRound=4 isf=7 isfRound=1 limits=47 sameFactor=462 sameRequest=1 ticks=556
+15 LOWER+ 1 kept 0 0 branch1063_1063=1 branch1068_1068=1 branch1236_1236=2 branch984_984=3 combined=39 durationConverged=2 durationRound=4 isf=7 isfRound=1 limits=47 sameFactor=462 sameRequest=1 ticks=556
+15 LOWER- 1 lost 0 0 branch984_984=6 combined=31 durationRound=6 isf=6 limits=33 sameFactor=238 ticks=308
+15 LOWER+ 1 lost 0 0 branch984_984=6 combined=31 durationRound=6 isf=6 limits=33 sameFactor=238 ticks=308
+16 LOWER- 0 kept 0 1 branch1068_1068=2 branch1236_1236=2 branch984_984=7 combined=45 durationConverged=3 durationOnly=1 durationRound=7 isf=11 limits=47 sameFactor=453 ticks=556
+16 LOWER+ 0 kept 0 0 branch1068_1068=1 branch1236_1236=2 branch984_984=7 combined=45 durationConverged=2 durationRound=8 isf=10 isfRound=1 limits=47 sameFactor=453 ticks=556
+16 LOWER- 0 lost 0 0 branch1068_1068=1 branch984_984=8 combined=42 durationRound=8 isf=9 limits=34 sameFactor=223 sameRequest=1 ticks=308
+16 LOWER+ 0 lost 0 0 branch984_984=6 combined=42 durationRound=6 isf=6 isfRound=3 limits=34 sameFactor=223 ticks=308
+16 LOWER- 1 lost 0 0 branch1063_1063=1 branch1256_1256=1 branch984_984=2 combined=28 durationConverged=1 durationRound=3 isf=4 isfRound=1 limits=32 sameFactor=242 ticks=307
+16 LOWER+ 1 lost 0 0 branch1063_1063=1 branch1256_1256=2 branch984_984=2 combined=28 durationConverged=2 durationRound=3 isf=5 limits=32 sameFactor=242 ticks=307
+16 LOWER- 1 kept 0 0 branch1068_1068=4 branch1236_1236=2 branch984_984=2 combined=41 durationConverged=2 durationRound=4 isf=8 limits=50 sameFactor=458 sameRequest=2 ticks=557
+16 LOWER+ 1 kept 0 0 branch1068_1068=4 branch1236_1236=2 branch984_984=4 combined=39 durationConverged=2 durationRound=6 isf=10 limits=50 sameFactor=458 sameRequest=2 ticks=557
+17 LOWER- 0 kept 0 0 branch1063_1063=1 branch1068_1068=3 branch984_984=5 combined=42 durationRound=7 isf=9 limits=42 sameFactor=463 sameRequest=2 ticks=556
+17 LOWER+ 0 kept 1 1 branch1063_1063=1 branch1068_1068=3 branch984_984=5 combined=42 durationRound=7 isf=9 limits=42 projected=1 sameFactor=463 sameRequest=1 ticks=556
+17 LOWER- 0 lost 0 0 branch984_984=7 combined=41 durationRound=7 isf=7 limits=35 sameFactor=225 ticks=308
+17 LOWER+ 0 lost 0 0 branch984_984=7 combined=41 durationRound=7 isf=7 limits=35 sameFactor=225 ticks=308
+17 LOWER- 1 kept 0 0 branch1063_1063=1 branch1236_1236=3 branch984_984=5 combined=48 durationConverged=3 durationRound=6 isf=9 limits=51 sameFactor=450 ticks=558
+17 LOWER+ 1 kept 0 0 branch1063_1063=1 branch1236_1236=3 branch984_984=5 combined=48 durationConverged=3 durationRound=6 isf=9 limits=51 sameFactor=450 ticks=558
+17 LOWER- 1 lost 0 0 branch1251_1251=1 branch1256_1256=1 branch984_984=1 combined=32 durationConverged=2 durationRound=1 isf=3 limits=35 sameFactor=236 ticks=306
+17 LOWER+ 1 lost 0 0 branch1256_1256=1 branch984_984=1 combined=32 durationConverged=1 durationRound=1 isf=2 isfRound=1 limits=35 sameFactor=236 ticks=306
+18 LOWER- 0 lost 0 0 branch984_984=6 combined=34 durationRound=6 isf=6 limits=37 sameFactor=230 ticks=307
+18 LOWER+ 0 lost 0 1 branch984_984=7 combined=34 durationOnly=1 durationRound=6 isf=7 limits=36 sameFactor=230 ticks=307
+18 LOWER- 0 kept 0 0 branch1063_1063=1 branch984_984=2 combined=47 durationRound=3 isf=3 isfRound=2 limits=39 sameFactor=466 ticks=557
+18 LOWER+ 0 kept 0 0 branch1063_1063=1 branch984_984=2 combined=47 durationRound=3 isf=3 isfRound=2 limits=39 sameFactor=466 ticks=557
+18 LOWER- 1 kept 0 0 branch1068_1068=1 branch984_984=3 combined=39 durationRound=3 isf=4 limits=54 sameFactor=460 sameRequest=1 ticks=557
+18 LOWER+ 1 kept 0 0 branch1068_1068=1 branch984_984=3 combined=39 durationRound=3 isf=4 limits=54 sameFactor=460 sameRequest=1 ticks=557
+18 LOWER- 1 lost 0 0 branch984_984=4 combined=41 durationRound=4 isf=4 limits=34 sameFactor=228 ticks=307
+18 LOWER+ 1 lost 0 0 branch984_984=5 combined=40 durationRound=5 isf=5 limits=34 sameFactor=228 ticks=307
+19 LOWER- 0 kept 0 0 branch1236_1236=1 branch1256_1256=1 branch984_984=3 combined=46 durationConverged=2 durationRound=3 isf=5 limits=55 sameFactor=452 ticks=558
+19 LOWER+ 0 kept 0 0 branch1236_1236=1 branch1256_1256=1 branch984_984=3 combined=46 durationConverged=2 durationRound=3 isf=5 limits=55 sameFactor=452 ticks=558
+19 LOWER- 0 lost 0 0 branch1063_1063=2 branch1068_1068=1 branch1256_1256=2 branch984_984=5 combined=30 durationConverged=2 durationRound=7 isf=10 limits=31 sameFactor=235 sameRequest=1 ticks=306
+19 LOWER+ 0 lost 0 0 branch1063_1063=2 branch1068_1068=1 branch1256_1256=1 branch984_984=5 combined=30 durationConverged=1 durationRound=7 isf=9 isfRound=1 limits=31 sameFactor=235 sameRequest=1 ticks=306
+19 LOWER- 1 kept 0 0 branch1063_1063=1 branch1068_1068=1 branch1256_1256=1 branch984_984=2 combined=38 durationConverged=1 durationRound=3 isf=5 limits=42 sameFactor=471 sameRequest=1 ticks=556
+19 LOWER+ 1 kept 0 0 branch1063_1063=1 branch1068_1068=1 branch1256_1256=1 branch984_984=2 combined=38 durationConverged=1 durationRound=3 isf=5 limits=42 sameFactor=471 sameRequest=1 ticks=556
+19 LOWER- 1 lost 0 0 branch984_984=3 combined=39 durationRound=3 isf=3 isfRound=1 limits=38 sameFactor=227 ticks=308
+19 LOWER+ 1 lost 0 0 branch1251_1251=1 branch984_984=5 combined=38 durationConverged=1 durationRound=5 isf=6 limits=37 sameFactor=227 ticks=308

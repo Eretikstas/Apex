@@ -69,7 +69,8 @@ def parse(text, series=range(12)):
 def identify(records, *, local=True):
     # The caller supplies one fixed synthetic profile and four disjoint batches.
     # No truth label or ordering by outcome enters the inference.
-    if tuple(sorted(records)) not in GROUPS:
+    # Two additional predeclared groups are scored only by the LOWER study.
+    if tuple(sorted(records)) not in GROUPS + ((12, 13, 14, 15), (16, 17, 18, 19)):
         return "hold", "incomplete"
     sides = [set(OPTIONS), set(OPTIONS)]
     support = [0, 0]

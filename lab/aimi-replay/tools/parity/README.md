@@ -89,3 +89,47 @@ The strict scorer additionally requires each series to identify that same single
 label when its two blocks are combined. For a stress test, a second parameter is
 introduced in exactly one series. The pooled comparator omits only this last
 local check. Its false selections are counted separately.
+
+## LOWER signal loss audit
+
+Use the same pinned snapshots and environment. The generator inserts diagnostic
+assignments into the temporary application copy. It reuses the single-log
+profile, inputs, filters and missing-record masks. It checks every application
+result against the isolated replay (sensitivity and projection within 1e-8,
+rate, duration and units exactly). A mismatch terminates the fixture.
+
+```sh
+python3 -B tools/parity/lower_build.py "$APP" > "$work/Lower.kt"
+kotlinc "$work/Lower.kt" -include-runtime -d "$work/lower.jar"
+java -Duser.timezone=UTC -Xmx1g -jar "$work/lower.jar" > "$work/lower.txt"
+python3 -B tools/parity/lower_review.py results
+cmp "$work/lower.txt" results/lower-689aa356.txt
+python3 -B -m unittest discover -s tools
+```
+
+Fields are series, LOWER label, half, retained or omitted observations, distinct
+streams changing the five-minute projection, distinct streams changing the
+projection or raw duration/rate, then sparse counters. Never sum stream counts
+across kept and lost rows: they can overlap. Branch codes are the two return
+line numbers in the pinned app engine, only for ticks with changed sensitivity.
+Each tick enters one category in the order specified in lower.kt. If several
+internal quantities differ, the first matching diagnostic takes precedence.
+durationOnly denotes a duration difference invisible in the projection.
+No influence on any other scorer. See [report](../../results/lower-689aa356.md).
+
+Rebuild the two additional candidate files with the unmodified range collector
+on series 12–19. The archived results allow running the Python checks without
+Kotlin. Both candidate files are required for lower_review.py.
+
+```sh
+python3 -B tools/parity/lower_holdout.py "$APP" > "$work/Holdout.kt"
+kotlinc "$work/Holdout.kt" -include-runtime -d "$work/holdout.jar"
+java -Duser.timezone=UTC -Xmx1g -jar "$work/holdout.jar" > "$work/holdout.txt"
+cat results/ranges-{3,4}-689aa356.txt | cmp - "$work/holdout.txt"
+```
+
+The retrospective comparison changes only the diagnostic support counts for
+known LOWER cases. It uses the same candidate sets and rejection rules as the
+range experiment with sensitivity and missing records. The control bound
+stress-tests all existing vetoes with support assumed everywhere. No control
+duration measurement is inferred. This is not a new therapy policy.
