@@ -28,7 +28,15 @@ import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.core.interfaces.aps.APS
 import app.aaps.core.interfaces.aps.APSResult
+import app.aaps.core.interfaces.aps.AutoIsfFactors
+import app.aaps.core.interfaces.aps.OapsProfileAutoIsf
+import app.aaps.core.interfaces.aps.RT
+import app.aaps.core.interfaces.overview.IsfStep
+import app.aaps.core.interfaces.overview.SensitivityOverview
+import app.aaps.core.interfaces.overview.SensitivityOverviewData
+import app.aaps.core.keys.DoubleNonKey
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.aps.LoopNote
 import app.aaps.core.interfaces.aps.LoopNotes
@@ -43,6 +51,7 @@ import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.StringKey
+import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.ui.compose.LocalMetroViewModelFactory
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
@@ -144,6 +153,7 @@ class RingScreenshotTest {
     private fun shoot(name: String, dark: Boolean, phone: Boolean = false, clock: Boolean = false) {
         whenever(screen.preferences.observe(BooleanKey.OverviewRingClock)).thenReturn(MutableStateFlow(clock))
         whenever(screen.preferences.get(BooleanNonKey.OverviewRingClockGraphDone)).thenReturn(true)
+        if (clock) wheat()
         whenever(screen.preferences.observe(StringKey.GeneralDarkMode)).thenReturn(MutableStateFlow(if (dark) "dark" else "light"))
         // The ring look follows the AAPS scheme in the pictures (day = light, night = dark).
         whenever(screen.preferences.observe(StringKey.OverviewRingTheme)).thenReturn(MutableStateFlow("app"))
@@ -229,6 +239,26 @@ class RingScreenshotTest {
             GV(timestamp = NOW - k * 300_000L, value = v, raw = v, noise = null, trendArrow = TrendArrow.NONE, sourceSensor = SourceSensor.UNKNOWN)
         }
         runBlocking { whenever(viewModels.persistenceLayer.getBgReadingsDataFromTimeToTime(any(), any(), any())).thenReturn(day) }
+    }
+
+    /** The sensitivity row with the wheat badge: AutoISF runs, the learner's CR 10.0 -> 9.5 is live. */
+    private fun wheat() {
+        viewModels.sensitivityOverview = object : SensitivityOverview {
+            override suspend fun build() = SensitivityOverviewData(asText = "100%", isfFrom = "7,2", isfTo = "6,7", isfStep = IsfStep.DOWN, hasData = true)
+        }
+        whenever(screen.config.APS).thenReturn(true)
+        val aps: APS = mock()
+        whenever(aps.algorithm).thenReturn(APSResult.Algorithm.AUTO_ISF)
+        whenever(viewModels.activePlugin.activeAPS).thenReturn(aps)
+        val request = viewModels.loop.lastRun!!.request!!
+        whenever(request.rawData()).thenReturn(RT(runningDynamicIsf = false, autoIsf = AutoIsfFactors(acceIsf = 1.0, bgIsf = 1.08, ppIsf = 1.0, duraIsf = 1.0, finalIsf = 1.08)))
+        val profile: OapsProfileAutoIsf = mock()
+        whenever(profile.carb_ratio).thenReturn(9.5)
+        whenever(profile.autoISF_version).thenReturn("3.2.1")
+        whenever(request.oapsProfileAutoIsf).thenReturn(profile)
+        whenever(screen.preferences.get(BooleanKey.ApsAutoIsfDynamicCr)).thenReturn(true)
+        whenever(screen.preferences.get(DoubleNonKey.DynamicCrMultiplier)).thenReturn(0.95)
+        whenever(screen.preferences.get(StringNonKey.OverviewAutoIsfChipPinned)).thenReturn("")
     }
 
     /** The loop's last answer: a small SMB on a rise, AutoISF reason text as the loop writes it. */

@@ -99,7 +99,8 @@ internal class OverviewViewModelFixture(private val screen: AapsScreenFixture) {
     val constraintChecker: ConstraintsChecker = mock()
     // A fake, not a mock: the chip collects this on every screen, and an unstubbed mock hands
     // back null for the data class
-    val sensitivityOverview: SensitivityOverview = object : SensitivityOverview {
+    // var: a test can give the chip real looking values before the view model is first used.
+    var sensitivityOverview: SensitivityOverview = object : SensitivityOverview {
         override suspend fun build() = SensitivityOverviewData()
     }
     val graphConfigRepository: GraphConfigRepository = mock()
