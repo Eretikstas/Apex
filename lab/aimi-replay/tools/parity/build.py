@@ -93,7 +93,7 @@ def filter_code(a):
     yield part(src, "private const val DENSE_CADENCE_MAX_MINUTES")
 
 
-def generate(app, single_log=False):
+def generate(app, single_log=False, ranges=False):
     a = pinned(app, APP)
     lab = pinned(LAB, REPLAY)
     replay = lab["HistoryReplayTest"]
@@ -142,11 +142,17 @@ def generate(app, single_log=False):
     yield part(plugin, "        val dura05: Double", "    fun loop_smb(")
     yield "}"
     bench = (HERE / "experiment.kt").read_text()
-    if single_log:
+    if single_log or ranges:
         yield part(bench, "private data class Observation", "private class Evidence")
         yield part(bench, "private val arms", "private val modes")
         yield part(bench, "private val appEngine", "private fun series(")
-        yield (HERE / "single_log.kt").read_text()
+        log = (HERE / "single_log.kt").read_text()
+        if ranges:
+            yield (HERE / "ranges.kt").read_text()
+            yield part(log, "private fun trace(", "fun run()").replace(
+                "private fun singleLog(s: Int)", "private fun rangeLog(s: Int)")
+        else:
+            yield log
     else:
         yield bench
     yield "}\nfun main() = Experiment().run()"
@@ -155,6 +161,8 @@ def generate(app, single_log=False):
 if __name__ == "__main__":
     cli = ArgumentParser(description=__doc__)
     cli.add_argument("app", type=Path)
-    cli.add_argument("--single-log", action="store_true")
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--single-log", action="store_true")
+    mode.add_argument("--ranges", action="store_true")
     args = cli.parse_args()
-    print("\n".join(generate(args.app, args.single_log)))
+    print("\n".join(generate(args.app, args.single_log, args.ranges)))

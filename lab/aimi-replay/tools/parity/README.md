@@ -56,3 +56,36 @@ reference sensitivity. Modes gap and both skip missing records and censor each
 affected stream after its simulated sensor interruption. The checker verifies
 completeness and monotonicity of the candidate count under evidence removal.
 See [results](../../results/single-log-689aa356.md) for limitations.
+
+## LOWER and HIGHER evidence across fixed batches
+
+With the same pinned snapshots and environment:
+
+```sh
+python3 -B tools/parity/build.py "$APP" --ranges > "$work/Ranges.kt"
+kotlinc "$work/Ranges.kt" -include-runtime -d "$work/ranges.jar"
+java -Duser.timezone=UTC -Xmx1g -jar "$work/ranges.jar" > "$work/ranges.txt"
+python3 -B tools/parity/range_review.py "$work/ranges.txt"
+cat results/ranges-{0,1,2}-689aa356.txt | cmp - "$work/ranges.txt"
+python3 -B -m unittest discover -s tools
+```
+
+The mode reuses the single-log generator with a separate collector. Series 0–3
+replicate the previous inputs. Series 4–7 and 8–11 extend the same synthetic
+family without selecting records by response. Files are in that order. Each
+line stores series, mode, scenario and two 12-stream blocks. The colon-separated
+block fields are retained observations, streams with a visible response,
+changed sensitivity ticks, changed command ticks, and compatible alternatives
+(comma-separated, dot for none). Sensitivity counters are diagnostic only.
+Only the supplied mode's candidate set and visible stream count enter the fit.
+
+Four disjoint series form one fixed batch group. Require each series to exclude
+the baseline, both halves to support the same unique single label independently,
+and command effects on three or more distinct streams per half. Contradictions
+and missing batches veto the decision. Static synthetic profile identity is
+guaranteed by construction. Do not concatenate unrelated histories.
+
+The strict scorer additionally requires each series to identify that same single
+label when its two blocks are combined. For a stress test, a second parameter is
+introduced in exactly one series. The pooled comparator omits only this last
+local check. Its false selections are counted separately.
