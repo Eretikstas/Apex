@@ -261,6 +261,11 @@ enum class StringKey(
         key = "aimi_advisor_claude_model", defaultValue = "claude-sonnet-5", title = KeysStrings.pref_title_aimi_advisor_claude_model, preferenceType = PreferenceType.LIST,
         entriesLiterals = mapOf("claude-sonnet-5" to "Claude Sonnet 5", "claude-fable-5-1" to "Claude Fable 5.1", "claude-opus-5-5" to "Claude Opus 5.5", "claude-haiku-4-5" to "Claude Haiku 4.5")
     ),
+    AimiAuditorMode(
+        key = "aimi_auditor_mode", defaultValue = "AUDIT_ONLY", title = KeysStrings.pref_title_aimi_auditor_mode, preferenceType = PreferenceType.LIST,
+        dependency = BooleanKey.AimiAuditorEnabled,
+        entriesLiterals = mapOf("AUDIT_ONLY" to "Audit only", "SOFT_MODULATION" to "Soft modulation", "HIGH_RISK_ONLY" to "High risk only")
+    ),
     ;
 
     override val entries: Map<String, TextRef> =

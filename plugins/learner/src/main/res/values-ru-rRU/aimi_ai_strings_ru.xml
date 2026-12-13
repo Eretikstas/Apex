@@ -28,4 +28,21 @@
     <string name="aimi_meal_advisor_risk_manual">Лучше проверить самому</string>
     <string name="aimi_meal_advisor_risk_notes_default">Проверь оценку перед записью.</string>
     <string name="aimi_meal_advisor_title">Фото еды (AIMI)</string>
+    <string name="aimi_auditor_in_app_notification_summary">Аудитор: %1$s</string>
+    <string name="aimi_auditor_notification_summary_multiple">Рекомендаций: %1$d</string>
+    <string name="aimi_auditor_notification_summary_single">Есть новая рекомендация</string>
+    <string name="aimi_auditor_notification_tap_to_view">Нажмите, чтобы открыть полный отчёт.</string>
+    <string name="aimi_auditor_report_adjustments_header">Ограниченные поправки:</string>
+    <string name="aimi_auditor_report_degraded_mode">Упрощённый режим: поправки урезаны для безопасности.</string>
+    <string name="aimi_auditor_report_evidence_header">Основания:</string>
+    <string name="aimi_auditor_report_interval_add">Пауза между SMB: +%1$d мин</string>
+    <string name="aimi_auditor_report_no_cache">Свежего отчёта аудитора нет. Последний вердикт мог устареть.</string>
+    <string name="aimi_auditor_report_prefer_tbr_no">Предпочесть временный базал: нет</string>
+    <string name="aimi_auditor_report_prefer_tbr_yes">Предпочесть временный базал: да</string>
+    <string name="aimi_auditor_report_risk_flags_header">Риски:</string>
+    <string name="aimi_auditor_report_smb_factor">Множитель SMB: %1$s</string>
+    <string name="aimi_auditor_report_stale_bg_note">Вердикт относится к прошлому значению глюкозы; уже есть новое.</string>
+    <string name="aimi_auditor_report_status_line">Состояние: %1$s</string>
+    <string name="aimi_auditor_report_tbr_factor">Множитель временного базала: %1$s</string>
+    <string name="aimi_auditor_report_verdict_line">Вердикт: %1$s (уверенность %2$d%%)</string>
 </resources>

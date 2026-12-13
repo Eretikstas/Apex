@@ -86,6 +86,12 @@ aimi_advisor_deepseek_key|StringKey|true
 aimi_advisor_gemini_key|StringKey|true
 aimi_advisor_openai_key|StringKey|true
 aimi_advisor_provider|StringKey|true
+aimi_auditor_enabled|BooleanKey|true
+aimi_auditor_max_per_hour|IntKey|true
+aimi_auditor_min_confidence|IntKey|true
+aimi_auditor_mode|StringKey|true
+aimi_auditor_profile_factors|BooleanKey|true
+aimi_auditor_timeout_seconds|IntKey|true
 alarm_setting|MedtrumStringKey|true
 alert_override_dnd|BooleanKey|true
 allow_hardware_pump|BooleanNonKey|true

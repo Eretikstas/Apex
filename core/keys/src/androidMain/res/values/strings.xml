@@ -482,4 +482,10 @@
     <string name="pref_title_aimi_advisor_deepseek_key">DeepSeek API key</string>
     <string name="pref_title_aimi_advisor_claude_key">Claude API key</string>
     <string name="pref_title_aimi_advisor_claude_model">Claude model</string>
+    <string name="pref_title_aimi_auditor_enabled">AI auditor</string>
+    <string name="pref_title_aimi_auditor_profile_factors">Auditor may change ISF</string>
+    <string name="pref_title_aimi_auditor_max_per_hour">Auditor: most AI calls per hour</string>
+    <string name="pref_title_aimi_auditor_timeout_seconds">Auditor: wait for the AI answer</string>
+    <string name="pref_title_aimi_auditor_min_confidence">Auditor: least confidence to act</string>
+    <string name="pref_title_aimi_auditor_mode">Auditor mode</string>
 </resources>

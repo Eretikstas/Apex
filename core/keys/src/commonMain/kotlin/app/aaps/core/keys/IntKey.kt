@@ -538,6 +538,9 @@ enum class IntKey(
     ApsAutoIsfNightGrowthEnd(key = "autoisf_night_growth_end", defaultValue = 6, min = 0, max = 23, title = KeysStrings.pref_title_autoisf_night_growth_end, dependency = BooleanKey.ApsAutoIsfNightGrowth, unitType = UnitType.HOURS),
     // Our addition (docs/OUR_CHANGES.md, user 12.12): how long the calm after a meal lasts.
     ApsAutoIsfCalmAfterMealMinutes(key = "autoisf_calm_after_meal_minutes", defaultValue = 45, min = 15, max = 180, title = KeysStrings.pref_title_autoisf_calm_after_meal_minutes, dependency = BooleanKey.ApsAutoIsfCalmAfterMeal, unitType = UnitType.MIN),
+    AimiAuditorMaxPerHour("aimi_auditor_max_per_hour", defaultValue = 12, min = 1, max = 30, title = KeysStrings.pref_title_aimi_auditor_max_per_hour, dependency = BooleanKey.AimiAuditorEnabled),
+    AimiAuditorTimeoutSeconds("aimi_auditor_timeout_seconds", defaultValue = 120, min = 30, max = 300, title = KeysStrings.pref_title_aimi_auditor_timeout_seconds, dependency = BooleanKey.AimiAuditorEnabled, unitType = UnitType.SEC),
+    AimiAuditorMinConfidence("aimi_auditor_min_confidence", defaultValue = 65, min = 50, max = 95, title = KeysStrings.pref_title_aimi_auditor_min_confidence, dependency = BooleanKey.AimiAuditorEnabled, unitType = UnitType.PERCENT),
     ;
 
     override val entries: Map<Int, TextRef> = entriesRefs

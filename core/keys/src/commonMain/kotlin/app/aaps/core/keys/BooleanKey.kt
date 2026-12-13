@@ -336,6 +336,8 @@ enum class BooleanKey(
     ApsAutoIsfCalmAfterMeal("autoisf_calm_after_meal", defaultValue = false, title = KeysStrings.pref_title_autoisf_calm_after_meal, summary = KeysStrings.pref_summary_autoisf_calm_after_meal),
     ApsAutoIsfStackingBrake("autoisf_stacking_brake", defaultValue = false, title = KeysStrings.pref_title_autoisf_stacking_brake, summary = KeysStrings.pref_summary_autoisf_stacking_brake),
     ApsAutoIsfBasalStackCap("autoisf_basal_stack_cap", defaultValue = false, title = KeysStrings.pref_title_autoisf_basal_stack_cap, summary = KeysStrings.pref_summary_autoisf_basal_stack_cap),
+    AimiAuditorEnabled("aimi_auditor_enabled", defaultValue = false, title = KeysStrings.pref_title_aimi_auditor_enabled),
+    AimiAuditorProfileFactors("aimi_auditor_profile_factors", defaultValue = false, title = KeysStrings.pref_title_aimi_auditor_profile_factors, dependency = AimiAuditorEnabled),
     ;
 
 }

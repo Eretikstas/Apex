@@ -93,4 +93,10 @@
     <string name="pref_title_aimi_advisor_deepseek_key">Ключ DeepSeek</string>
     <string name="pref_title_aimi_advisor_claude_key">Ключ Claude</string>
     <string name="pref_title_aimi_advisor_claude_model">Модель Claude</string>
+    <string name="pref_title_aimi_auditor_enabled">ИИ-аудитор</string>
+    <string name="pref_title_aimi_auditor_profile_factors">Аудитор может менять ISF</string>
+    <string name="pref_title_aimi_auditor_max_per_hour">Аудитор: запросов к ИИ в час, не больше</string>
+    <string name="pref_title_aimi_auditor_timeout_seconds">Аудитор: ждать ответ ИИ</string>
+    <string name="pref_title_aimi_auditor_min_confidence">Аудитор: уверенность, чтобы действовать</string>
+    <string name="pref_title_aimi_auditor_mode">Режим аудитора</string>
 </resources>
