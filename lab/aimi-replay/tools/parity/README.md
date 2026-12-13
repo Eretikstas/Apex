@@ -133,3 +133,37 @@ known LOWER cases. It uses the same candidate sets and rejection rules as the
 range experiment with sensitivity and missing records. The control bound
 stress-tests all existing vetoes with support assumed everywhere. No control
 duration measurement is inferred. This is not a new therapy policy.
+
+## Three-minute loop interval
+
+A distinct experiment, not a rescaling of the five-minute counts. Same pinned
+sources and environment. These runs score LOWER only. No timing settings on
+any device are read or changed.
+
+```sh
+python3 -B tools/parity/three_build.py "$APP" > "$work/Three.kt"
+python3 -B tools/parity/three_fit.py "$APP" > "$work/Fit.kt"
+kotlinc "$work/Three.kt" -include-runtime -d "$work/three.jar"
+kotlinc "$work/Fit.kt" -include-runtime -d "$work/fit.jar"
+java -Duser.timezone=UTC -Xmx1g -jar "$work/three.jar" > "$work/three.txt"
+java -Duser.timezone=UTC -Xmx1g -jar "$work/fit.jar" > "$work/fit.txt"
+cmp "$work/three.txt" results/three-689aa356.txt
+cmp "$work/fit.txt" results/three-fit-689aa356.txt
+python3 -B tools/parity/three_review.py results
+python3 -B -m unittest discover -s tools
+```
+
+The observation window is [60,420) minutes. Decisions are evaluated every
+three minutes and the rate projection covers three minutes. The minute input,
+rolling five-minute samples, five-minute delta units, prediction array spacing
+and synthetic SMB interval are preserved. The filter warms up at minutes
+6,9,...,57. The missing-record pattern uses clock slots, not loop ordinals.
+There is no delivery feedback or persistent active temporary rate.
+
+The second executable intersects 129 rival sensitivity trajectories per
+12-stream block. The fields are series, scenario, side, retained ticks and
+compatible labels. A rival that survives the sensitivity-only check can veto
+a decision even if commands would distinguish it. The generator verifies
+that the seeded label survived for every prefix but does not insert it.
+The two diagnostic projections use exactly the same survivor sets. Do not
+reuse five-minute control counts as three-minute validation.
