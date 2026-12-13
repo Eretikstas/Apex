@@ -209,3 +209,40 @@ complete independent series, not consecutive decisions from a running loop.
 
 See [report](../../results/cadence-689aa356.md). All checks are offline and
 describe identification of known artificial changes, not therapy accuracy.
+
+## LOWER follow-up
+
+Offline experiment using the same snapshots and environment. The two
+independent executables must be built separately. The prior fixture is
+read-only and is never regenerated from follow-up outcomes.
+
+```sh
+python3 -B tools/parity/lower_followup.py "$APP" > "$work/Follow.kt"
+python3 -B tools/parity/lower_validation.py "$APP" > "$work/Validation.kt"
+kotlinc "$work/Follow.kt" -include-runtime -d "$work/follow.jar"
+kotlinc "$work/Validation.kt" -include-runtime -d "$work/validation.jar"
+java -Duser.timezone=UTC -Xmx1g -jar "$work/follow.jar" > "$work/follow.txt"
+java -Duser.timezone=UTC -Xmx1g -jar "$work/validation.jar" > "$work/validation.txt"
+cmp "$work/follow.txt" results/lower-followup-689aa356.txt
+cmp "$work/validation.txt" results/lower-validation-689aa356.txt
+python3 -B tools/parity/lower_extension.py results
+python3 -B -m unittest discover -s tools
+```
+
+Fields are interval, frequency multiplier (0 denotes a predeclared mixture),
+series, side, scenario, retained observations, changed sensitivity observations,
+streams with changed sensitivity, changed projected commands, changed full
+commands, supporting streams and surviving labels. We omit a duplicate engine
+call when sensitivity is identical and all other command inputs are shared.
+A sensitivity mismatch or command mismatch between reference and replay on
+a tested change aborts the fixture. The fresh scan prunes rivals by sensitivity
+only. A remaining ambiguity vetoes the answer even if commands could separate
+those rivals. Each follow-up is compared separately with the same baseline
+and cannot be chained. See the [report](../../results/lower-extension-689aa356.md).
+
+Export all 100 comparisons (including repeats of the baseline) with:
+
+```sh
+python3 -B tools/parity/lower_table.py results > "$work/lower-extension.csv"
+cmp "$work/lower-extension.csv" results/lower-extension-689aa356.csv
+```
