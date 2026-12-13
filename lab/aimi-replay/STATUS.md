@@ -1,3 +1,9 @@
+### 2026-12-13 — WEVENT episode audit, MAX filter on hold
+
+- [Optional Kotlin audit e1bcec11](https://github.com/Eretikstas/Apex/commit/e1bcec1126ffa952fdbc9dcdec96c403a7623f05), [green compile and tests](results/compile-e1bcec11.md), [frozen batch and criteria b6524e3a](results/dispatch-b6524e3a.md), [scorer and tests c3e0d174](https://github.com/Eretikstas/Apex/commit/c3e0d174805dbef36cf6de7766ce771dada3b7ec). [Lab 49075016843](results/run-49075016843.md) completed 21/21 × 16,128 ticks with no failures. CTRL13A passed. Seed 379 matched the previous run 49032070440 job 2 for both WEVENT on/off on all six outcomes, schedules, model safety, trace and context counts. Its missed MAX low was one distinct episode. 22 Python tests passed.
+- [Episode results and exclusions in Russian](results/episodes-49075016843.md). Six new seeds × three scenarios. The lab could evaluate only 107 / 7,912 filtered low episodes. Trend detected 45, trend plus insulin and the MAX filter each detected 48. 59 missed among those 107, 7,805 without eligible forecasts. Only 12 evaluable MAX windows, zero lows. Three fewer false windows, no lost detections, but zero of six seeds met the MAX detection requirement (minimum two). HOLD. No changes to live alerts, settings or dosing.
+- Review the sources of disagreement in paired model commands before drawing conclusions. They accounted for 3,180 of 5,477 interrupted windows. Retain the veto. Coverage in these synthetic stress scenarios cannot establish clinical sensitivity or causal attribution.
+
 ### 2026-12-12 — Four synthetic alert checks, no change to dosing or live alerts
 
 - [Russian results and all eight parameter groups](results/context-confirmation-49033190478.md). [Scorer](tools/context_confirmation.py). Four separately frozen hypotheses, 36 distinct seeds, each paired with an unlogged meal scenario. All 76 replay jobs including four compatibility controls passed validation. All 17 local Python tests passed.
