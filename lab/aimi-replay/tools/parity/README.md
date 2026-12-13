@@ -270,3 +270,21 @@ python3 -B -m unittest discover -s tools
 See [results](../../results/dual-689aa356.md). Only the synthetic screen is
 implemented. In particular a complete-looking but stale revision log can
 still allow a false single-parameter explanation.
+
+### Additional observation panel (offline only)
+
+After generating Dual.kt as above, change only the waveform phase by two radians.
+This is more synthetic evidence from the same model, not independent validation.
+
+```sh
+sed 's/if (stress) 1.13 else 0.0/if (stress) 3.13 else 2.0/' "$work/Dual.kt" > "$work/Extra.kt"
+kotlinc "$work/Extra.kt" -include-runtime -d "$work/extra.jar"
+java -Duser.timezone=UTC -Xmx1g -jar "$work/extra.jar" > "$work/extra.txt"
+cmp "$work/extra.txt" results/extra-689aa356.txt
+python3 -B tools/parity/panel_review.py results
+python3 -B -m unittest discover -s tools
+```
+
+[Results and release limitations](../../results/panel-689aa356.md).
+The metadata channel is a contract test only, fabricated separately from Kotlin.
+Do not pass real data or use this script for treatment.
