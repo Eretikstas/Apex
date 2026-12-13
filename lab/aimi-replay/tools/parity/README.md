@@ -308,3 +308,34 @@ including cycles removed from the deliberately sparse observation log.
 It checks each profile against the actual weight reads in the extracted
 calculation. It exercises missing and stale records, not authentication.
 [Results and limitations](../../results/current-f47d58ba.md).
+
+### LOWER observability study
+
+Use the same pinned APP=f47d58ba, lab, LIB and JDK as the 401 diagnostic replay.
+The marker experiment uses the current.jar compiled by run_current.sh.
+Point CURRENT at that jar. Reproducible without Android, network or patient data.
+
+```sh
+set -eu
+work=$(mktemp -d)
+lib="$LIB/kotlin-stdlib-2.4.0.jar"
+python3 -B tools/parity/information_build.py "$APP" > "$work/Information.kt"
+java -cp "$LIB/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -cp "$lib" "$work/Information.kt" -d "$work/info.jar"
+java -Duser.timezone=UTC -Xmx1g -cp "$work/info.jar:$lib" InformationKt 3 5 4 2 1 > "$work/info.txt"
+cmp "$work/info.txt" results/information-f47d58ba.txt
+python3 -B tools/parity/information_table.py "$work/info.txt" > "$work/info.csv"
+python3 -B tools/parity/marker_build.py "$APP" > "$work/Marker.kt"
+java -cp "$LIB/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -cp "$CURRENT:$lib" "$work/Marker.kt" -d "$work/marker.jar"
+java -Duser.timezone=UTC -Xmx768m -cp "$work/marker.jar:$CURRENT:$lib" MarkerKt > "$work/marker.txt"
+cmp "$work/marker.txt" results/marker-f47d58ba.txt
+python3 -B tools/parity/marker_review.py "$work/marker.txt"
+python3 -B -m unittest discover -s tools
+```
+
+[Results, sources and limitations](../../results/information-f47d58ba.md).
+The first file gives design, cadence, series, scenario and two 12-stream
+blocks (ticks, changed ISF, command differences, supporting streams,
+surviving ISF candidates). The second gives cadence, series, scenario
+and blocks (ticks, informative factors, distinct supporting streams,
+compatible LOWER bit mask 1/2/4 for lower/baseline/higher). These are
+separate experiments. No clinical recommendation is generated.
