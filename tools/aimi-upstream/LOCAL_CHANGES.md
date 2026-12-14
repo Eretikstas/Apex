@@ -54,6 +54,20 @@ When you add a new local change, add a line here and, if you can, a test that gu
   Guards: `AapsTddIsfTest`, `ShellDecisionTraceTest` (T9 golden).
 - A failed write of `AIMI_Decisions.jsonl` is shown in the console error log.
   File: `DetermineBasalAIMI2.appendAimiDecisionsJsonlLine`.
+- AutoDrive keeps the real body weight of a child. Upstream raised every weight below 40 kg to 40 kg,
+  which made the MPC dose cap (weight x U/kg per 5 min) and the meal appearance cap looser, and wrote
+  40 into `autodrive_dataset.csv`. Now the bounds are 10..250 kg, and the fallback state keeps the
+  given weight (25 kg when it is not a number) instead of 70 kg. File: `AutoDriveModels.kt`.
+  Guard: `AutoDriveChildWeightTest`.
+
+## Fixes taken from official AAPS dev
+
+Remove a line when AIMI upstream has merged an AAPS dev that holds the fix.
+
+- `ca6908c` IOB/COB: the deviation slopes stop at the end of the table (a gap in the readings made
+  the IOB and COB pass fail, and the loop skipped that reading). Guard: `PrepareGraphDataRunnerTest`.
+- `be26217` (#5724) Command queue: a command whose driver throws an Error fails instead of hanging
+  the loop. Guard: `CommandQueueImplementationTest`.
 
 ## Screens
 

@@ -81,7 +81,7 @@ data class AutoDriveState(
         require(cob >= 0.0) { "COB cannot be negative: $cob" }
         require(estimatedSI > 0.0) { "Estimated SI must be positive: $estimatedSI" }
         require(estimatedRa >= 0.0) { "Estimated Ra cannot be negative: $estimatedRa" }
-        require(patientWeightKg in 40.0..250.0) { "Patient weight out of physiological bounds: $patientWeightKg" }
+        require(patientWeightKg in MIN_WEIGHT_KG..MAX_WEIGHT_KG) { "Patient weight out of physiological bounds: $patientWeightKg" }
         require(hour in 0..23) { "Invalid hour: $hour" }
     }
 
@@ -132,7 +132,7 @@ data class AutoDriveState(
                         InsulinActionModel.MAX_ISF_MGDL_PER_U / 10000.0,
                     ),
                     estimatedRa = estimatedRa.coerceAtLeast(0.0),
-                    patientWeightKg = patientWeightKg.coerceIn(40.0, 250.0),
+                    patientWeightKg = patientWeightKg.coerceIn(MIN_WEIGHT_KG, MAX_WEIGHT_KG),
                     physiologicalStressMask = physiologicalStressMask,
                     isNight = isNight,
                     hour = hour.coerceIn(0, 23),
@@ -156,10 +156,30 @@ data class AutoDriveState(
                     bg = 100.0,
                     bgVelocity = 0.0,
                     iob = 0.0,
+                    patientWeightKg = fallbackWeightKg(patientWeightKg),
                     physiologicalStressMask = DoubleArray(0)
                 )
             }
         }
+
+        /**
+         * Weight used when the state could not be built from the inputs.
+         *
+         * The weight sets the MPC dose cap and the meal appearance cap, so this must not fall back
+         * to an adult weight. The given weight is kept when it is a valid number; otherwise
+         * [FALLBACK_WEIGHT_KG] is used. A low weight gives strict caps.
+         */
+        internal fun fallbackWeightKg(patientWeightKg: Double): Double =
+            if (patientWeightKg.isFinite()) patientWeightKg.coerceIn(MIN_WEIGHT_KG, MAX_WEIGHT_KG) else FALLBACK_WEIGHT_KG
+
+        /** Lowest body weight AutoDrive accepts. Low enough for a small child. */
+        const val MIN_WEIGHT_KG = 10.0
+
+        /** Highest body weight AutoDrive accepts. */
+        const val MAX_WEIGHT_KG = 250.0
+
+        /** Weight used when the given weight is not a valid number. */
+        const val FALLBACK_WEIGHT_KG = 25.0
     }
 }
 
