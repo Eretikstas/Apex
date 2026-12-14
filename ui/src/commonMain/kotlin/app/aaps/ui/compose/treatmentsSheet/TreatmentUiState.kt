@@ -23,5 +23,8 @@ data class TreatmentUiState(
     val quickWizardItems: List<QuickWizardItem> = emptyList(),
 
     // Settings visibility
-    val showSettingsIcon: Boolean = false
+    val showSettingsIcon: Boolean = false,
+
+    // AIMI modes, empty when AIMI is not the active APS
+    val aimiModes: List<AimiModeItem> = emptyList()
 )

@@ -677,6 +677,14 @@
     <string name="dashboard_mode_snack">Snack</string>
     <string name="dashboard_mode_sport">Sport</string>
     <string name="dashboard_mode_sleep">Sleep</string>
+    <string name="aimi_modes_title">AIMI modes</string>
+    <string name="aimi_mode_meal_no_prebolus">Meal, no prebolus</string>
+    <string name="aimi_mode_stop">Stop mode</string>
+    <string name="aimi_mode_confirm_prebolus2" comment="%1$s=first prebolus with unit, e.g. 1.00 U; %2$s=second prebolus with unit; %3$d=mode duration in minutes">AIMI gives a prebolus of %1$s now and %2$s a few minutes later. For %3$d min it acts stronger on a rise.</string>
+    <string name="aimi_mode_confirm_prebolus1" comment="%1$s=prebolus with unit, e.g. 0.50 U; %2$d=mode duration in minutes">AIMI gives a prebolus of %1$s now. For %2$d min it acts stronger on a rise.</string>
+    <string name="aimi_mode_confirm_meal" comment="%1$d=mode duration in minutes">No prebolus. For %1$d min AIMI acts stronger on a rise.</string>
+    <string name="aimi_mode_confirm_less" comment="%1$d=mode duration in minutes">For %1$d min AIMI gives less insulin.</string>
+    <string name="aimi_mode_confirm_stop">Ends the running AIMI mode.</string>
     <!-- AIMI adaptation status screen -->
     <string name="aimi_adaptation_status_title">AIMI adaptation status</string>
     <string name="aimi_adaptation_status_no_data">Waiting for AIMI adaptation status. Results will appear after an AIMI loop run.</string>

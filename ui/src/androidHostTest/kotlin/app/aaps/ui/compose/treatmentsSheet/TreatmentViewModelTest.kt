@@ -22,6 +22,7 @@ import app.aaps.core.objects.wizard.QuickWizardMode
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.ui.compose.navigation.ElementAvailability
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,7 +85,8 @@ internal class TreatmentViewModelTest {
         whenever(config.appInitialized).thenAnswer { initProgress.value.done && !initProgress.value.reconfiguring }
         sut = TreatmentViewModel(
             rh, preferences, activePlugin, config, profileFunction, loop, iobCobCalculator,
-            constraintChecker, quickWizard, rxBus, aapsLogger, dexcomBoyda, elementAvailability
+            constraintChecker, quickWizard, rxBus, aapsLogger, dexcomBoyda, elementAvailability,
+            mock(), mock(), mock(), CoroutineScope(dispatcher)
         )
     }
 

@@ -721,6 +721,8 @@ fun MainScreen(
             quickWizardItems = treatmentState.quickWizardItems,
             onNavigate = onNavigate,
             treatmentButtonsDef = treatmentButtonsDef,
+            aimiModes = treatmentState.aimiModes,
+            onAimiMode = { treatmentViewModel.startAimiMode(it) },
         )
     }
 

@@ -61,3 +61,6 @@ When you add a new local change, add a line here and, if you can, a test that gu
   Guard: `ManageBottomSheetContentTest`.
 - Status pills wrap to the next line (`FlowRow`) in `AimiLearnedScreen` and
   `AimiRuntimeHistoryCards`.
+- All AIMI modes in the Treatments sheet (the Fastfood tab): `ui/.../treatmentsSheet/AimiModeItem.kt`,
+  `TreatmentViewModel.startAimiMode` writes the NOTE therapy event with the mode keyword. A tap asks
+  first and shows the prebolus from the prefs. Shown only when AIMI is the active APS.

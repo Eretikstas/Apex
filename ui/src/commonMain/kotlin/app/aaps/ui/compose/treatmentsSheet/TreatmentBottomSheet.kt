@@ -1,7 +1,10 @@
 package app.aaps.ui.compose.treatmentsSheet
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -32,10 +36,12 @@ import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.keys.interfaces.ElementVisibility
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.LocalClientRole
 import app.aaps.core.ui.compose.MasterOfflineBanner
 import app.aaps.core.ui.compose.TonalIcon
 import app.aaps.core.ui.compose.consumeOverscroll
+import app.aaps.core.ui.compose.dialogs.OkCancelDialog
 import app.aaps.core.ui.compose.icons.IcBolus
 import app.aaps.core.ui.compose.icons.IcCarbs
 import app.aaps.core.ui.compose.masterEditingEnabled
@@ -48,6 +54,7 @@ import app.aaps.core.ui.compose.preference.PreferenceSheetContent
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
+import app.aaps.ui.UiStrings
 import app.aaps.ui.compose.dashboard.glassSheetContainerColor
 import app.aaps.ui.compose.main.QuickWizardItem
 
@@ -70,6 +77,9 @@ fun TreatmentBottomSheet(
     onNavigate: (NavigationRequest) -> Unit,
     // For settings screen
     treatmentButtonsDef: PreferenceSubScreenDef? = null,
+    // AIMI modes (empty when AIMI is not the active APS)
+    aimiModes: List<AimiModeItem> = emptyList(),
+    onAimiMode: (AimiModeItem) -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showSettings by remember { mutableStateOf(false) }
@@ -97,7 +107,9 @@ fun TreatmentBottomSheet(
                 showCalculator = showCalculator,
                 isDexcomSource = isDexcomSource,
                 showSettingsIcon = showSettingsIcon,
-                onSettingsClick = { showSettings = true }
+                onSettingsClick = { showSettings = true },
+                aimiModes = aimiModes,
+                onAimiMode = onAimiMode
             )
         }
     }
@@ -119,7 +131,9 @@ internal fun TreatmentSelectionContent(
     showCalculator: Boolean,
     isDexcomSource: Boolean,
     showSettingsIcon: Boolean,
-    onSettingsClick: () -> Unit
+    onSettingsClick: () -> Unit,
+    aimiModes: List<AimiModeItem> = emptyList(),
+    onAimiMode: (AimiModeItem) -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -162,6 +176,18 @@ internal fun TreatmentSelectionContent(
         MasterOfflineBanner(editingEnabled = editingEnabled)
 
         val disabledAlpha = 0.38f
+
+        if (aimiModes.isNotEmpty()) {
+            AimiModesSection(
+                modes = aimiModes,
+                enabled = editingEnabled,
+                onConfirm = { mode ->
+                    onAimiMode(mode)
+                    onDismiss()
+                }
+            )
+            HorizontalDivider(modifier = Modifier.padding(start = 56.dp))
+        }
 
         // QuickWizard entries (left out, with their divider, for a role below meal assistant)
         val quickWizardShown = if (LocalClientRole.current.allows(ElementType.QUICK_WIZARD.role)) quickWizardItems else emptyList()
@@ -363,3 +389,44 @@ private fun TreatmentItem(
         } else Modifier
     )
 }
+
+/**
+ * All AIMI modes as chips. A tap asks first and shows what the mode does (prebolus, duration).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AimiModesSection(
+    modes: List<AimiModeItem>,
+    enabled: Boolean,
+    onConfirm: (AimiModeItem) -> Unit
+) {
+    var pending by remember { mutableStateOf<AimiModeItem?>(null) }
+    Column(modifier = Modifier.padding(horizontal = AapsSpacing.xxLarge, vertical = AapsSpacing.medium)) {
+        Text(
+            text = stringResource(UiStrings.aimi_modes_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium)) {
+            modes.forEach { mode ->
+                AssistChip(
+                    onClick = { pending = mode },
+                    enabled = enabled,
+                    label = { Text(stringResource(mode.label)) }
+                )
+            }
+        }
+    }
+    pending?.let { mode ->
+        OkCancelDialog(
+            title = stringResource(mode.label),
+            message = mode.confirmText,
+            onConfirm = {
+                pending = null
+                onConfirm(mode)
+            },
+            onDismiss = { pending = null }
+        )
+    }
+}
+

@@ -5,13 +5,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.iob.InMemoryGlucoseValue
 import app.aaps.core.data.model.RM
+import app.aaps.core.data.model.TE
+import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.InterfacesStrings
+import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.Loop
+import app.aaps.core.interfaces.bolus.BatchAction
+import app.aaps.core.interfaces.bolus.BatchExecutor
+import app.aaps.core.interfaces.clientcontrol.ActionProgress
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.appInitializedFlow
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.Profile
@@ -21,6 +28,8 @@ import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventRefreshOverview
 import app.aaps.core.interfaces.source.DexcomBoyda
+import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
@@ -37,6 +46,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,7 +77,12 @@ class TreatmentViewModel(
     private val rxBus: RxBus,
     private val aapsLogger: AAPSLogger,
     private val dexcomBoyda: DexcomBoyda,
-    private val elementAvailability: ElementAvailability
+    private val elementAvailability: ElementAvailability,
+    private val batchExecutor: BatchExecutor,
+    private val dateUtil: DateUtil,
+    private val decimalFormatter: DecimalFormatter,
+    // Unqualified: the graph binds the one application scope with and without @ApplicationScope.
+    private val appScope: CoroutineScope
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TreatmentUiState())
@@ -113,6 +128,7 @@ class TreatmentViewModel(
             val showCalculator = preferences.get(BooleanKey.OverviewShowWizardButton)
 
             val showSettingsIcon = !preferences.simpleMode
+            val aimiModes = buildAimiModes()
 
             _uiState.update { state ->
                 state.copy(
@@ -124,8 +140,69 @@ class TreatmentViewModel(
                     showCalculator = showCalculator,
                     isDexcomSource = isDexcomSource,
                     quickWizardItems = quickWizardItems,
-                    showSettingsIcon = showSettingsIcon
+                    showSettingsIcon = showSettingsIcon,
+                    aimiModes = aimiModes
                 )
+            }
+        }
+    }
+
+    /** The AIMI modes with the prebolus of each one, or none when AIMI is not the active APS. */
+    private fun buildAimiModes(): List<AimiModeItem> {
+        if (!config.appInitialized) return emptyList()
+        if (activePlugin.activeAPS?.algorithm != APSResult.Algorithm.AIMI) return emptyList()
+        return AimiModes.ALL.map { def ->
+            val p1 = def.prebolus1Key?.let { preferences.get(it) }?.takeIf { it > 0.0 }
+            val p2 = def.prebolus2Key?.let { preferences.get(it) }?.takeIf { it > 0.0 }
+            AimiModeItem(
+                keyword = def.keyword,
+                label = def.label,
+                durationMin = def.durationMin,
+                kind = def.kind,
+                prebolus1 = p1,
+                prebolus2 = p2,
+                confirmText = aimiModeConfirmText(def.kind, def.durationMin, p1, p2),
+            )
+        }
+    }
+
+    private fun units(value: Double): String = rh.gs(UiStrings.dashboard_adjustment_units, decimalFormatter.to2Decimal(value))
+
+    private fun aimiModeConfirmText(kind: AimiModeItem.Kind, durationMin: Int, p1: Double?, p2: Double?): String = when (kind) {
+        AimiModeItem.Kind.STOP         -> rh.gs(UiStrings.aimi_mode_confirm_stop)
+        AimiModeItem.Kind.LESS_INSULIN -> rh.gs(UiStrings.aimi_mode_confirm_less, durationMin)
+        AimiModeItem.Kind.MEAL         -> when {
+            p1 != null && p2 != null -> rh.gs(UiStrings.aimi_mode_confirm_prebolus2, units(p1), units(p2), durationMin)
+            p1 != null               -> rh.gs(UiStrings.aimi_mode_confirm_prebolus1, units(p1), durationMin)
+            else                     -> rh.gs(UiStrings.aimi_mode_confirm_meal, durationMin)
+        }
+    }
+
+    /**
+     * Starts [mode]: writes the note AIMI looks for, through the same channel as the care dialog
+     * (on a client it goes to the main phone, which is the only writer).
+     */
+    fun startAimiMode(mode: AimiModeItem) {
+        val now = dateUtil.now()
+        val action = BatchAction.TherapyEvent(
+            teType = TE.Type.NOTE,
+            timestamp = now - (now % 1000),
+            durationMinutes = mode.durationMin,
+            note = mode.keyword,
+            source = Sources.Note
+        )
+        val label = rh.gs(CoreUiStrings.careportal)
+        // appScope, not viewModelScope: the sheet closes right after the tap.
+        appScope.launch {
+            when (val prepared = batchExecutor.prepare(listOf(action), action.source, label)) {
+                is ActionProgress.Prepared -> {
+                    val committed = batchExecutor.commit(prepared.id, action.source, label)
+                    if (committed is ActionProgress.Rejected)
+                        aapsLogger.warn(LTag.UI, "AIMI mode note rejected: ${committed.reason} ${committed.detail}")
+                }
+
+                is ActionProgress.Rejected -> aapsLogger.warn(LTag.UI, "AIMI mode note prepare rejected: ${prepared.reason}")
+                else                       -> Unit
             }
         }
     }

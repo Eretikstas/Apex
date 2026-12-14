@@ -1073,6 +1073,14 @@
     <string name="dashboard_mode_lunch">Обед</string>
     <string name="dashboard_mode_meal">На еду</string>
     <string name="dashboard_mode_sleep">Сон</string>
+    <string name="aimi_modes_title">Режимы AIMI</string>
+    <string name="aimi_mode_meal_no_prebolus">Еда без пребольюса</string>
+    <string name="aimi_mode_stop">Выключить режим</string>
+    <string name="aimi_mode_confirm_prebolus2">AIMI сразу даст пребольюс %1$s и через несколько минут ещё %2$s. %3$d мин он сильнее реагирует на рост глюкозы.</string>
+    <string name="aimi_mode_confirm_prebolus1">AIMI сразу даст пребольюс %1$s. %2$d мин он сильнее реагирует на рост глюкозы.</string>
+    <string name="aimi_mode_confirm_meal">Без пребольюса. %1$d мин AIMI сильнее реагирует на рост глюкозы.</string>
+    <string name="aimi_mode_confirm_less">%1$d мин AIMI даёт меньше инсулина.</string>
+    <string name="aimi_mode_confirm_stop">Выключает текущий режим AIMI.</string>
     <string name="dashboard_mode_snack">Перекус</string>
     <string name="dashboard_mode_sport">Спорт</string>
     <string name="dashboard_no_adjustments">Нет активных настроек</string>
