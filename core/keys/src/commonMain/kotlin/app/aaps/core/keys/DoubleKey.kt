@@ -452,7 +452,7 @@ enum class DoubleKey(
     OApsAIMINightGrowthMaxIobExtra("key_oaps_aimi_ngr_max_iob_extra", 0.5, 0.0, 3.0, title = KeysStrings.pref_title_oaps_aimi_night_growth_max_iob_extra),
     OApsAIMIActivityBasalCapFactor("key_aimi_activity_basal_cap_factor", 1.3, 0.5, 3.0, title = KeysStrings.pref_title_oaps_aimi_activity_basal_cap_factor),
     // --- AIMI Adaptive Basal ---
-    OApsAIMIHighBg(key = "OApsAIMIHighBg", defaultValue = 180.0, min = 120.0, max = 250.0, title = KeysStrings.pref_title_oaps_aimi_high_bg), // high BG that starts plateau corrections. Min 120 (owner 2026-11-18, dev_OAPSAIMI has 140)
+    OApsAIMIHighBg(key = "OApsAIMIHighBg", defaultValue = 180.0, min = 120.0, max = 250.0, title = KeysStrings.pref_title_oaps_aimi_high_bg, unitType = UnitType.GLUCOSE), // high BG that starts plateau corrections. Min 120 (owner 2026-11-18, dev_OAPSAIMI has 140)
     OApsAIMIHyperEstablishedDevMgdl(
         key = "key_aimi_hyper_established_dev_mgdl",
         defaultValue = 0.0,
@@ -461,6 +461,7 @@ enum class DoubleKey(
         title = KeysStrings.pref_title_aimi_hyper_established_dev,
         summary = KeysStrings.pref_summary_aimi_hyper_established_dev,
         dependency = BooleanKey.OApsAIMIHyperTrajectoryRelease,
+        unitType = UnitType.GLUCOSE,
     ),
     OApsAIMIHyperDeepDevMgdl(
         key = "key_aimi_hyper_deep_dev_mgdl",
@@ -470,6 +471,7 @@ enum class DoubleKey(
         title = KeysStrings.pref_title_aimi_hyper_deep_dev,
         summary = KeysStrings.pref_summary_aimi_hyper_deep_dev,
         dependency = BooleanKey.OApsAIMIHyperTrajectoryRelease,
+        unitType = UnitType.GLUCOSE,
     ),
     OApsAIMIMaxMultiplier(key = "OApsAIMIMaxMultiplier", defaultValue = 1.6, min = 1.0, max = 2.5, title = KeysStrings.pref_title_oaps_aimi_max_multiplier), // max basal multiplier vs profile
     AimiUamConfidence(key = "AIMI_UAM_CONFIDENCE", defaultValue = 0.5, min = 0.0, max = 1.0, title = KeysStrings.pref_title_aimi_uam_confidence),
@@ -492,7 +494,7 @@ enum class DoubleKey(
         title = KeysStrings.aimi_tube_hypo_floor_title,
         summary = KeysStrings.aimi_tube_hypo_floor_summary,
         dependency = BooleanKey.OApsAIMIStraightLineTubeAdvisorEnabled,
-        unitType = UnitType.MGDL,
+        unitType = UnitType.GLUCOSE,
     ),
     AimiTubeHyperBandMgdl(
         key = "key_aimi_tube_hyper_band_mgdl",
@@ -502,7 +504,7 @@ enum class DoubleKey(
         title = KeysStrings.aimi_tube_hyper_band_title,
         summary = KeysStrings.aimi_tube_hyper_band_summary,
         dependency = BooleanKey.OApsAIMIStraightLineTubeAdvisorEnabled,
-        unitType = UnitType.MGDL,
+        unitType = UnitType.GLUCOSE,
     ),
     AimiTubeAggressiveness(
         key = "key_aimi_tube_aggressiveness",
@@ -535,7 +537,7 @@ enum class DoubleKey(
         unitType = UnitType.DOUBLE_2,
     ),
     // --- T3C Enhancements ---
-    OApsAIMIT3cActivationThreshold("key_aimi_t3c_activation_threshold", 100.0, 100.0, 250.0, title = KeysStrings.pref_title_oaps_aimi_t3c_activation_threshold),
+    OApsAIMIT3cActivationThreshold("key_aimi_t3c_activation_threshold", 100.0, 100.0, 250.0, title = KeysStrings.pref_title_oaps_aimi_t3c_activation_threshold, unitType = UnitType.GLUCOSE),
     /** 0 = parabolic PI only (legacy). >0 blends eventual BG + prediction curve timing into T3C basal. */
     OApsAIMIT3cAnticipationStrength("key_aimi_t3c_anticipation_strength", 0.0, 0.0, 1.0, title = KeysStrings.pref_title_oaps_aimi_t3c_anticipation_strength),
     OApsAIMIT3cAggressiveness("key_aimi_t3c_aggressiveness", 1.0, 0.5, 3.0, title = KeysStrings.pref_title_oaps_aimi_t3c_aggressiveness),
@@ -549,7 +551,7 @@ enum class DoubleKey(
         title = KeysStrings.pref_title_aimi_t3c_cfrd_lgs_floor,
         summary = KeysStrings.pref_summary_aimi_t3c_cfrd_lgs_floor,
         dependency = BooleanKey.OApsAIMIT3cCfrdMode,
-        unitType = UnitType.NONE,
+        unitType = UnitType.GLUCOSE,
     ),
     /** CFRD mode: exocrine malabsorption COB delay (minutes).
      *  Shifts the COB absorption curve forward to account for delayed / irregular carbohydrate digestion. */
@@ -610,7 +612,7 @@ enum class DoubleKey(
         title = KeysStrings.aimi_gov_hypo_bg_mgdl_title,
         summary = KeysStrings.aimi_gov_hypo_bg_mgdl_summary,
         dependency = BooleanKey.OApsAIMIT3cAdaptiveBasalEnabled,
-        unitType = UnitType.MGDL,
+        unitType = UnitType.GLUCOSE,
     ),
     OApsAIMIGovernanceSevereHypoBgMgdl(
         key = "key_aimi_gov_severe_hypo_bg_mgdl",
@@ -620,7 +622,7 @@ enum class DoubleKey(
         title = KeysStrings.aimi_gov_severe_hypo_bg_mgdl_title,
         summary = KeysStrings.aimi_gov_severe_hypo_bg_mgdl_summary,
         dependency = BooleanKey.OApsAIMIT3cAdaptiveBasalEnabled,
-        unitType = UnitType.MGDL,
+        unitType = UnitType.GLUCOSE,
     ),
     /**
      * Basal scaling floor while governance holds back.
@@ -750,7 +752,7 @@ enum class DoubleKey(
         title = KeysStrings.aimi_gov_anticipation_margin_mgdl_title,
         summary = KeysStrings.aimi_gov_anticipation_margin_mgdl_summary,
         preferenceType = PreferenceType.TEXT_FIELD,
-        unitType = UnitType.MGDL,
+        unitType = UnitType.GLUCOSE,
         dependency = BooleanKey.OApsAIMIT3cAdaptiveBasalEnabled,
     ),
     /** Max fraction of weighted hypo rate removed when anticipation relief is full (0–1). */

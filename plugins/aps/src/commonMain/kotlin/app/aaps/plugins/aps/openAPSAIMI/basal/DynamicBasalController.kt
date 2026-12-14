@@ -1,5 +1,6 @@
 package app.aaps.plugins.aps.openAPSAIMI.basal
 
+import app.aaps.plugins.aps.openAPSAIMI.AimiBgText
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.plugins.aps.openAPSAIMI.aimiFmt0
 import app.aaps.plugins.aps.openAPSAIMI.aimiFmt1
@@ -239,9 +240,9 @@ class DynamicBasalController @Inject constructor(
                 rate = finalRate,
                 durationMin = 30,
                 reason = if (horizon != null && horizon > 0.0)
-                    "PI-Projected: P=${aimiFmt1(proportionalError)} D=${aimiFmt1(velocity)} H=${aimiFmt0(horizon)}min Proj=${aimiFmt0(input.bg + velocity * (horizon / 5.0))} Mult=${aimiFmt2(multiplier)}x"
+                    "PI-Projected: P=${AimiBgText.change(proportionalError)} D=${AimiBgText.change(velocity)} H=${aimiFmt0(horizon)}min Proj=${AimiBgText.bg(input.bg + velocity * (horizon / 5.0))} Mult=${aimiFmt2(multiplier)}x"
                 else
-                    "PI-Fallback: P=${aimiFmt1(proportionalError)} D=${aimiFmt1(velocity)} Mult=${aimiFmt2(multiplier)}x"
+                    "PI-Fallback: P=${AimiBgText.change(proportionalError)} D=${AimiBgText.change(velocity)} Mult=${aimiFmt2(multiplier)}x"
             )
         }
 

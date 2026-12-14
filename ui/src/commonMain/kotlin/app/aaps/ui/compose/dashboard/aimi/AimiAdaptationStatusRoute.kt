@@ -12,6 +12,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.LocalDecimalFormatter
+import app.aaps.core.ui.compose.LocalProfileUtil
 import app.aaps.core.ui.compose.dashboard.AimiAdaptationStatusScreen
 import app.aaps.core.ui.compose.dashboard.AimiAdaptationStatusStrings
 import app.aaps.core.ui.compose.formatKmp
@@ -40,6 +41,7 @@ fun AimiAdaptationStatusRoute(
 private fun rememberAimiAdaptationStatusStrings(): AimiAdaptationStatusStrings {
     val dateUtil = LocalDateUtil.current
     val decimalFormatter = LocalDecimalFormatter.current
+    val profileUtil = LocalProfileUtil.current
     val countsTemplate = stringResource(UiStrings.aimi_adaptation_status_counts)
     val progressTemplate = stringResource(UiStrings.aimi_adaptation_progress_format)
     val minutesAgo = stringResource(UiStrings.aimi_adaptation_freshness_minutes)
@@ -49,7 +51,6 @@ private fun rememberAimiAdaptationStatusStrings(): AimiAdaptationStatusStrings {
     val minutes = stringResource(UiStrings.aimi_adaptation_metric_value_minutes)
     val percent = stringResource(UiStrings.aimi_adaptation_metric_value_percent)
     val units = stringResource(UiStrings.aimi_adaptation_metric_value_units)
-    val mgdl = stringResource(UiStrings.aimi_adaptation_metric_value_mgdl)
     val moduleNames = AimiAdaptationModuleId.entries.associateWith { stringResource(moduleName(it)) }
     val phaseNames = AimiAdaptationPhase.entries.associateWith { stringResource(phaseName(it)) }
     val reasonNames = AimiAdaptationReasonCode.entries.associateWith { stringResource(reasonName(it)) }
@@ -78,7 +79,8 @@ private fun rememberAimiAdaptationStatusStrings(): AimiAdaptationStatusStrings {
         metricMinutes = { minutes.formatKmp(decimalFormatter.to0Decimal(it)) },
         metricPercent = { percent.formatKmp(decimalFormatter.to1Decimal(it)) },
         metricUnits = { units.formatKmp(decimalFormatter.to2Decimal(it)) },
-        metricMgdl = { mgdl.formatKmp(decimalFormatter.to1Decimal(it)) },
+        // The value comes in mg/dL; show it in the units of the person.
+        metricMgdl = { profileUtil.fromMgdlToStringWithUnits(it) },
         metricNumber = { decimalFormatter.to3Decimal(it) },
     )
 }

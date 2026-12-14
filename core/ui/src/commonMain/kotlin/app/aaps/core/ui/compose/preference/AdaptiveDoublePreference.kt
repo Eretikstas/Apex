@@ -17,6 +17,7 @@ import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.keys.UnitType
 import app.aaps.core.keys.decimalPlaces
 import app.aaps.core.keys.interfaces.DoublePreferenceKey
+import app.aaps.core.keys.interfaces.PreferenceKey
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.VisibilityContext
 import app.aaps.core.keys.step
@@ -31,7 +32,9 @@ import app.aaps.core.ui.compose.stringResourceOrNull
 import app.aaps.core.ui.compose.unitLabel
 import app.aaps.core.ui.compose.valueFormat
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.round
 
 /**
  * Decimal places and slider step for a double preference.
@@ -100,6 +103,20 @@ fun AdaptiveDoublePreferenceItem(
             doubleKey = doubleKey,
             storedValue = value,
             onStoredValueChange = { state.value = it },
+            title = stringResource(effectiveTitle),
+            summary = summary,
+            enabled = visibility.enabled
+        )
+        return
+    }
+
+    if (unitType == UnitType.GLUCOSE) {
+        GlucoseMgdlSlider(
+            key = doubleKey,
+            valueMgdl = value,
+            minMgdl = doubleKey.min,
+            maxMgdl = doubleKey.max,
+            onValueChangeMgdl = { state.value = it },
             title = stringResource(effectiveTitle),
             summary = summary,
             enabled = visibility.enabled
@@ -217,6 +234,70 @@ private fun GlucoseRangeSlider(
                 if (enabled) {
                     // Rounded to the step first, so a typed 2.46 or a slider position like 2.4999 is stored as 2.5.
                     onStoredValueChange(GlucoseRange.fromUnits(roundToStep(newValue, step), units))
+                }
+            },
+            valueRange = minDisplay..maxDisplay,
+            step = step,
+            showValue = true,
+            valueFormat = if (isMgdl) NumberFormat.INTEGER else NumberFormat.DECIMAL_1,
+            unitLabel = if (isMgdl) CoreUiStrings.mgdl else CoreUiStrings.mmol,
+            dialogLabel = title,
+            dialogSummary = summary,
+            enabled = enabled
+        )
+    }
+}
+
+/**
+ * A glucose value ([UnitType.GLUCOSE]) on a slider in the unit of the profile, with the unit shown.
+ * The value, [minMgdl] and [maxMgdl] are mg/dL; [onValueChangeMgdl] gets mg/dL back, rounded to a whole
+ * mg/dL. In mmol/L the slider moves in steps of 0.1 and its ends are rounded inwards, so it never goes
+ * past the mg/dL limits.
+ */
+@Composable
+internal fun GlucoseMgdlSlider(
+    key: PreferenceKey,
+    valueMgdl: Double,
+    minMgdl: Double,
+    maxMgdl: Double,
+    onValueChangeMgdl: (Double) -> Unit,
+    title: String,
+    summary: String?,
+    enabled: Boolean
+) {
+    val units = LocalProfileUtil.current.units
+    val theme = LocalPreferenceTheme.current
+    val isMgdl = units == GlucoseUnit.MGDL
+    val step = if (isMgdl) 1.0 else 0.1
+    val minDisplay = if (isMgdl) minMgdl else ceil(minMgdl * Constants.MGDL_TO_MMOLL * 10.0) / 10.0
+    val maxDisplay = if (isMgdl) maxMgdl else floor(maxMgdl * Constants.MGDL_TO_MMOLL * 10.0) / 10.0
+    val shown = if (isMgdl) valueMgdl else valueMgdl * Constants.MGDL_TO_MMOLL
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(theme.padding)
+    ) {
+        TextWithSyncBadge(
+            text = title,
+            key = key,
+            style = theme.titleTextStyle,
+            color = theme.titleColor.let { if (enabled) it else it.copy(alpha = theme.disabledOpacity) }
+        )
+        if (summary != null) {
+            Text(
+                text = summary,
+                style = theme.summaryTextStyle,
+                color = theme.summaryColor.let { if (enabled) it else it.copy(alpha = theme.disabledOpacity) }
+            )
+        }
+        PreferenceSliderWithButtons(
+            value = shown.coerceIn(minDisplay, maxDisplay),
+            onValueChange = { newValue ->
+                if (enabled) {
+                    val stepped = roundToStep(newValue, step)
+                    val mgdl = if (isMgdl) stepped else stepped * Constants.MMOLL_TO_MGDL
+                    onValueChangeMgdl(round(mgdl).coerceIn(minMgdl, maxMgdl))
                 }
             },
             valueRange = minDisplay..maxDisplay,

@@ -761,7 +761,6 @@
     <string name="aimi_adaptation_metric_value_minutes" comment="%1$s=a duration in minutes. Example: 55 min">%1$s min</string>
     <string name="aimi_adaptation_metric_value_percent" comment="%1$s=a percentage with one decimal. Example: 82.5 percent">%1$s%%</string>
     <string name="aimi_adaptation_metric_value_units" comment="%1$s=insulin units with two decimals. Example: 0.50 U">%1$s U</string>
-    <string name="aimi_adaptation_metric_value_mgdl" comment="%1$s=a glucose error in mg/dL with one decimal. Example: 12.5 mg/dL">%1$s mg/dL</string>
     <!-- In-app user manual -->
     <string name="user_manual">User manual</string>
     <string name="manual_title">User Manual – OpenAPS AIMI</string>

@@ -676,7 +676,7 @@ enum class IntKey(
         title = KeysStrings.pref_title_aimi_sos_threshold,
         summary = KeysStrings.pref_summary_aimi_sos_threshold,
         dependency = BooleanKey.AimiEmergencySosEnable,
-        unitType = UnitType.MGDL,
+        unitType = UnitType.GLUCOSE,
     ),
     /**
      * How much the manual Boost of the Essential skin raises its three ceilings, in percent of the user's
@@ -700,7 +700,7 @@ enum class IntKey(
         title = KeysStrings.pref_title_aimi_sos_immediate_threshold,
         summary = KeysStrings.pref_summary_aimi_sos_immediate_threshold,
         dependency = BooleanKey.AimiEmergencySosEnable,
-        unitType = UnitType.MGDL,
+        unitType = UnitType.GLUCOSE,
     ),
     /** Minutes without a valid CGM reading before a missing-data SOS SMS. */
     AimiEmergencySosStaleThreshold(

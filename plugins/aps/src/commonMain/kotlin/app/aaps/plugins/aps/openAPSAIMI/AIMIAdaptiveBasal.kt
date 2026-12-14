@@ -117,7 +117,7 @@ class AIMIAdaptiveBasal @Inject constructor(
                  val floorRate = max(0.1, input.profileBasal * 0.40)
                  // Only intervene if current temp is 0 (or very low) to "resume" or "hold"
                  if (input.lastTempIsZero || (input.minutesSinceLastChange > 5 && input.delta < 0)) {
-                      val r = "LLM-SoftFloor (Pred=${fmt.to0Decimal(input.predictedBg)}, Conf=${fmt.to0Decimal(input.auditorConfidence * 100)}%) -> ${fmt.to2Decimal(floorRate)}U/h"
+                      val r = "LLM-SoftFloor (Pred=${AimiBgText.bg(input.predictedBg)}, Conf=${fmt.to0Decimal(input.auditorConfidence * 100)}%) -> ${fmt.to2Decimal(floorRate)}U/h"
                       log.debug(LTag.AIMI, "AIMI+ $r")
                       return Decision(floorRate, 30, r)
                  }
@@ -137,7 +137,7 @@ class AIMIAdaptiveBasal @Inject constructor(
                 input.minutesSinceLastChange < 15 -> (kickerStartMin + 10)
                 else                              -> kickerMaxMin
             }
-            val r = "plateau kicker (BG=${fmt.to0Decimal(input.bg)}, Δ≈0, R2=${fmt.to2Decimal(input.r2)}) → ${fmt.to2Decimal(target)}U/h × ${dur}m"
+            val r = "plateau kicker (BG=${AimiBgText.bg(input.bg)}, Δ≈0, R2=${fmt.to2Decimal(input.r2)}) → ${fmt.to2Decimal(target)}U/h × ${dur}m"
             log.debug(LTag.AIMI, "AIMI+ $r")
             return Decision(target, dur, r)
         }
@@ -176,7 +176,7 @@ class AIMIAdaptiveBasal @Inject constructor(
                  if (input.delta > -6.0) {
                      val floorRate = max(0.1, input.profileBasal * 0.40)
                      if (input.lastTempIsZero || (input.minutesSinceLastChange > 5 && input.delta < 0)) {
-                         val r = "LLM-SoftFloor (Pred=${aimiFmt0(input.predictedBg)}, Conf=${aimiFmt0(input.auditorConfidence * 100)}%) → ${aimiFmt2(floorRate)}U/h"
+                         val r = "LLM-SoftFloor (Pred=${AimiBgText.bg(input.predictedBg)}, Conf=${aimiFmt0(input.auditorConfidence * 100)}%) → ${aimiFmt2(floorRate)}U/h"
                          return Decision(floorRate, 30, r)
                      }
                  }
@@ -200,7 +200,7 @@ class AIMIAdaptiveBasal @Inject constructor(
                     input.minutesSinceLastChange < 15 -> (settings.kickerStartMin + 10)
                     else                              -> settings.kickerMaxMin
                 }
-                val r = "plateau kicker (BG=${aimiFmt0(input.bg)}, Δ≈0, R2=${aimiFmt2(input.r2)}) → ${aimiFmt2(target)}U/h × ${dur}m"
+                val r = "plateau kicker (BG=${AimiBgText.bg(input.bg)}, Δ≈0, R2=${aimiFmt2(input.r2)}) → ${aimiFmt2(target)}U/h × ${dur}m"
                 return Decision(target, dur, r)
             }
 

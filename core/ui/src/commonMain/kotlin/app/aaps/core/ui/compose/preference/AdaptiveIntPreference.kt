@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import app.aaps.core.data.format.NumberFormat
+import app.aaps.core.keys.UnitType
 import app.aaps.core.keys.interfaces.IntPreferenceKey
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.VisibilityContext
@@ -54,6 +55,20 @@ fun AdaptiveIntPreferenceItem(
     // Get formatting info from UnitType
     val unitType = intKey.unitType
     val valueFormatRef = unitType.valueFormat()
+
+    if (unitType == UnitType.GLUCOSE) {
+        GlucoseMgdlSlider(
+            key = intKey,
+            valueMgdl = value.toDouble(),
+            minMgdl = intKey.min.toDouble(),
+            maxMgdl = intKey.max.toDouble(),
+            onValueChangeMgdl = { state.value = it.toInt() },
+            title = stringResource(effectiveTitle),
+            summary = stringResourceOrNull(intKey.summary),
+            enabled = visibility.enabled
+        )
+        return
+    }
 
     // Get unit label from UnitType (for dialog input suffix)
     val unitLabelRef = unitType.unitLabel() ?: unit.takeIf { it.isNotEmpty() }?.let { TextRef.Literal(it) }

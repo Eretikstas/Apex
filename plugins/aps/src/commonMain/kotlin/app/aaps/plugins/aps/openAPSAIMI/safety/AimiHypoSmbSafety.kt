@@ -1,5 +1,6 @@
 package app.aaps.plugins.aps.openAPSAIMI.safety
 
+import app.aaps.plugins.aps.openAPSAIMI.AimiBgText
 import app.aaps.plugins.aps.openAPSAIMI.activity.ActivityContext
 import app.aaps.plugins.aps.openAPSAIMI.activity.ActivityState
 import app.aaps.plugins.aps.openAPSAIMI.math.AimiTickPolicyMath
@@ -55,15 +56,15 @@ internal object AimiHypoSmbSafety {
                 stopBasal = true
                 isHypoRisk = true
                 factors.add(0.0f)
-                reasonBuilder.append(phrase.line("bg_drop_high_critical", dropPerHour))
+                reasonBuilder.append(phrase.line("bg_drop_high_critical", AimiBgText.change(dropPerHour)))
             } else if (currentBG < 110f) {
                 stopBasal = false
                 factors.add(0.5f)
-                reasonBuilder.append(phrase.line("bg_drop_high_warning", dropPerHour))
+                reasonBuilder.append(phrase.line("bg_drop_high_warning", AimiBgText.change(dropPerHour)))
             }
         }
         if (delta >= 20f && combinedDelta >= 15f && !honeymoon && currentBG > targetBG) {
-            reasonBuilder.append(phrase.line("bg_rapid_rise", delta))
+            reasonBuilder.append(phrase.line("bg_rapid_rise", AimiBgText.change(delta)))
         } else {
             when {
                 combinedDelta < 1f -> {
@@ -505,7 +506,7 @@ internal object AimiHypoSmbSafety {
         val activityRatio = input.futureActivity / (input.currentActivity + 0.0001)
         reason.append(phrase.line("calc_dynamic_peaktime"))
         reason.append(phrase.line("profile_peak_time", input.profilePeakTime))
-        reason.append(phrase.line("bg_delta", input.bg, input.delta))
+        reason.append(phrase.line("bg_delta", AimiBgText.bg(input.bg), AimiBgText.change(input.delta)))
         val hyperCorrectionFactor = when {
             input.bg <= 130 || input.delta <= 4 -> 1.0
             input.bg in 130.0..240.0 -> 0.6 - (input.bg - 130) * (0.6 - 0.3) / (240 - 130)

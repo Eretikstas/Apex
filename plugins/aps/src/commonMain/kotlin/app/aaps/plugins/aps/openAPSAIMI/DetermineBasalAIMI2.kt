@@ -5572,7 +5572,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         val maxCarbAbsorptionRate = 30
         val maxCI = round(maxCarbAbsorptionRate * csf * 5 / 60, 1)
         if (work.ci > maxCI) {
-            work.consoleError.add(rh.gs(ApsStrings.console_limiting_carb_impact, work.ci, maxCI, maxCarbAbsorptionRate))
+            work.consoleError.add(rh.gs(ApsStrings.console_limiting_carb_impact, AimiBgText.change(work.ci), AimiBgText.change(maxCI), maxCarbAbsorptionRate))
             work.ci = maxCI.toFloat()
         }
         var remainingCATimeMin = 2.0
@@ -5594,7 +5594,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         } else {
             min(remainingCATime * 60 / 5 / 2, max(0.0, ctx.mealData.mealCOB * csf / ciCurrentImpact))
         }
-        work.consoleError.add(rh.gs(ApsStrings.console_carb_impact, ciCurrentImpact, round(cid * 5 / 60 * 2, 1), round(remainingCIpeak, 1)))
+        work.consoleError.add(rh.gs(ApsStrings.console_carb_impact, AimiBgText.change(ciCurrentImpact), round(cid * 5 / 60 * 2, 1), AimiBgText.change(remainingCIpeak)))
 
         return AimiWCycleCsfCarbImpactStage(
             csf = csf,
@@ -6711,7 +6711,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         b.pkpdRuntime?.let { runtime ->
             val profileIsf = b.profile.sens
             if (kotlin.math.abs(runtime.fusedIsf - profileIsf) > 0.5) {
-                learnersParts.add("ISF:" + runtime.fusedIsf.toInt())
+                learnersParts.add("ISF:" + AimiBgText.isf(runtime.fusedIsf))
             }
         }
         val reactivityFactor = unifiedReactivityLearner.getCombinedFactor(work.hourOfDay)
@@ -10344,8 +10344,8 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         stepCount: Int?,
         heartRate: Double?
     ) {
-        val bgStr = aimiFmt0(bg)
-        val deltaStr = aimiFmt1(delta)
+        val bgStr = AimiBgText.bg(bg)
+        val deltaStr = AimiBgText.change(delta)
         val peakStr = aimiFmt1(peakTime)
 
 //  reason.append("  → 🕒 PeakTime=$peakStr min | BG=$bgStr Δ$deltaStr")
@@ -10375,7 +10375,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             rh.gs(ApsStrings.autodrive_status, autodriveDisplay, activeModeName),
         )
         rT.reason.appendLine(
-            "📊 TIR: <70: ${aimiFmt1(currentTIRLow)}% | 70–180: ${aimiFmt1(currentTIRRange)}% | >180: ${aimiFmt1(currentTIRAbove)}%",
+            "📊 TIR: <${AimiBgText.bg(70)}: ${aimiFmt1(currentTIRLow)}% | ${AimiBgText.bg(70)}–${AimiBgText.bg(180)}: ${aimiFmt1(currentTIRRange)}% | >${AimiBgText.bg(180)}: ${aimiFmt1(currentTIRAbove)}%",
         )
         appendCompactLog(reasonAimi, tp, bg, delta, recentSteps5Minutes ?: 0, averageBeatsPerMinute)
         rT.reason.append(reasonAimi.toString())
@@ -10687,7 +10687,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 || therapy.lunchTime || therapy.dinnerTime || therapy.bfastTime
             when {
                 bg <= floor -> {
-                    rT.reason.append(rh.gs(ApsStrings.lgs_triggered, aimiFmt0(bg), aimiFmt0(hypoGuard)))
+                    rT.reason.append(rh.gs(ApsStrings.lgs_triggered, AimiBgText.bg(bg), AimiBgText.bg(hypoGuard)))
                     rT.duration = maxOf(duration, 30)
                     rT.rate = 0.0
                     recordBasalActionType("suspend")
@@ -10739,19 +10739,19 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             if (lgsReason != null) {
                 val lgsLine = when (lgsReason) {
                     HypoLgsBlockReason.BG_NOW ->
-                        rh.gs(ApsStrings.lgs_triggered, aimiFmt0(bg), aimiFmt0(hypoGuard))
+                        rh.gs(ApsStrings.lgs_triggered, AimiBgText.bg(bg), AimiBgText.bg(hypoGuard))
                     HypoLgsBlockReason.PREDICTED_MIN_CURVE ->
                         rh.gs(
                             ApsStrings.lgs_triggered_min_pred,
-                            aimiFmt0(minPredCurve ?: hypoPredForLgs),
-                            aimiFmt0(hypoGuard),
+                            AimiBgText.bg(minPredCurve ?: hypoPredForLgs),
+                            AimiBgText.bg(hypoGuard),
                         )
                     HypoLgsBlockReason.PREDICTED_AND_EVENTUAL, HypoLgsBlockReason.FAST_FALL ->
                         rh.gs(
                             ApsStrings.lgs_triggered_predicted,
-                            aimiFmt0(hypoPredForLgs),
-                            aimiFmt0(hypoEventualForLgs),
-                            aimiFmt0(hypoGuard),
+                            AimiBgText.bg(hypoPredForLgs),
+                            AimiBgText.bg(hypoEventualForLgs),
+                            AimiBgText.bg(hypoGuard),
                         )
                 }
                 rT.reason.append(lgsLine)
@@ -11111,10 +11111,10 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         val bgTrend = (lastValue - firstValue) / count.toFloat()
 
         reason.append(rh.gs(ApsStrings.bg_trend_analysis))
-        reason.append(rh.gs(ApsStrings.first_bg_value, firstValue))
-        reason.append(rh.gs(ApsStrings.last_bg_value, lastValue))
+        reason.append(rh.gs(ApsStrings.first_bg_value, AimiBgText.bg(firstValue)))
+        reason.append(rh.gs(ApsStrings.last_bg_value, AimiBgText.bg(lastValue)))
         reason.append(rh.gs(ApsStrings.number_of_values, count))
-        reason.append(rh.gs(ApsStrings.calculated_trend, bgTrend))
+        reason.append(rh.gs(ApsStrings.calculated_trend, AimiBgText.change(bgTrend)))
         return bgTrend
     }
 
@@ -14939,6 +14939,8 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         kinetics_view: InsulinKineticsView? = null,
         mlTick: AimiMlTick? = null,
     ): RT {
+        // Glucose in the decision text follows the units of the person (the maths stays in mg/dL).
+        AimiBgText.mmol = profile.out_units.startsWith("mmol", ignoreCase = true)
         // AIMI ML plugin (spec 7, section 2.1): the inputs every request needs, also on a skipped or failed tick.
         mlTick?.begin(currentTime, glucose_status, iob_data_array.firstOrNull()?.iob, mealData, autosens_data.ratio, profile)
         // Sync legacy prebolus latch into causal state for the replay harness.

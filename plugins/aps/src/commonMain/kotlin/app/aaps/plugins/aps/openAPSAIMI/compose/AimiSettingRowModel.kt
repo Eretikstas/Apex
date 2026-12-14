@@ -54,8 +54,11 @@ private fun displayDecimals(key: DoublePreferenceKey): Int =
 internal fun aimiValueOf(key: PreferenceKey, raw: Any, unit: TextRef?): AimiSettingValue =
     when (key) {
         is UnitDoublePreferenceKey -> AimiSettingValue.Glucose((raw as Number).toDouble())
-        is DoublePreferenceKey     -> AimiSettingValue.Number((raw as Number).toDouble(), displayDecimals(key), key.unitType.unitLabel() ?: unit)
-        is IntPreferenceKey        -> AimiSettingValue.Number((raw as Number).toDouble(), 0, key.unitType.unitLabel() ?: unit)
+        // A glucose setting (UnitType.GLUCOSE) is stored in mg/dL and shown in the units of the person.
+        is DoublePreferenceKey     -> if (key.unitType == UnitType.GLUCOSE) AimiSettingValue.Glucose((raw as Number).toDouble())
+        else AimiSettingValue.Number((raw as Number).toDouble(), displayDecimals(key), key.unitType.unitLabel() ?: unit)
+        is IntPreferenceKey        -> if (key.unitType == UnitType.GLUCOSE) AimiSettingValue.Glucose((raw as Number).toDouble())
+        else AimiSettingValue.Number((raw as Number).toDouble(), 0, key.unitType.unitLabel() ?: unit)
         is BooleanPreferenceKey    -> AimiSettingValue.Switch(raw as Boolean)
         else                       -> AimiSettingValue.Text(raw.toString())
     }

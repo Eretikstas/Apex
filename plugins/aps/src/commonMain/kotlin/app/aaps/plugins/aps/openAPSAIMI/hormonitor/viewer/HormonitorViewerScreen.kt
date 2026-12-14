@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.LocalProfileUtil
 import app.aaps.core.ui.compose.AapsFilledCard
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTopAppBar
@@ -235,7 +236,9 @@ private fun DayDetailSections(d: HormonitorDayDetail, dateFormatter: AimiDateFor
         DistributionBlock(stringResource(ApsStrings.aimi_hormonitor_safety_gates), d.safety.safetyGates)
         DistributionBlock(stringResource(ApsStrings.aimi_hormonitor_safety_phases), d.safety.safetyPhases)
         KeyValueRow(stringResource(ApsStrings.aimi_hormonitor_hypo_suppressed), "${d.safety.predictiveHypoSuppressedCount}")
-        StatRow(stringResource(ApsStrings.aimi_hormonitor_composite_min), d.safety.compositeMinMgdl, ::num0)
+        // The value is mg/dL; show it in the units of the person.
+        val profileUtil = LocalProfileUtil.current
+        StatRow(stringResource(ApsStrings.aimi_hormonitor_composite_min), d.safety.compositeMinMgdl) { v -> v?.let { profileUtil.fromMgdlToStringInUnits(it) } ?: "—" }
     }
 }
 

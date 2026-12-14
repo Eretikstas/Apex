@@ -1,5 +1,6 @@
 package app.aaps.plugins.aps.openAPSAIMI.safety
 
+import app.aaps.plugins.aps.openAPSAIMI.AimiBgText
 import app.aaps.plugins.aps.openAPSAIMI.model.DecisionResult
 
 /**
@@ -64,7 +65,7 @@ internal fun resolveSafetyStart(
     when (tierMatch?.tier) {
         LgsTierKind.TIER1_BG_REAL -> {
             val reasonStr =
-                "LGS_BG_ACTUEL: BG=${bgNow.toInt()} <= Th=${lgsTh.toInt()} — Arrêt insuline total (pred=${predNow.toInt()} ev=${eventualNow.toInt()})"
+                "LGS_BG_ACTUEL: BG=${AimiBgText.bg(bgNow)} <= Th=${AimiBgText.bg(lgsTh)} — Arrêt insuline total (pred=${AimiBgText.bg(predNow)} ev=${AimiBgText.bg(eventualNow)})"
             val line = "🛑 SAFETY_LGS_TIER1 $reasonStr"
             return SafetyStartResolution(
                 decision = DecisionResult.Applied(
@@ -82,7 +83,7 @@ internal fun resolveSafetyStart(
         LgsTierKind.TIER2_PRED_LOW -> {
             val safeBasal = currentBasalUph * 0.25
             val reasonStr =
-                "LGS_PRED_LOW: pred=${predNow.toInt()} <= Th=${lgsTh.toInt()} (BG actuel=${bgNow.toInt()} OK) — Basale réduite 25%"
+                "LGS_PRED_LOW: pred=${AimiBgText.bg(predNow)} <= Th=${AimiBgText.bg(lgsTh)} (BG actuel=${AimiBgText.bg(bgNow)} OK) — Basale réduite 25%"
             val line = "🟠 SAFETY_LGS_TIER2 $reasonStr"
             return SafetyStartResolution(
                 decision = DecisionResult.Applied(

@@ -1,5 +1,6 @@
 package app.aaps.plugins.aps.openAPSAIMI.smb
 
+import app.aaps.plugins.aps.openAPSAIMI.AimiBgText
 import app.aaps.core.interfaces.aps.MealData
 import app.aaps.core.interfaces.aps.RT
 import app.aaps.core.interfaces.aps.GlucoseStatusAIMI
@@ -399,7 +400,7 @@ object SmbInstructionExecutor {
         val alpha = SmbMpcPiBlend.computeAlpha(deltaScore)
         val piDoseForBlend = finalInsulinDose.coerceAtLeast(0.0)
         if (postHypoRecent && input.glucoseStatus.delta > SmbMpcPiBlend.FAST_RISE_DELTA_THRESHOLD) {
-            input.rT.reason.append(" | Post-hypo blend dampen (minBG<70)")
+            input.rT.reason.append(" | Post-hypo blend dampen (minBG<${AimiBgText.bg(70)})")
         }
         input.rT.reason.appendLine(
             input.rh.gs(
@@ -524,7 +525,7 @@ object SmbInstructionExecutor {
         val freshnessPct = (activity?.let { (1.0 - it.postWindowFraction).coerceIn(0.0, 1.0) } ?: 0.0) * 100.0
         val activityStage = activity?.stage?.name ?: "n/a"
         input.rT.reason.append(
-            "\nPKPD: DIA=${input.pkpdRuntime?.params?.diaHrs?.let { aimiFmt0(it * 60.0) } ?: "n/a"} min, Peak=${input.pkpdRuntime?.params?.peakMin?.let { aimiFmt0(it) } ?: "n/a"} min, Tail=${aimiFmt0((input.pkpdRuntime?.tailFraction ?: 0.0) * 100.0)}%, Activity=${aimiFmt0(activityPct)}% ($activityStage, anticip=${aimiFmt0(anticipationPct)}%, fresh=${aimiFmt0(freshnessPct)}%), ISF(fused)=${input.pkpdRuntime?.fusedIsf?.let { aimiFmt0(it) } ?: "n/a"} (profile=${input.pkpdRuntime?.profileIsf?.let { aimiFmt0(it) } ?: "n/a"}, TDD=${input.pkpdRuntime?.tddIsf?.let { aimiFmt0(it) } ?: "n/a"}, scale=${aimiFmt2(input.pkpdRuntime?.pkpdScale ?: Double.NaN)})"
+            "\nPKPD: DIA=${input.pkpdRuntime?.params?.diaHrs?.let { aimiFmt0(it * 60.0) } ?: "n/a"} min, Peak=${input.pkpdRuntime?.params?.peakMin?.let { aimiFmt0(it) } ?: "n/a"} min, Tail=${aimiFmt0((input.pkpdRuntime?.tailFraction ?: 0.0) * 100.0)}%, Activity=${aimiFmt0(activityPct)}% ($activityStage, anticip=${aimiFmt0(anticipationPct)}%, fresh=${aimiFmt0(freshnessPct)}%), ISF(fused)=${input.pkpdRuntime?.fusedIsf?.let { AimiBgText.isf(it) } ?: "n/a"} (profile=${input.pkpdRuntime?.profileIsf?.let { AimiBgText.isf(it) } ?: "n/a"}, TDD=${input.pkpdRuntime?.tddIsf?.let { AimiBgText.isf(it) } ?: "n/a"}, scale=${aimiFmt2(input.pkpdRuntime?.pkpdScale ?: Double.NaN)})"
         )
 
         val bypassTag = if (audit?.mealBypass == true) " [BYPASS]" else ""

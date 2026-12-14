@@ -1,5 +1,6 @@
 package app.aaps.plugins.aps.openAPSAIMI.effects
 
+import app.aaps.plugins.aps.openAPSAIMI.AimiBgText
 import app.aaps.core.interfaces.aps.IobTotal
 import app.aaps.core.interfaces.aps.MealData
 import app.aaps.core.interfaces.aps.RT
@@ -114,7 +115,7 @@ internal fun decideInsulinReqActivityRelaxAndMicrobolus(
         val smbInterval = smbIntervalPort.calculateSMBInterval()
         val intervalStr = aimiFmt1(smbInterval.toDouble())
         val lastBolusStr = aimiFmt1(lastBolusAge)
-        val deltaStr = aimiFmt1(delta.toDouble())
+        val deltaStr = AimiBgText.change(delta.toDouble())
         rT.reason.append(" [SMB interval=")
         rT.reason.append(intervalStr)
         rT.reason.append(" min, lastBolusAge=")
@@ -122,7 +123,7 @@ internal fun decideInsulinReqActivityRelaxAndMicrobolus(
         rT.reason.append(" min, Δ=")
         rT.reason.append(deltaStr)
         rT.reason.append(", BG=")
-        rT.reason.append(bg.toInt().toString())
+        rT.reason.append(AimiBgText.bg(bg))
         rT.reason.append("] ")
 
         val nextBolusMins = AimiTickPolicyMath.round(smbInterval - lastBolusAge, 0)

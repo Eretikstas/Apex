@@ -30,7 +30,14 @@ enum class UnitType {
      * number keeps its old form: below 10 is mmol/L, from 10 up is mg/dL (`GlucoseRange` in `:core:data`).
      * The key's `min` and `max` are in mg/dL.
      */
-    GLUCOSE_RANGE
+    GLUCOSE_RANGE,
+
+    /**
+     * A glucose value (or a glucose difference) stored in mg/dL and shown, and typed, in the unit of
+     * the profile. Unlike [MGDL], which is always shown in mg/dL, a person on mmol/L sees mmol/L.
+     * The key's `min`, `max` and default are in mg/dL. Used by the AIMI glucose settings.
+     */
+    GLUCOSE
 }
 
 /**

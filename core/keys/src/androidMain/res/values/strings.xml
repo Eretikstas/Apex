@@ -605,14 +605,14 @@
     <string name="pref_summary_aimi_tpo_notify_on_apply">Shows a system notification when a 45 min protection session starts or ends. Tap to open OpenAPS AIMI preferences.</string>
     <string name="pref_title_aimi_dyn_isf_trajectory_max_fraction">DynISF trajectory: max ISF change per tick</string>
     <string name="pref_summary_aimi_dyn_isf_trajectory_max_fraction">Cap on relative ISF adjustment from trajectory (e.g. 0.06 = at most about 6% tighter ISF on a strong rise, or 6% looser on a strong fall). Lower = safer, smaller benefit.</string>
-    <string name="pref_title_aimi_hyper_established_dev">HTR established deviation (mg/dL above target)</string>
+    <string name="pref_title_aimi_hyper_established_dev">HTR established deviation (above target)</string>
     <string name="pref_summary_aimi_hyper_established_dev">0 = TDD-scaled default (~80). Deviation above target for ESTABLISHED tier.</string>
-    <string name="pref_title_aimi_hyper_deep_dev">HTR deep deviation (mg/dL above target)</string>
+    <string name="pref_title_aimi_hyper_deep_dev">HTR deep deviation (above target)</string>
     <string name="pref_summary_aimi_hyper_deep_dev">0 = TDD-scaled default (~120). Deviation above target for DEEP plateau tier.</string>
     <string name="aimi_tube_advanced_title">Straight-line tube (tuning)</string>
-    <string name="aimi_tube_hypo_floor_title">Tube: minimum predicted BG floor (mg/dL)</string>
+    <string name="aimi_tube_hypo_floor_title">Tube: minimum predicted BG floor</string>
     <string name="aimi_tube_hypo_floor_summary">Robust hypo constraint: SMB cap scale is only allowed if min predicted BG minus estimated SMB effect stays at or above this value.</string>
-    <string name="aimi_tube_hyper_band_title">Tube: hyper band above target (mg/dL)</string>
+    <string name="aimi_tube_hyper_band_title">Tube: hyper band above target</string>
     <string name="aimi_tube_hyper_band_summary">Eventual BG above target + this band triggers stronger pull toward larger SMB caps (within the hypo tube).</string>
     <string name="aimi_tube_aggressiveness_title">Tube: aggressiveness</string>
     <string name="aimi_tube_aggressiveness_summary">1.0 = default. Higher = more correction appetite (stronger hyper pull, less command smoothing). Lower = gentler caps.</string>
@@ -630,9 +630,9 @@
     <string name="aimi_gov_hypo_rate_enter_summary">Fraction of recent samples with BG below the hypo threshold required to enter conservative HOLD (0–1). Lower = harder to trigger.</string>
     <string name="aimi_gov_hypo_rate_exit_title">Governance: hypo rate to exit HOLD</string>
     <string name="aimi_gov_hypo_rate_exit_summary">Must stay below this (and no severe sample) to leave HOLD after hysteresis. Should be lower than enter rate.</string>
-    <string name="aimi_gov_hypo_bg_mgdl_title">Governance: hypo BG threshold (mg/dL)</string>
+    <string name="aimi_gov_hypo_bg_mgdl_title">Governance: hypo BG threshold</string>
     <string name="aimi_gov_hypo_bg_mgdl_summary">Post-sample BG below this counts toward hypo rate in the rolling governance window.</string>
-    <string name="aimi_gov_severe_hypo_bg_mgdl_title">Governance: severe hypo BG (mg/dL)</string>
+    <string name="aimi_gov_severe_hypo_bg_mgdl_title">Governance: severe hypo BG</string>
     <string name="aimi_gov_severe_hypo_bg_mgdl_summary">Any sample at or below this uses the stricter severe tier floors/decays. Kept strictly below the hypo threshold.</string>
     <string name="aimi_gov_hold_basal_floor_rate_title">HOLD: basal scaling floor (rate tier)</string>
     <string name="aimi_gov_hold_basal_floor_rate_summary">Minimum universal basal scaling factor while HOLD applies without a severe sample in the window.</string>
@@ -652,7 +652,7 @@
     <string name="aimi_gov_hold_agg_decay_severe_summary">Aggressiveness decay per update when severe tier applies.</string>
     <string name="aimi_gov_anticipation_lookback_samples_title">Governance: anticipation lookback (samples)</string>
     <string name="aimi_gov_anticipation_lookback_samples_summary">How many recent learning samples (typically 5 min apart) are used to score short-horizon prediction relief. Rounded to a whole number.</string>
-    <string name="aimi_gov_anticipation_margin_mgdl_title">Governance: anticipation margin above hypo (mg/dL)</string>
+    <string name="aimi_gov_anticipation_margin_mgdl_title">Governance: anticipation margin above hypo</string>
     <string name="aimi_gov_anticipation_margin_mgdl_summary">Minimum predicted BG must be at least hypo threshold plus this margin to count as recovery-oriented for relief.</string>
     <string name="aimi_gov_anticipation_hypo_damp_title">Governance: anticipation hypo dampening</string>
     <string name="aimi_gov_anticipation_hypo_damp_summary">When relief is high, weighted hypo rate for HOLD enter/exit is multiplied by (1 minus this fraction times relief). 0 disables hypo dampening from predictions.</string>

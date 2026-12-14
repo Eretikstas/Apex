@@ -1,5 +1,6 @@
 package app.aaps.plugins.aps.openAPSAIMI.basal
 
+import app.aaps.plugins.aps.openAPSAIMI.AimiBgText
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.plugins.aps.openAPSAIMI.AIMIAdaptiveBasal
 import app.aaps.plugins.aps.openAPSAIMI.aimiFmt1
@@ -115,7 +116,7 @@ class BasalPlanner @Inject constructor(
             return BasalPlan(
                 rateUph = 0.0,
                 durationMin = HYPO_SUSPEND_MIN,
-                reason = "Predictive Low: Bg ${mgdl.toInt()} -> ${projected30.toInt()} < $lgs (ShortΔ ${aimiFmt1(short)})"
+                reason = "Predictive Low: Bg ${AimiBgText.bg(mgdl)} -> ${AimiBgText.bg(projected30)} < ${AimiBgText.bg(lgs)} (ShortΔ ${AimiBgText.change(short)})"
             )
         }
 
@@ -144,7 +145,7 @@ class BasalPlanner @Inject constructor(
                 return BasalPlan(
                     rateUph = clampAndQuantize(rate, profileBasal, maxBasal, step),
                     durationMin = 20,
-                    reason = "High-flat kicker (BG=${mgdl.toInt()}, Delta=${aimiFmt2(d5)})"
+                    reason = "High-flat kicker (BG=${AimiBgText.bg(mgdl)}, Delta=${AimiBgText.change(d5)})"
                 )
             }
         }

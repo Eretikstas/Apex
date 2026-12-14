@@ -1,5 +1,6 @@
 package app.aaps.plugins.aps.openAPSAIMI.utils
 
+import app.aaps.plugins.aps.openAPSAIMI.AimiBgText
 import app.aaps.plugins.aps.openAPSAIMI.advisor.auditor.AuditorStatusTracker
 import app.aaps.plugins.aps.openAPSAIMI.advisor.auditor.AuditorVerdict
 import app.aaps.plugins.aps.openAPSAIMI.advisor.auditor.AuditorVerdictCache
@@ -49,7 +50,7 @@ object RtInstrumentationHelpers {
             !profileIsf.isNaN() && !fusedIsf.isNaN() && 
             abs(fusedIsf - profileIsf) > 0.5) {
             val scale = fusedIsf / profileIsf
-            parts.add("ISF ${profileIsf.toInt()}→${fusedIsf.toInt()}(×${safeFmt(scale)})")
+            parts.add("ISF ${AimiBgText.isf(profileIsf)}→${AimiBgText.isf(fusedIsf)}(×${safeFmt(scale)})")
         }
         
         // PKPD

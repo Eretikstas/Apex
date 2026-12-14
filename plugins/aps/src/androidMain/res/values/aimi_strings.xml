@@ -245,7 +245,7 @@
 
 <string name="aimi_adv_rec_htr_enable_title">Enable hyper trajectory SMB release (HTR)</string>
 
-<string name="aimi_adv_rec_htr_enable_desc">Sustained hyper with Autodrive V3 active but weak SMB delivery. HTR lifts V3 micro-bolus when scenario projection confirms a rise (not a fixed 200 mg/dL rule).</string>
+<string name="aimi_adv_rec_htr_enable_desc">Sustained hyper with Autodrive V3 active but weak SMB delivery. HTR lifts V3 micro-bolus when scenario projection confirms a rise (not a fixed 11.1 mmol/L (200 mg/dL) rule).</string>
 
 <string name="aimi_adv_rec_rbt_authority_title">Enable Recursive Belief Tree authority</string>
 
@@ -524,7 +524,7 @@
 
 <string name="aimi_sos_threshold_title">Critical Hypo Threshold</string>
 
-<string name="aimi_sos_threshold_summary">BG below which the SOS will be triggered (mg/dL).</string>
+<string name="aimi_sos_threshold_summary">BG below which the SOS will be triggered.</string>
 
 <string name="aimi_sos_permissions_title">Grant SMS &amp; Location Permissions</string>
 
@@ -747,7 +747,7 @@
 
 <string name="wcycle_invalid_day">♀️ WCycle: invalid day</string>
 
-<string name="eventual_bg_over_180_hyper_basalaimi">Eventual BG&gt;180 &amp; hyper → basalaimi adjustment.</string>
+<string name="eventual_bg_over_180_hyper_basalaimi">Eventual BG&gt;10 mmol/L (180 mg/dL) &amp; hyper → basalaimi adjustment.</string>
 
 <string name="aimi_plateau_high_boost">Boost => Hyper greater than 180 stable bg</string>
 
@@ -755,7 +755,7 @@
 
 <string name="aimi_plateau_prefs_title_menu">Plateau correction settings</string>
 
-<string name="oaps_aimi_highbg_title">High threshold (mg/dL)</string>
+<string name="oaps_aimi_highbg_title">High threshold</string>
 
 <string name="oaps_aimi_highbg_summary">Above this BG, the “plateau” logic may intensify basal.</string>
 
@@ -1106,13 +1106,13 @@
 
 <string name="aimi_adv_basal_rationale_hold_baseline">There is no clear pattern to change the basal profile.</string>
 
-<string name="aimi_adv_rec_hypos_action_reason">Lower Max SMB by 20% because time below 70 mg/dL is high</string>
+<string name="aimi_adv_rec_hypos_action_reason">Lower Max SMB by 20% because time below 3.9 mmol/L (70 mg/dL) is high</string>
 
 <string name="aimi_adv_rec_control_action_reason">Raise the lunch factor by up to 10 points, at most to 100, because time in range is below the goal</string>
 
 <string name="aimi_adv_rec_hypos_title">Hypo risk</string>
 
-<string name="aimi_adv_rec_hypos_desc" comment="%1$d=percent of time spent below 54 mg/dL. Example: 5%% of the time was below 54 mg/dL.">%1$d%% of the time was below 54 mg/dL. Dosing less is suggested.</string>
+<string name="aimi_adv_rec_hypos_desc" comment="%1$d=percent of time spent below 54 mg/dL. Example: 5%% of the time was below 54 mg/dL.">%1$d%% of the time was below 3.0 mmol/L (54 mg/dL). Dosing less is suggested.</string>
 
 <string name="aimi_adv_rec_control_title">Glucose control</string>
 
@@ -1120,7 +1120,7 @@
 
 <string name="aimi_adv_rec_hypers_title">High glucose</string>
 
-<string name="aimi_adv_rec_hypers_desc" comment="%1$d=percent of time spent above 180 mg/dL. Example: Time above 180 mg/dL is high (28%%).">Time above 180 mg/dL is high (%1$d%%). Check your meal ratios.</string>
+<string name="aimi_adv_rec_hypers_desc" comment="%1$d=percent of time spent above 180 mg/dL. Example: Time above 180 mg/dL is high (28%%).">Time above 10 mmol/L (180 mg/dL) is high (%1$d%%). Check your meal ratios.</string>
 
 <string name="aimi_adv_rec_basal_title">Basal is dominant</string>
 
@@ -1132,11 +1132,11 @@
 
 <string name="aimi_adv_rec_oref_isf_hypo_title">Hypo pattern: discuss ISF with your care team</string>
 
-<string name="aimi_adv_rec_oref_isf_hypo_desc">On-device OREF/ML marks hypo priority. About %1$s%% of CGM time was below 70 mg/dL. Ask your clinician whether a modestly higher ISF (more mg/dL per unit = gentler corrections) fits your profile—avoid abrupt one-step jumps.</string>
+<string name="aimi_adv_rec_oref_isf_hypo_desc">On-device OREF/ML marks hypo priority. About %1$s%% of CGM time was below 3.9 mmol/L (70 mg/dL). Ask your clinician whether a modestly higher ISF (a bigger drop per unit = gentler corrections) fits your profile—avoid abrupt one-step jumps.</string>
 
 <string name="aimi_adv_rec_oref_isf_hyper_title">High pattern: ISF direction with your team</string>
 
-<string name="aimi_adv_rec_oref_isf_hyper_desc">Time above 180 is about %1$s%% with few lows. Discuss whether profile ISF should allow slightly stronger corrections (often a modestly lower ISF in mg/dL per U)—only with clinician oversight.</string>
+<string name="aimi_adv_rec_oref_isf_hyper_desc">Time above 10 mmol/L (180 mg/dL) is about %1$s%% with few lows. Discuss whether profile ISF should allow slightly stronger corrections (often a modestly lower ISF)—only with clinician oversight.</string>
 
 <string name="aimi_adv_rec_oref_isf_mixed_title">Mixed highs and lows: ISF trade-offs</string>
 
@@ -1148,7 +1148,7 @@
 
 <string name="aimi_adv_rec_oref_ic_hyper_title">Post-meal highs: verify carb ratios</string>
 
-<string name="aimi_adv_rec_oref_ic_hyper_desc">OREF focus is hyper with about %1$s%% of time above 180 mg/dL. Check IC (carb ratio) accuracy and timing; adjust only in small supervised steps.</string>
+<string name="aimi_adv_rec_oref_ic_hyper_desc">OREF focus is hyper with about %1$s%% of time above 10 mmol/L (180 mg/dL). Check IC (carb ratio) accuracy and timing; adjust only in small supervised steps.</string>
 
 <string name="aimi_adv_rec_oref_pkpd_review_title">PKPD: DIA, peak, damping</string>
 
@@ -1647,7 +1647,7 @@
 
 <string name="aimi_t3c_brittle_mode_summary">Prioritize TBR over SMB. Disables SMB boost from ISF Fusion, and imposes strict Basal-First behavior on persistent rises.</string>
 
-<string name="aimi_t3c_activation_threshold_title">T3C Activation Threshold (mg/dL)</string>
+<string name="aimi_t3c_activation_threshold_title">T3C Activation Threshold</string>
 
 <string name="aimi_t3c_activation_threshold_summary">Corrections will engage above this level (Default: 130)</string>
 
@@ -1661,7 +1661,7 @@
 
 <string name="aimi_iob_surveillance_guard_title">IOB surveillance (anti-stacking)</string>
 
-<string name="aimi_iob_surveillance_guard_summary">When BG is above target with meaningful IOB, the trend is no longer a fast rise (plateau), and predictions point downward, SMB is capped and temp basal is slightly favoured so onboard insulin can act—without blocking sharp rises or strong meal absorption (COB/UAM). Meal-rise bypass: Δ≥2.0 or short-avg≥2.5 mg/dL/5m while meal-priority context is on. Constants: InsulinStackingStance.kt. Analytics: adjustments.iob_surveillance in Documents/AAPS/AIMI_Decisions.jsonl each loop.</string>
+<string name="aimi_iob_surveillance_guard_summary">When BG is above target with meaningful IOB, the trend is no longer a fast rise (plateau), and predictions point downward, SMB is capped and temp basal is slightly favoured so onboard insulin can act—without blocking sharp rises or strong meal absorption (COB/UAM). Meal-rise bypass: Δ≥0.11 mmol/L (2.0 mg/dL) or short-avg≥0.14 mmol/L (2.5 mg/dL) per 5m while meal-priority context is on. Constants: InsulinStackingStance.kt. Analytics: adjustments.iob_surveillance in Documents/AAPS/AIMI_Decisions.jsonl each loop.</string>
 
 <string name="aimi_iob_surveillance_applied">IOB surveillance: high active insulin and falling prediction — SMB reduced; prefer TBR. Wait for stacked insulin to work.</string>
 
@@ -1787,9 +1787,9 @@
 <string name="bg_combined_delta_high">Combined delta high (%1$.2f), dynamic multiplier applied; </string>
 <string name="bg_combined_delta_moderate">Combined delta moderate (%1$.2f), reduction x0.8; </string>
 <string name="bg_combined_delta_weak">Combined delta very weak (%1$.2f), reduction x0.6; </string>
-<string name="bg_delta">  • BG: %1$.0f, Delta: %2$.2f\n</string>
-<string name="bg_drop_high_critical">CRITICAL drop below 85 (%1$.1f mg/dL/h), BASAL STOP;</string>
-<string name="bg_drop_high_warning">Moderate drop below 110 (%1$.1f mg/dL/h), basal reduced 50%%;</string>
+<string name="bg_delta">  • BG: %1$s, Delta: %2$s\n</string>
+<string name="bg_drop_high_critical">CRITICAL drop below 4.7 mmol/L (85 mg/dL) (%1$s per hour), BASAL STOP;</string>
+<string name="bg_drop_high_warning">Moderate drop below 6.1 mmol/L (110 mg/dL) (%1$s per hour), basal reduced 50%%;</string>
 <string name="bg_near_target">Predicted BG (%1$.1f) near target (%2$.1f), reduction x0.5; </string>
 <string name="bg_near_target_but_rising">Predicted BG (%1$.1f) near target (%2$.1f) but rising detected (Δ=%3$.1f, combined=%4$.1f) → no reduction; </string>
 <string name="bg_note_less_aggressive">less aggressive</string>
@@ -1798,11 +1798,11 @@
 <string name="bg_note_normal">normal</string>
 <string name="bg_note_too_aggressive">too aggressive</string>
 <string name="bg_over_180_stable_basal_factor">BG&gt;180 stable → basal x adjustment factor.</string>
-<string name="bg_rapid_rise">Rapid rise detected (delta %1$.0f mg/dL), applying emergency mode; </string>
+<string name="bg_rapid_rise">Rapid rise detected (delta %1$s), applying emergency mode; </string>
 <string name="bg_stable_high_delta_low">BG stable &gt;160 &amp; Combined delta&lt;1, reduction x0.8; </string>
 <string name="bg_trend_analysis">→ BG Trend Analysis\n</string>
 <string name="calc_dynamic_peaktime">🧠 Calculation Dynamic PeakTime\n</string>
-<string name="calculated_trend">  • Calculated trend: %1$.1f mg/dL/interval\n</string>
+<string name="calculated_trend">  • Calculated trend: %1$s per interval\n</string>
 <string name="calm_meal_and_timing">Calm meal &amp; timing → basal x1.5.</string>
 <string name="condition_acceleratingdown">BG accel. downward</string>
 <string name="condition_belowminthreshold">BG&lt;60 below minimum threshold</string>
@@ -1810,7 +1810,7 @@
 <string name="condition_belowtarget_stable_nocob">BG below target stable without COB</string>
 <string name="condition_bg90">BG&lt;90</string>
 <string name="condition_droppingfast">BG dropping fast</string>
-<string name="condition_droppingfastathigh">fast drop from BG&gt;180</string>
+<string name="condition_droppingfastathigh">fast drop from BG&gt;10 mmol/L (180 mg/dL)</string>
 <string name="condition_droppingveryfast">BG dropping very fast</string>
 <string name="condition_fasting">fasting</string>
 <string name="condition_honeysmb">SMB in "honeymoon" mode</string>
@@ -1821,9 +1821,9 @@
 <string name="condition_prediction">BG prediction</string>
 <string name="console_adjust_basal">Adjusting basal from %.2f to %.2f; </string>
 <string name="console_basal_unchanged">Basal unchanged: %.2f; </string>
-<string name="console_carb_impact">Carb Impact: %.0f mg/dL per 5m; CI Duration: %.1f hours; remaining CI (~2h peak): %.1f mg/dL per 5m</string>
+<string name="console_carb_impact">Carb Impact: %1$s per 5m; CI Duration: %2$.1f hours; remaining CI (~2h peak): %3$s per 5m</string>
 <string name="console_dia_adjusted">DIA Adjusted (in minutes) : %.0f</string>
-<string name="console_limiting_carb_impact">Limiting carb impact from %.0f to %.0f mg/dL/5m ( %d g/h )</string>
+<string name="console_limiting_carb_impact">Limiting carb impact from %1$s to %2$s per 5m ( %3$d g/h )</string>
 <string name="console_max_bg_adjusted">max_bg from %.2f to %.2f</string>
 <string name="console_max_bg_unchanged">max_bg unchanged: %.2f</string>
 <string name="console_min_bg_adjusted">Adjusting targets for high BG: min_bg from %.2f to %.2f; </string>
@@ -1928,10 +1928,10 @@
 <string name="dia_base_info">Base DIA: %1$f h = %2$f min\n</string>
 <string name="dia_calculation_details">DIA Calculation Details:</string>
 <string name="endo_preferences_title">Endometriosis Settings</string>
-<string name="eventual_bg_over_110_hyper_factor">Eventual BG&gt;110 &amp; hyper → factor adjustment.</string>
+<string name="eventual_bg_over_110_hyper_factor">Eventual BG&gt;6.1 mmol/L (110 mg/dL) &amp; hyper → factor adjustment.</string>
 <string name="final_dia_constrained">Final DIA constrained to [180, 720] min: %1$.0fmin</string>
 <string name="finalization_smb">🧩 Finalization: %1$.2f → %2$.2f U</string>
-<string name="first_bg_value">  • First glucose : %1$.1f mg/dL\n</string>
+<string name="first_bg_value">  • First glucose : %1$s\n</string>
 <string name="heart_rate">&#160;| HR=%1$s bpm</string>
 <string name="honeymoon_bg_140_169_profile">Honeymoon BG 140&#8211;169 → profile.</string>
 <string name="honeymoon_bg_over_170_adjustment">Honeymoon BG&gt;170 → adjustment.</string>
@@ -1945,9 +1945,9 @@
 <string name="aimi_safe_hold_notification_text" comment="%1$d=number of loop runs in a row, at least 3. Example: AIMI could not decide on the last 3 loop runs.">AIMI could not decide on the last %1$d loop runs. Meanwhile the loop gives no SMB and sets the profile basal, or a zero temp basal when glucose is low or falling fast. Check your glucose. The details are in the loop result.</string>
 <string name="insulin_effect">Insulin effect: %1$.2f</string>
 <string name="iob_high_reduction">High IOB (%1$.2f U), reduction x0.85; </string>
-<string name="last_bg_value">  • Last glucose : %1$.1f mg/dL\n</string>
+<string name="last_bg_value">  • Last glucose : %1$s\n</string>
 <string name="lgs_triggered">🛑 LGS: BG=%1$s ≤ %2$s → TBR 0U/h (30m)\n</string>
-<string name="lgs_triggered_min_pred">🛑 LGS: minPred=%1$s mg/dL ≤ %2$s (current BG above threshold) → TBR 0U/h (30m)\n</string>
+<string name="lgs_triggered_min_pred">🛑 LGS: minPred=%1$s ≤ %2$s (current BG above threshold) → TBR 0U/h (30m)\n</string>
 <string name="lgs_triggered_predicted">🛑 LGS: pred=%1$s eventual=%2$s ≤ %3$s → TBR 0U/h (30m)\n</string>
 <string name="limits_smb">🧱 Limits: %1$.2f → %2$.2f U</string>
 <string name="manual_basal_override">Forced basal → %1$.2f U/h (%2$dmin). Manual meal mode %3$s\n</string>
@@ -2016,7 +2016,7 @@
 <string name="reason_strong_rise_basal">Strong rise (Δmax=%1$.1f) → basal x%2$.2f.</string>
 <string name="reason_wait_microbolus">Waiting %1$.0fmin %2$.0fs to microbolus again.</string>
 <string name="safety_condition">Safety condition %1$s : %2$s</string>
-<string name="safety_cut_tbr">Safety cut: predicted BG&lt;100 or IOB>%1$.2f → basal to 0.\n</string>
+<string name="safety_cut_tbr">Safety cut: predicted BG&lt;5.6 mmol/L (100 mg/dL) or IOB>%1$.2f → basal to 0.\n</string>
 <string name="safety_sport_smb_zero">🏃‍♂️ Safety sport → SMB=0</string>
 <string name="sensitivity_ratio_temp_target">Sensitivity ratio set to %.2f based on temp target of %.0f;</string>
 <string name="slow_rise_proportional_adjustment">Slow rise → proportional adjustment.</string>
@@ -2208,7 +2208,7 @@
 <string name="aimi_setting_note_tpo">AIMI can change this value by itself for a short time (TPO). It puts your value back after.</string>
 <string name="aimi_setting_warning_patient_input">AIMI uses this value to size doses. A wrong value can give too much or too little insulin.</string>
 <string name="aimi_setting_warning_dose_limit">This limit sets how much insulin AIMI can give. A higher value can cause low glucose, a lower value can cause high glucose. Talk to your care team before you change it.</string>
-<string name="aimi_setting_warning_lgs">The loop uses this value or a value set by your target (halfway between your target and 40 mg/dL), whichever is higher. A value below the one from your target has no effect. A lower value gives less protection from low glucose. Talk to your care team before you change it.</string>
+<string name="aimi_setting_warning_lgs">The loop uses this value or a value set by your target (halfway between your target and 2.2 mmol/L (40 mg/dL)), whichever is higher. A value below the one from your target has no effect. A lower value gives less protection from low glucose. Talk to your care team before you change it.</string>
 <string name="aimi_setting_warning_smb">With SMB off the loop corrects high glucose more slowly. With SMB on AIMI gives small boluses by itself. Talk to your care team before you change it.</string>
 <!-- Step S2: feature cards, Expert area and "What AIMI learned" -->
 <string name="aimi_card_meals_title">Meals</string>

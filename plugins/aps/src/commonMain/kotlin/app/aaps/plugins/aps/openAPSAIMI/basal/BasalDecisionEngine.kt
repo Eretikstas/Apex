@@ -1,5 +1,6 @@
 package app.aaps.plugins.aps.openAPSAIMI.basal
 
+import app.aaps.plugins.aps.openAPSAIMI.AimiBgText
 import app.aaps.core.interfaces.aps.CurrentTemp
 import app.aaps.core.interfaces.aps.GlucoseStatusAIMI
 import app.aaps.core.interfaces.aps.MealData
@@ -348,7 +349,7 @@ class BasalDecisionEngine @Inject constructor(
                 } else {
                     chosenRate = input.profileCurrentBasal * 0.25
                     overrideSafety = false
-                    rT.reason.append("PredLow 65-80: 25% basal")
+                    rT.reason.append("PredLow ${AimiBgText.bg(65)}-${AimiBgText.bg(80)}: 25% basal")
                 }
             } else if (highIobStop) {
                 // High IOB but safe -> Floor instead of 50% fixed? (50% is actually good floor).
