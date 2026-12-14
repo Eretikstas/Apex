@@ -5,8 +5,10 @@ import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.DoubleKey
+import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.plugins.aps.openAPSAIMI.ISF.AapsTddIsf
 import app.aaps.plugins.aps.openAPSAIMI.aimiFmt2
 import app.aaps.plugins.aps.openAPSAIMI.patient.CausalStateId
 import app.aaps.plugins.aps.openAPSAIMI.patient.CausalStatePosterior
@@ -234,7 +236,7 @@ class PkPdIntegration(
             val estimator = ensureEstimator(structural.bounds, learningCfg)
             val fusion = ensureFusion(structural.isfBounds)
             val damping = ensureDamping(structural.tailPolicy)
-            val tddIsf = computeTddIsf(tdd24h, profileIsf)
+            val tddIsf = computeTddIsf(tdd24h, profileIsf, bg, profile.peakMinutes)
             IsfTddProvider.set(tddIsf)
             val epochMin = epochMillis / 60_000L
             val learningWindowMin = windowMin.coerceIn(
@@ -746,9 +748,10 @@ class PkPdIntegration(
         }
     }
 
-    private fun computeTddIsf(tdd24h: Double, fallback: Double): Double {
-        if (tdd24h <= 0.1) return fallback
-        val anchored = 1800.0 / tdd24h
+    private fun computeTddIsf(tdd24h: Double, fallback: Double, bg: Double, peakMinutes: Double): Double {
+        // Same formula as the AAPS Dynamic ISF, with the DynISFAdjust setting.
+        val anchored = AapsTddIsf.isf(tdd24h, bg, peakMinutes, preferences.get(IntKey.ApsDynIsfAdjustmentFactor))
+            ?: return fallback
 
         val maxDeviation = fallback * 0.5
         val clamped = anchored.coerceIn(

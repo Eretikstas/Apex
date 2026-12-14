@@ -1,5 +1,6 @@
 package app.aaps.plugins.aps.openAPSAIMI
 
+import app.aaps.plugins.aps.openAPSAIMI.ISF.AapsTddIsf
 import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.plugins.aps.openAPSAIMI.llm.claude.ClaudeModelResolver
@@ -1102,12 +1103,15 @@ open class OpenAPSAIMIPlugin  @Inject constructor(
     }
 
     // ISF bas? TDD (ancre 1800/TDD 24h) avec garde-fous
-    private suspend fun tddIsf24hOr(profileIsf: Double): Double {
+    private suspend fun tddIsf24hOr(profileIsf: Double, glucoseMgdl: Double): Double {
         val tdd24 = tddCalculator
             .averageTDD(tddCalculator.calculate(1, allowMissingDays = false))
             ?.data?.totalAmount
             ?: preferences.get(DoubleKey.OApsAIMITDD7) // fallback 7j
-        val anchored = if (tdd24 > 0.1) 1800.0 / tdd24 else profileIsf
+        // Same formula as the AAPS Dynamic ISF, with the DynISFAdjust setting.
+        val peakMinutes = profileFunction.getProfile()?.let { it.iCfg.peak.toDouble() }
+        val anchored = AapsTddIsf.isf(tdd24, glucoseMgdl, peakMinutes, preferences.get(IntKey.ApsDynIsfAdjustmentFactor))
+            ?: profileIsf
         return anchored.coerceIn(5.0, 400.0)
     }
     /**
@@ -1252,7 +1256,7 @@ open class OpenAPSAIMIPlugin  @Inject constructor(
         aapsLogger.debug(LTag.APS, "Adaptive ISF via Kalman: $kalmanFastIsf for BG: $glucose")
 
         // 4) ISF lent (socle) : profil/TDD fusionn? + pkpdScale (inchang?)
-        val tddIsf = tddIsf24hOr(profileIsf)
+        val tddIsf = tddIsf24hOr(profileIsf, glucose)
         val fusedSlowIsf = fusedSlowIsfOverride?.takeIf { it.isFinite() && it > 0.0 }
             // isfFusion() builds a throwaway instance, so its slew limiter is inert anyway:
             // there is no anchor to carry over between ticks. Downstream smoothing is done by

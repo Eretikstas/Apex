@@ -1,5 +1,6 @@
 package app.aaps.plugins.aps.openAPSAIMI
 
+import app.aaps.plugins.aps.openAPSAIMI.ISF.AapsTddIsf
 import androidx.collection.LongSparseArray
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.SourceSensor
@@ -9846,7 +9847,8 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                     diaH = pkpd.diaMin / 60.0,
                     peakMin = pkpd.peakMin.toDouble(),
                     fusedIsf = pkpd.fusedIsf,
-                    tddIsf = 1800.0 / (ctx.tdd24hU.coerceAtLeast(0.1)),
+                    tddIsf = AapsTddIsf.isf(ctx.tdd24hU, ctx.bg.mgdl, pkpd.peakMin.toDouble(), preferences.get(IntKey.ApsDynIsfAdjustmentFactor))
+                        ?: (1800.0 / ctx.tdd24hU.coerceAtLeast(0.1)),
                     profileIsf = ctx.profile.isfMgdlPerU,
                     tailFrac = pkpd.tailFrac,
                     smbProposedU = smbProposed,
