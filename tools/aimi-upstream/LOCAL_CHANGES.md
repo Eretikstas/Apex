@@ -45,6 +45,13 @@ When you add a new local change, add a line here and, if you can, a test that gu
     mg/dL on purpose (rapid fall alarm);
   - learning state metrics and Hormonitor composite min use `ProfileUtil`;
   - Russian texts give mmol/L first and mg/dL in brackets.
+- TDD based ISF the same as AAPS Dynamic ISF: `1800 / (TDD * DynISFAdjust% / 100 * ln(BG / divisor + 1))`,
+  divisor 55/65/75 by insulin peak, TDD mix of AAPS (8 h weighted, 7 days, last day).
+  Upstream used a plain `1800 / TDD`, and `DynISFAdjust` was shown but not used.
+  Only the TDD ISF input of the fusion changed; the AIMI bounds (0.5 profile floor, +-50 %) are
+  upstream and kept. Files: `ISF/AapsTddIsf.kt`, `PkPdIntegration.computeTddIsf`,
+  `OpenAPSAIMIPlugin.tddIsf24hOr` (and the per tick `storeMixedTdd`).
+  Guards: `AapsTddIsfTest`, `ShellDecisionTraceTest` (T9 golden).
 - A failed write of `AIMI_Decisions.jsonl` is shown in the console error log.
   File: `DetermineBasalAIMI2.appendAimiDecisionsJsonlLine`.
 
