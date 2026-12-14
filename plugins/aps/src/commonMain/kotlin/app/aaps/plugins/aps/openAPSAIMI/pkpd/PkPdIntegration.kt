@@ -236,7 +236,7 @@ class PkPdIntegration(
             val estimator = ensureEstimator(structural.bounds, learningCfg)
             val fusion = ensureFusion(structural.isfBounds)
             val damping = ensureDamping(structural.tailPolicy)
-            val tddIsf = computeTddIsf(tdd24h, profileIsf, bg, profile.peakMinutes)
+            val tddIsf = computeTddIsf(AapsTddIsf.tddForIsf(tdd24h, epochMillis), profileIsf, bg, profile.peakMinutes)
             IsfTddProvider.set(tddIsf)
             val epochMin = epochMillis / 60_000L
             val learningWindowMin = windowMin.coerceIn(

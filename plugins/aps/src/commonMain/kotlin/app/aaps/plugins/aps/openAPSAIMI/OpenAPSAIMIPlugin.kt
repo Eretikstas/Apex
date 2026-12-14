@@ -1108,9 +1108,10 @@ open class OpenAPSAIMIPlugin  @Inject constructor(
             .averageTDD(tddCalculator.calculate(1, allowMissingDays = false))
             ?.data?.totalAmount
             ?: preferences.get(DoubleKey.OApsAIMITDD7) // fallback 7j
-        // Same formula as the AAPS Dynamic ISF, with the DynISFAdjust setting.
+        // Same formula and TDD mix as the AAPS Dynamic ISF, with the DynISFAdjust setting.
+        val tddForIsf = AapsTddIsf.tddForIsf(tdd24, dateUtil.now())
         val peakMinutes = profileFunction.getProfile()?.let { it.iCfg.peak.toDouble() }
-        val anchored = AapsTddIsf.isf(tdd24, glucoseMgdl, peakMinutes, preferences.get(IntKey.ApsDynIsfAdjustmentFactor))
+        val anchored = AapsTddIsf.isf(tddForIsf, glucoseMgdl, peakMinutes, preferences.get(IntKey.ApsDynIsfAdjustmentFactor))
             ?: profileIsf
         return anchored.coerceIn(5.0, 400.0)
     }
@@ -1511,6 +1512,16 @@ open class OpenAPSAIMIPlugin  @Inject constructor(
 // // Calcul du TDD sur 24 heures
             var tdd24Hrs = tddCalculator.calculateDaily(-24, 0)?.totalAmount ?: 0.0
             if (!tdd24Hrs.isFinite() || tdd24Hrs == 0.0) tdd24Hrs = tdd7P
+            // The TDD mix of AAPS, used only for the TDD based ISF.
+            AapsTddIsf.storeMixedTdd(
+                AapsTddIsf.mixTdd(
+                    tdd1D = tddCalculator.averageTDD(tddCalculator.calculate(1, allowMissingDays = false))?.data?.totalAmount,
+                    tdd7D = tddCalculator.averageTDD(tddCalculator.calculate(7, allowMissingDays = false))?.data?.totalAmount,
+                    last4H = tddCalculator.calculateDaily(-4, 0)?.totalAmount,
+                    last8to4H = tddCalculator.calculateDaily(-8, -4)?.totalAmount,
+                ),
+                dateUtil.now(),
+            )
             val tdd24HrsPerHour = tdd24Hrs / 24
             val tddLast8to4H = tdd24HrsPerHour * 4
 // // Calcul pond?r? du TDD r?cent pour ?viter les fluctuations extr?mes

@@ -34,4 +34,21 @@ class AapsTddIsfTest {
         assertNull(AapsTddIsf.isf(0.0, 126.0, 75.0, 100))
         assertNull(AapsTddIsf.isf(14.5, Double.NaN, 75.0, 100))
     }
+
+    @Test
+    fun tddMixIsTheSameAsAaps() {
+        // (1.4 * 3 + 0.6 * 2) * 3 = 16.2 -> 16.2 * 0.33 + 14 * 0.34 + 15 * 0.33
+        val expected = 16.2 * 0.33 + 14.0 * 0.34 + 15.0 * 0.33
+        assertEquals(expected, AapsTddIsf.mixTdd(15.0, 14.0, 3.0, 2.0)!!, 1e-9)
+        assertNull(AapsTddIsf.mixTdd(null, 14.0, 3.0, 2.0))
+    }
+
+    @Test
+    fun oldMixedTddIsNotUsed() {
+        AapsTddIsf.storeMixedTdd(20.0, nowMs = 0L)
+        assertEquals(20.0, AapsTddIsf.tddForIsf(14.0, nowMs = 60_000L))
+        assertEquals(14.0, AapsTddIsf.tddForIsf(14.0, nowMs = 60 * 60_000L))
+        AapsTddIsf.storeMixedTdd(null, nowMs = 0L)
+        assertEquals(14.0, AapsTddIsf.tddForIsf(14.0, nowMs = 60_000L))
+    }
 }
