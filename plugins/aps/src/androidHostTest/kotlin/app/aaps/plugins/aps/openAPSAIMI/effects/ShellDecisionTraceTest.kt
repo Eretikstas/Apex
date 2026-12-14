@@ -7243,10 +7243,11 @@ class ShellDecisionTraceTest {
             READ key=DoubleKey.OApsAIMISmbLateFatDamping value=0.70
             READ key=DoubleKey.OApsAIMIPkpdStateDiaH value=5.00
             READ key=DoubleKey.OApsAIMIPkpdStatePeakMin value=75.00
+            READ key=IntKey.ApsDynIsfAdjustmentFactor value=0
             READ key=BooleanKey.OApsAIMIPkpdCurveLearningGate value=false
             LOG PKPD_FAMILY: prot=1 meal=1 stab=1 phys=1 auto=0 mealF=1.00 physBlend=0.73
             LOG Debug: computePkpdPredictions called with delta=4.0
-            LOG PKPD_PRED_MOD: src=runtime sens=73.50 ins=1.07 carb=1.00 uam=1.00 hyb=0.96 decay=1.03 meal=0.00 nonMeal=0.00 suppress=false
+            LOG PKPD_PRED_MOD: src=runtime sens=53.91 ins=1.07 carb=1.00 uam=1.00 hyb=0.96 decay=1.03 meal=0.00 nonMeal=0.00 suppress=false
             READ key=BooleanKey.OApsAIMIPkpdEndogenousReversion value=false
             READ key=BooleanKey.OApsAIMIPkpdHyperReversion value=false
             READ key=BooleanKey.OApsAIMIPkpdStackAwareGuardB value=false

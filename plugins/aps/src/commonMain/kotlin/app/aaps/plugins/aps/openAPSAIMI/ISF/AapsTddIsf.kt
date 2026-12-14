@@ -62,7 +62,9 @@ internal object AapsTddIsf {
     fun isf(tdd: Double, bgMgdl: Double, peakMinutes: Double?, adjustPercent: Int): Double? {
         if (!tdd.isFinite() || tdd <= 0.1) return null
         if (!bgMgdl.isFinite() || bgMgdl <= 0.0) return null
-        val adjustedTdd = tdd * adjustPercent.coerceAtLeast(1) / 100.0
+        // 0 or less is not a valid setting (the key allows 1..300): use 100 %, no change.
+        val percent = if (adjustPercent >= 1) adjustPercent else 100
+        val adjustedTdd = tdd * percent / 100.0
         val logTerm = ln(bgMgdl / insulinDivisor(peakMinutes) + 1.0)
         if (logTerm <= 0.0) return null
         return 1800.0 / (adjustedTdd * logTerm)
