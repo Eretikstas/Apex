@@ -96,6 +96,25 @@ val androidAbis = listOf(
     AndroidAbi("x86_64", "x86_64-linux-android", "x86_64-linux-android"),
 )
 
+// Our CI has cargo and the NDK but not the Android Rust targets, and this repo cannot change the
+// workflow files. So on CI (or with -PaimiMl.installRustTargets=true) the missing Android targets
+// are added with rustup here. Without this the APK has no ML kernel and the ML plugin cannot train.
+val installRustTargets = (findProperty("aimiMl.installRustTargets") as String?)?.toBoolean()
+    ?: (System.getenv("CI") == "true")
+if (installRustTargets && cargoExe != null && rustSysroot != null) {
+    val missing = androidAbis.map { it.rustTarget }.filterNot(::rustTargetInstalled)
+    val rustup = File(cargoExe.parentFile, "rustup$exeSuffix")
+    if (missing.isNotEmpty() && rustup.canExecute()) {
+        val result = providers.exec {
+            commandLine(listOf(rustup.absolutePath, "target", "add") + missing)
+            workingDir = rustWorkspace
+            isIgnoreExitValue = true
+        }
+        val code = result.result.get().exitValue
+        logger.warn("w: AIMI ML kernel: rustup target add ${missing.joinToString(" ")} -> exit $code")
+    }
+}
+
 /** The NDK clang folder: -PaimiMl.ndkVersion, else the newest NDK of the Android SDK. */
 fun findNdkBin(): File? {
     val localProps = Properties().apply {

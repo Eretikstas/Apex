@@ -20,6 +20,8 @@ When you add a new local change, add a line here and, if you can, a test that gu
 - Russian overlay strings: `app/src/main/res/values-ru-rRU/strings_ru_overlay.xml`.
 - Short graph legend names that wrap to the next line.
 - `.github/workflows` are ours (`atc3-kmp-ci.yml` builds the APK). The update script keeps them.
+- The ML kernel (Rust) is built on CI: `plugins/ml/build.gradle.kts` adds the Android Rust targets
+  with rustup when `CI=true`, because our workflow does not. Check: the APK has `libaimi_kernel.so`.
 
 ## AIMI behaviour
 
