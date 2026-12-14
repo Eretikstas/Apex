@@ -441,7 +441,7 @@ internal object AimiSettingsScreens {
         fields(
             AimiSettingsSectionId.EssentialsPatient, AimiSettingsContentId.PreferencesEssentials, AimiSettingsLevel.SIMPLE,
             DoubleKey.OApsAIMIweight, DoubleKey.OApsAIMITDD7, DoubleKey.OApsAIMICHO, IntKey.OApsAIMINightGrowthAgeYears,
-            BooleanKey.OApsAIMIhoneymoon, BooleanKey.OApsAIMITargetNotBelowProfile, BooleanKey.OApsAIMIpregnancy, AimiStringKey.PregnancyDueDateString, DoubleKey.OApsAIMIPregnancyPreTdd,
+            BooleanKey.OApsAIMIhoneymoon, BooleanKey.OApsAIMIpregnancy, AimiStringKey.PregnancyDueDateString, DoubleKey.OApsAIMIPregnancyPreTdd,
         ),
         fields(
             AimiSettingsSectionId.EssentialsDoseLimits, AimiSettingsContentId.PreferencesEssentials, AimiSettingsLevel.SIMPLE,

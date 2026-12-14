@@ -11,9 +11,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import app.aaps.core.interfaces.resources.TextRefIdRegistry
+import app.aaps.core.data.model.GlucoseUnit
+import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.R as CoreUiR
 import app.aaps.core.ui.compose.LocalPreferences
+import app.aaps.core.ui.compose.LocalProfileUtil
 import app.aaps.plugins.aps.ApsStringIds
 import app.aaps.plugins.aps.R
 import app.aaps.plugins.aps.openAPSAIMI.tpo.JsonBackedPreferences
@@ -28,6 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -167,7 +171,11 @@ class HormonitorViewerScreenTest {
      */
     private fun setScreen(storage: AimiStorage, onBack: () -> Unit = {}) {
         compose.setContent {
-            CompositionLocalProvider(LocalPreferences provides preferences) {
+            // The composite min is shown in the units of the person; mg/dL here.
+            val profileUtil: ProfileUtil = mock()
+            whenever(profileUtil.units).thenReturn(GlucoseUnit.MGDL)
+            whenever(profileUtil.fromMgdlToStringInUnits(any(), any())).thenAnswer { "%.0f".format(Locale.ROOT, it.getArgument<Double>(0)) }
+            CompositionLocalProvider(LocalPreferences provides preferences, LocalProfileUtil provides profileUtil) {
                 MaterialTheme {
                     // The same formatter the plugin passes in production.
                     HormonitorViewerScreen(storage = storage, dateFormatter = AndroidDateFormatter(), onBack = onBack)
