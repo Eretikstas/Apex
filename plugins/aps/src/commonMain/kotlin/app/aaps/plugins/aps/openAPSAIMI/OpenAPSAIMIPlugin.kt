@@ -214,6 +214,7 @@ import kotlinx.coroutines.delay
 
 /** Set once the one time "safe start" of this build has run. */
 private const val SAFE_START_DONE_KEY = "aimi_safe_start_v7_done"
+private const val HELPERS_ON_DONE_KEY = "aimi_helpers_on_v9_done"
 
 /** Stored key of `MlBooleanKey.AimiInference` in the ML module. */
 private const val ML_AIMI_INFERENCE_KEY = "aimi_ml_aimi_inference"
@@ -459,6 +460,37 @@ open class OpenAPSAIMIPlugin  @Inject constructor(
         }
     }
 
+    /**
+     * Once, on the first start of v9: turns on the AIMI helpers and learning that the safe start left off.
+     * Only switches that advise, learn or cap SMB. No switch here gives more insulin. A person can turn
+     * any of them off again; this never runs a second time.
+     */
+    private fun applyHelpersOnOnce() {
+        if (sp.getBoolean(HELPERS_ON_DONE_KEY, false)) return
+        val changes = mutableListOf<String>()
+        for (key in listOf(
+            // Learning and helpers the safe start already turned on, in case one was turned off since.
+            BooleanKey.AimiAuditorEnabled, BooleanKey.OApsAIMIContextEnabled, BooleanKey.OApsAIMIContextLLMEnabled,
+            BooleanKey.AimiPhysioAssistantEnable, BooleanKey.AimiPhysioLLMAnalysisEnable,
+            BooleanKey.OApsAIMIAimiSmbComparatorEnabled, BooleanKey.OApsAIMIMLtraining, BooleanKey.OApsAIMIPkpdEnabled,
+            // New: the advisor's own risk models, the AI button on the report
+            // and the tube advisor that can only lower max SMB.
+            BooleanKey.OApsAIMIAdvisorPersonalOrefMl, BooleanKey.OApsAIMIReportAiInterpretation,
+            BooleanKey.OApsAIMIStraightLineTubeAdvisorEnabled,
+        )) {
+            if (!preferences.get(key)) {
+                preferences.put(key, true)
+                changes += "${key.key}: false -> true"
+            }
+        }
+        if (!sp.getBoolean(ML_AIMI_INFERENCE_KEY, false)) {
+            sp.putBoolean(ML_AIMI_INFERENCE_KEY, true)
+            changes += "$ML_AIMI_INFERENCE_KEY: false -> true"
+        }
+        sp.putBoolean(HELPERS_ON_DONE_KEY, true)
+        aapsLogger.info(LTag.APS, "AIMI helpers on: ${changes.size} changes: ${changes.joinToString("; ")}")
+    }
+
     override suspend fun onStart() {
         super.onStart()
         AimiGlassDashboardSnapshotFeed.configureContextScreenAvailable(
@@ -532,6 +564,7 @@ open class OpenAPSAIMIPlugin  @Inject constructor(
         InsulinSlopePreserveHysteresis.reset()
         migrateClassicAutodriveToV3()
         applySafeStartOnce()
+        applyHelpersOnOnce()
         ClaudeModelResolver.bind(preferences)
         preferences.registerPreferences(AimiLongKey.entries)
         preferences.registerPreferences(AimiStringKey.entries)

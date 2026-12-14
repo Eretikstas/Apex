@@ -34,6 +34,17 @@ When you add a new local change, add a line here and, if you can, a test that gu
 - One time "safe start" when the app is first started (`aimi_safe_start_v7_done`):
   caps for SMB and prebolus, SMB interval at least 5 min, learning on. Basal is not touched.
   File: `OpenAPSAIMIPlugin.applySafeStartOnce`.
+- One time "helpers on" at the first start of v9 (`aimi_helpers_on_v9_done`): learning and helper
+  switches on (advisor ML, report AI button, tube advisor, the safe start learning list again).
+  No switch there gives more insulin. File: `OpenAPSAIMIPlugin.applyHelpersOnOnce`.
+- Glucose in the units of the person:
+  - decision text (reason in the app and Nightscout) goes through `AimiBgText`
+    (set each tick from `profile.out_units`); the maths stays in mg/dL;
+  - AIMI glucose settings use the new `UnitType.GLUCOSE` (stored in mg/dL, shown and edited in the
+    profile unit, `GlucoseMgdlSlider` in `AdaptiveDoublePreference.kt`). `UnitType.MGDL` stays
+    mg/dL on purpose (rapid fall alarm);
+  - learning state metrics and Hormonitor composite min use `ProfileUtil`;
+  - Russian texts give mmol/L first and mg/dL in brackets.
 - A failed write of `AIMI_Decisions.jsonl` is shown in the console error log.
   File: `DetermineBasalAIMI2.appendAimiDecisionsJsonlLine`.
 
