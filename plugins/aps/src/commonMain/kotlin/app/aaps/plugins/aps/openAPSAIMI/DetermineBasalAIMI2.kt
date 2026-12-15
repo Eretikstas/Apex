@@ -13485,6 +13485,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             override fun writeIntervalSmb(value: Int) {
                 intervalsmb = value
             }
+            override fun targetBgMgdl() = targetBg.toDouble()
             override fun smbScaleLine(original: Double, updated: Double, factor: Float) =
                 "  SMB: ${aimiFmt2(original)}→${aimiFmt2(updated)}U (×${aimiFmt2(factor)})"
             override fun intervalLine(original: Int, updated: Int, extra: Int) =

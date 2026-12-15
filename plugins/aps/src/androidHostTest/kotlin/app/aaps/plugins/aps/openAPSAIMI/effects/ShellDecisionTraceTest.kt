@@ -179,6 +179,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -2692,6 +2693,66 @@ class ShellDecisionTraceTest {
         }
         assertTrue(enabled)
         assertEquals(ENABLE_SMB_ALWAYS_TRACE, trace)
+    }
+
+    @Test
+    fun contextApplyLeversRaisesTargetOnlyWhenEnabled() {
+        // Light activity has a positive target delta (+5 mg/dL) and no sport override (preferBasal=false),
+        // so it is a clean way to see the apply-target lever on its own.
+        fun runLight(applyOn: Boolean): Double? {
+            val prefs = recordingPreferences(
+                doubles = emptyMap(),
+                bools = mapOf(
+                    BooleanKey.OApsAIMIContextEnabled to true,
+                    BooleanKey.OApsAIMIContextApplyLevers to applyOn,
+                ),
+            )
+            tick = newTick(prefs)
+            armShell()
+            val activity = ContextIntent.Activity(
+                startTimeMs = 1L,
+                durationMs = 3_600_000L,
+                intensity = ContextIntent.Intensity.LOW,
+            )
+            val snapshot = ContextSnapshot(
+                timestampMs = 1L,
+                activeIntents = listOf(activity),
+                hasActivity = true,
+                hasIllness = false,
+                hasMealRisk = false,
+                hasStress = false,
+                hasAlcohol = false,
+                activityIntensity = ContextIntent.Intensity.LOW,
+                illnessIntensity = null,
+                stressIntensity = null,
+                alcoholIntensity = null,
+            )
+            val manager = mock(ContextManager::class.java)
+            whenever(manager.getSnapshot(any())).thenReturn(snapshot)
+            setField(tick, "contextManager", manager)
+            setField(tick, "contextInfluenceEngine", ContextInfluenceEngine(mock(AAPSLogger::class.java)))
+            setField(tick, "maxSMB", 0.5)
+            setField(tick, "maxSMBHB", 0.5)
+            setField(tick, "intervalsmb", 1)
+            setField(tick, "sportTime", false)
+            setField(tick, "exerciseHyperBasalOverrideActive", false)
+            var target: Double? = null
+            capture {
+                target = invokeNamed(
+                    "applyContextModule",
+                    listOf(180.0, 1.0, 0.0, RT(runningDynamicIsf = false)),
+                ) as Double?
+            }
+            return target
+        }
+
+        // Apply OFF: light activity sets no target override.
+        assertNull(runLight(applyOn = false))
+        // Apply ON: target is raised to base + 5 mg/dL, never lowered.
+        val base = (getField(tick, "targetBg") as Number).toDouble()
+        val raised = runLight(applyOn = true)
+        assertEquals(base + 5.0, raised!!, 1e-9)
+        assertTrue(raised > base)
     }
 
     @Test
@@ -6793,6 +6854,7 @@ class ShellDecisionTraceTest {
             LOG   ⚠️ Prefers TEMP BASAL over SMB (SMB Disabled)
             LOG   🎯 Sport Target Override -> 150 mg/dL
             LOG   → Activity HIGH → SMB×0.75 +5min preferBasal=true
+            READ key=BooleanKey.OApsAIMIContextApplyLevers value=false
             LOG ═══════════════════════════════════
         """.trimIndent()
 

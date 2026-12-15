@@ -10,6 +10,7 @@ import app.aaps.plugins.aps.openAPSAIMI.context.ContextSituationPolicy
 import app.aaps.plugins.aps.openAPSAIMI.context.ContextSnapshot
 import app.aaps.plugins.aps.openAPSAIMI.context.SituationLevers
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
@@ -30,6 +31,8 @@ internal interface AimiContextModuleCalls {
     fun writeMaxSmbHb(value: Double)
     fun intervalSmb(): Int
     fun writeIntervalSmb(value: Int)
+    /** Current target in mg/dL, used to compute a raise-only context target. */
+    fun targetBgMgdl(): Double
     fun smbScaleLine(original: Double, updated: Double, factor: Float): String
     fun intervalLine(original: Int, updated: Int, extra: Int): String
     fun exerciseHyperOverride(): Boolean
@@ -122,6 +125,19 @@ internal fun decideApplyContextModule(
                 }
                 contextInfluence.reasoningSteps.take(3).forEach { reason ->
                     consoleLog.add("  → $reason")
+                }
+                // Apply (optional, OFF by default): raise the target only. The target apply site raises
+                // min/max BG and never lowers them, so a negative delta does nothing here and a lower
+                // target is impossible. We act only on a positive delta and keep the higher (safer) of
+                // the sport override and this raise. ISF/basal apply will come later under the same key.
+                if (preferences.get(BooleanKey.OApsAIMIContextApplyLevers) && shadowLevers.targetDeltaMgdl > 0.0) {
+                    val baseTarget = calls.targetBgMgdl()
+                    val raised = baseTarget + shadowLevers.targetDeltaMgdl
+                    contextTargetOverride = max(contextTargetOverride ?: 0.0, raised)
+                    consoleLog.add(
+                        "  ✅ Apply target raise: ${baseTarget.roundToInt()}→${raised.roundToInt()} mg/dL " +
+                            "(+${shadowLevers.targetDeltaMgdl.roundToInt()})"
+                    )
                 }
                 rT.contextEnabled = true
                 rT.contextIntentCount = contextSnapshot.intentCount
