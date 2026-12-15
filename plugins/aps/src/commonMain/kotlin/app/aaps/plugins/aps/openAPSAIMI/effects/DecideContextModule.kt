@@ -3,10 +3,14 @@ package app.aaps.plugins.aps.openAPSAIMI.effects
 import app.aaps.core.interfaces.aps.RT
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.plugins.aps.openAPSAIMI.aimiFmt2
 import app.aaps.plugins.aps.openAPSAIMI.context.ContextInfluenceEngine
 import app.aaps.plugins.aps.openAPSAIMI.context.ContextMode
+import app.aaps.plugins.aps.openAPSAIMI.context.ContextSituationPolicy
 import app.aaps.plugins.aps.openAPSAIMI.context.ContextSnapshot
+import app.aaps.plugins.aps.openAPSAIMI.context.SituationLevers
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Android reads and writes of the context module.
@@ -78,6 +82,18 @@ internal fun decideApplyContextModule(
                 consoleLog.add("🎯 Active Contexts: ${contextSnapshot.intentCount}")
                 contextSnapshot.activeIntents.take(3).forEach { intent ->
                     consoleLog.add("  • ${intent::class.simpleName ?: "Unknown"}")
+                }
+                // Shadow only: show what the new situation levers WOULD change (ISF, target, basal, CR).
+                // Nothing here changes the dose. Applying these levers is a separate, default-off step.
+                val shadowLevers = ContextSituationPolicy.leversFor(contextSnapshot, bg)
+                if (shadowLevers != SituationLevers.NEUTRAL) {
+                    val targetDeltaMgdl = shadowLevers.targetDeltaMgdl.roundToInt()
+                    val targetDeltaMmol = shadowLevers.targetDeltaMgdl / 18.0
+                    consoleLog.add(
+                        "  🔎 Shadow levers (not applied): ISF×${aimiFmt2(shadowLevers.isfFactor)} " +
+                            "target ${if (targetDeltaMgdl >= 0) "+" else ""}${targetDeltaMgdl}mg/dL (${aimiFmt2(targetDeltaMmol)}mmol) " +
+                            "basal×${aimiFmt2(shadowLevers.basalFactor)} CR×${aimiFmt2(shadowLevers.crFactor)}"
+                    )
                 }
                 if (abs(contextInfluence.smbFactorClamp - 1.0f) > 0.05f) {
                     val origMaxSMB = calls.maxSmb()

@@ -6787,6 +6787,7 @@ class ShellDecisionTraceTest {
             READ key=StringKey.ContextMode value=
             LOG 🎯 Active Contexts: 1
             LOG   • Activity
+            LOG   🔎 Shadow levers (not applied): ISF×1.30 target +9mg/dL (0.50mmol) basal×0.50 CR×0.80
             LOG   SMB: 0.50→0.38U (×0.75)
             LOG   Interval: 1→6min (+5)
             LOG   ⚠️ Prefers TEMP BASAL over SMB (SMB Disabled)
