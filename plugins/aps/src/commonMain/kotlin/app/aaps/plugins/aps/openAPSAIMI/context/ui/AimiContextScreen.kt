@@ -101,6 +101,8 @@ fun AimiContextScreen(
     var busy by remember { mutableStateOf(false) }
     var contextEnabled by remember { mutableStateOf(preferences.get(BooleanKey.OApsAIMIContextEnabled)) }
     var llmEnabled by remember { mutableStateOf(preferences.get(BooleanKey.OApsAIMIContextLLMEnabled)) }
+    var applyLevers by remember { mutableStateOf(preferences.get(BooleanKey.OApsAIMIContextApplyLevers)) }
+    var applyResistance by remember { mutableStateOf(preferences.get(BooleanKey.OApsAIMIContextApplyResistance)) }
     var presentation by remember { mutableStateOf<PatientStatePresentation?>(null) }
     var physioNarrative by remember { mutableStateOf("") }
     var extendDialogIntentId by remember { mutableStateOf<String?>(null) }
@@ -293,6 +295,54 @@ fun AimiContextScreen(
                             preferences.put(BooleanKey.OApsAIMIContextEnabled, it)
                         },
                     )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(ApsStrings.aimi_context_apply_levers_label))
+                        Text(
+                            text = stringResource(ApsStrings.aimi_context_apply_levers_summary),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Switch(
+                        checked = applyLevers,
+                        onCheckedChange = {
+                            applyLevers = it
+                            preferences.put(BooleanKey.OApsAIMIContextApplyLevers, it)
+                            // The second key only has meaning while the first one is on, and it is the
+                            // one that adds insulin. Turning the first one off turns it off as well,
+                            // so it can never stay on unseen.
+                            if (!it && applyResistance) {
+                                applyResistance = false
+                                preferences.put(BooleanKey.OApsAIMIContextApplyResistance, false)
+                            }
+                        },
+                    )
+                }
+                if (applyLevers) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(ApsStrings.aimi_context_apply_resistance_label))
+                            Text(
+                                text = stringResource(ApsStrings.aimi_context_apply_resistance_summary),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        Switch(
+                            checked = applyResistance,
+                            onCheckedChange = {
+                                applyResistance = it
+                                preferences.put(BooleanKey.OApsAIMIContextApplyResistance, it)
+                            },
+                        )
+                    }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),

@@ -1896,6 +1896,10 @@
 <string name="aimi_context_settings_title">Settings</string>
 <string name="aimi_context_module_enabled_label">Context module enabled</string>
 <string name="aimi_context_llm_enabled_label">Use AI to read free text</string>
+<string name="aimi_context_apply_levers_label">Let situations change the dose</string>
+<string name="aimi_context_apply_levers_summary">Off: situations are only written to the log. On: they may raise the target, raise the insulin sensitivity, cut the basal and lower the SMB ceiling. All of these give less insulin.</string>
+<string name="aimi_context_apply_resistance_label">Allow more insulin for illness and stress</string>
+<string name="aimi_context_apply_resistance_summary">This is the only switch that lets a situation give MORE insulin. Leave it off unless you have watched the log and want it.</string>
 
 <string name="aimi_context_time_expired">Expired</string>
 <string name="aimi_context_time_minutes" comment="%1$d = minutes left">%1$d min left</string>
