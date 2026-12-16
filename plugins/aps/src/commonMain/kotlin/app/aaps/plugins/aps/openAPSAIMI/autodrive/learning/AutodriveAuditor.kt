@@ -38,7 +38,7 @@ class AutodriveAuditor @Inject constructor() {
             if (state.cob >= 0.5) {
                 sb.append(" | 🍽️ Absorption Détectée (~${(state.estimatedRa).toInt()} mg/dL/min)")
             } else {
-                sb.append(" | 📈 Montée non expliquée (~${(state.estimatedRa).toInt()} mg/dL/min estimé)")
+                sb.append(" | 📈 Unexplained rise (~${(state.estimatedRa).toInt()} mg/dL/min estimated)")
             }
         }
 
