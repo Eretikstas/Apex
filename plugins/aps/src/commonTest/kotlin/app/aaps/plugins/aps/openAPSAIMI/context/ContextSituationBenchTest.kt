@@ -41,6 +41,11 @@ class ContextSituationBenchTest {
     private fun hypo() = ContextIntent.HypoRecovery(startTimeMs = now - 5 * minute, intensity = Intensity.HIGH)
     private fun illness(i: Intensity) = ContextIntent.Illness(startTimeMs = now - hour, durationMs = 24 * hour, intensity = i)
     private fun stress(i: Intensity) = ContextIntent.Stress(startTimeMs = now - hour, durationMs = 2 * hour, intensity = i)
+    private fun situation(k: SituationKind) =
+        ContextIntent.Situation(startTimeMs = now - 5 * minute, durationMs = hour, intensity = k.intensity, kind = k)
+    private fun note(k: NoteKind) = ContextIntent.Note(startTimeMs = now - 5 * minute, durationMs = hour, kind = k)
+
+    private val parser = ContextParser(NoOpAapsLogger)
 
     @Test
     fun no_context_is_neutral() {
@@ -179,7 +184,8 @@ class ContextSituationBenchTest {
             Row("illness low BG", 90.0, snap(illness(Intensity.MEDIUM))),
             Row("illness high BG", 200.0, snap(illness(Intensity.MEDIUM))),
             Row("stress high BG", 200.0, snap(stress(Intensity.HIGH))),
-        )
+        ) + SituationKind.entries.map { Row(it.name, 108.0, snap(situation(it))) } +
+            NoteKind.entries.map { Row("note " + it.name, 108.0, snap(note(it))) }
         println("=== AIMI context situation bench (child: target 6.0, ISF 12 mmol/U, basal 0.20) ===")
         println("situation        | smb x | supp | isf x | d target mg/dL | basal x | interval(cfg 3)")
         for (r in rows) {
@@ -198,5 +204,180 @@ class ContextSituationBenchTest {
                     "${interval}m"
             )
         }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // v11: 12 child situations + 5 labels
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    fun there_are_12_situations_and_5_labels_with_buttons() {
+        assertEquals(12, SituationKind.entries.size)
+        assertEquals(5, NoteKind.entries.size)
+        // every kind has exactly one button
+        for (k in SituationKind.entries) assertEquals(1, ContextPreset.ALL_PRESETS.count { it.type.situation == k }, k.name)
+        for (k in NoteKind.entries) assertEquals(1, ContextPreset.ALL_PRESETS.count { it.type.note == k }, k.name)
+    }
+
+    @Test
+    fun basal_factor_of_every_situation_is_exactly_one() {
+        // Each situation alone, at low, normal and high BG.
+        for (k in SituationKind.entries) {
+            for (bg in listOf(65.0, 108.0, 250.0)) {
+                val l = ContextSituationPolicy.leversFor(snap(situation(k)), bg)
+                assertEquals(1.0, l.basalFactor, 0.0, "basal must stay x1.00 for ${k.name} at bg $bg")
+                val adj = ContextSituationPolicy.adjustProfile(childProfile, l)
+                assertEquals(childProfile.basalProfileUph, adj.basalProfileUph, 0.0, "basal rate changed by ${k.name}")
+            }
+        }
+        // All 12 together.
+        val all = snap(*SituationKind.entries.map { situation(it) }.toTypedArray())
+        assertEquals(1.0, ContextSituationPolicy.leversFor(all, 108.0).basalFactor, 0.0)
+        assertEquals(1.0, ContextSituationPolicy.SITUATION_BASAL_FACTOR, 0.0)
+    }
+
+    @Test
+    fun every_situation_only_lowers_insulin() {
+        for (k in SituationKind.entries) {
+            for (bg in listOf(65.0, 108.0, 250.0)) {
+                val s = snap(situation(k))
+                val l = ContextSituationPolicy.leversFor(s, bg)
+                assertTrue(l.isfFactor >= 1.0, "${k.name}: ISF may not go down")
+                assertTrue(l.targetDeltaMgdl > 0.0, "${k.name}: target must go up")
+                assertTrue(l.crFactor <= 1.0, "${k.name}: food insulin may not go up")
+                val inf = engine.computeInfluence(s, bg, 1.0, 0.0)
+                assertTrue(inf.smbFactorClamp < 1.0f, "${k.name}: SMB must go down")
+                assertTrue(inf.extraIntervalMin >= 0, "${k.name}: interval may not get shorter")
+                assertFalse(inf.preferBasal, "${k.name}: no preferBasal, so no 150 mg/dL sport target")
+            }
+        }
+    }
+
+    @Test
+    fun situations_match_the_v11_table() {
+        fun check(k: SituationKind, target: Double, isf: Double, cr: Double, smb: Float, interval: Int) {
+            val s = snap(situation(k))
+            val l = ContextSituationPolicy.leversFor(s, 150.0)
+            assertEquals(target, l.targetDeltaMgdl, 0.001, "${k.name} target")
+            assertEquals(isf, l.isfFactor, 0.001, "${k.name} ISF")
+            assertEquals(cr, l.crFactor, 0.001, "${k.name} CR")
+            val inf = engine.computeInfluence(s, 150.0, 0.0, 0.0)
+            assertEquals(smb, inf.smbFactorClamp, 0.001f, "${k.name} SMB")
+            assertEquals(interval, inf.extraIntervalMin, "${k.name} interval")
+        }
+        check(SituationKind.SCOOTER, 5.4, 1.15, 0.90, 0.90f, 1)
+        for (k in listOf(SituationKind.DANCE, SituationKind.SKATING, SituationKind.PLAYGROUND, SituationKind.PE_CLASS))
+            check(k, 9.0, 1.20, 0.85, 0.85f, 3)
+        for (k in listOf(SituationKind.POOL, SituationKind.TRAMPOLINE, SituationKind.BICYCLE))
+            check(k, 9.0, 1.30, 0.80, 0.70f, 5)
+        check(SituationKind.HEAT, 5.4, 1.15, 0.95, 0.85f, 3)
+        check(SituationKind.HOT_BATH, 5.4, 1.15, 0.95, 0.85f, 3)
+        check(SituationKind.WINTER_PLAY, 3.6, 1.05, 1.00, 0.92f, 1)
+    }
+
+    @Test
+    fun not_eating_turns_smb_off() {
+        val s = snap(situation(SituationKind.NOT_EATING))
+        val inf = engine.computeInfluence(s, 150.0, 0.0, 0.0)
+        assertTrue(inf.suppressSmb, "not eating must turn SMB off")
+        val l = ContextSituationPolicy.leversFor(s, 150.0)
+        assertEquals(9.0, l.targetDeltaMgdl, 0.001)
+        assertEquals(1.15, l.isfFactor, 0.001)
+        assertEquals(1.0, l.crFactor, 0.001)
+        assertEquals(1.0, l.basalFactor, 0.0)
+    }
+
+    @Test
+    fun labels_change_nothing() {
+        for (k in NoteKind.entries) {
+            val s = snap(note(k))
+            // A label is not an active intent, so the loop sees "no context": no SMB ceiling, no target,
+            // no ISF, no SMB or interval change (DecideContextModule only acts when intentCount > 0).
+            assertEquals(0, s.intentCount, k.name)
+            assertEquals(SituationLevers.NEUTRAL, ContextSituationPolicy.leversFor(s, 108.0), k.name)
+            val inf = engine.computeInfluence(s, 108.0, 0.0, 0.0)
+            assertEquals(1.0f, inf.smbFactorClamp, k.name)
+            assertEquals(0, inf.extraIntervalMin, k.name)
+            assertFalse(inf.suppressSmb, k.name)
+            assertEquals(null, inf.smbCeilingU, k.name)
+        }
+        // A label next to a situation does not change what the situation does.
+        val alone = snap(situation(SituationKind.POOL))
+        val withLabels = snap(situation(SituationKind.POOL), *NoteKind.entries.map { note(it) }.toTypedArray())
+        assertEquals(ContextSituationPolicy.leversFor(alone, 108.0), ContextSituationPolicy.leversFor(withLabels, 108.0))
+        assertEquals(engine.computeInfluence(alone, 108.0, 0.0, 0.0), engine.computeInfluence(withLabels, 108.0, 0.0, 0.0))
+    }
+
+    @Test
+    fun hypo_protection_wins_over_any_situation() {
+        val hypoAlone = snap(hypo())
+        val hypoLevers = ContextSituationPolicy.leversFor(hypoAlone, 80.0)
+        val hypoInf = engine.computeInfluence(hypoAlone, 80.0, 0.0, 0.0)
+        for (k in SituationKind.entries) {
+            val s = snap(hypo(), situation(k))
+            val l = ContextSituationPolicy.leversFor(s, 80.0)
+            val inf = engine.computeInfluence(s, 80.0, 0.0, 0.0)
+            assertTrue(inf.suppressSmb, "${k.name}: hypo SMB-off must stay")
+            assertTrue(inf.preferBasal, "${k.name}: hypo preferBasal must stay")
+            assertTrue(inf.smbFactorClamp <= hypoInf.smbFactorClamp, "${k.name}: SMB may not grow")
+            assertTrue(inf.extraIntervalMin >= hypoInf.extraIntervalMin, "${k.name}: interval may not shrink")
+            assertTrue(l.basalFactor <= hypoLevers.basalFactor, "${k.name}: the hypo basal cut must stay")
+            assertTrue(l.isfFactor >= hypoLevers.isfFactor, "${k.name}: ISF may not go down")
+            assertTrue(l.targetDeltaMgdl >= hypoLevers.targetDeltaMgdl, "${k.name}: target may not go down")
+            assertTrue(l.crFactor <= hypoLevers.crFactor, "${k.name}: food insulin may not go up")
+        }
+    }
+
+    @Test
+    fun old_presets_keep_their_basal_cut() {
+        // v11 does not weaken any protection that was there before.
+        assertTrue(ContextSituationPolicy.leversFor(snap(hypo()), 108.0).basalFactor <= 0.40)
+        assertTrue(ContextSituationPolicy.leversFor(snap(activity(Intensity.HIGH)), 108.0).basalFactor <= 0.50)
+    }
+
+    @Test
+    fun buttons_build_the_right_intent() {
+        for (preset in ContextPreset.ALL_PRESETS) {
+            val intent = parser.parsePreset(preset)
+            val sit = preset.type.situation
+            val nt = preset.type.note
+            when {
+                sit != null -> assertEquals(sit, (intent as ContextIntent.Situation).kind)
+                nt != null  -> assertEquals(nt, (intent as ContextIntent.Note).kind)
+                else        -> assertFalse(intent is ContextIntent.Situation || intent is ContextIntent.Note)
+            }
+        }
+    }
+
+    @Test
+    fun russian_text_finds_the_situations_and_labels() {
+        fun kinds(text: String) = parser.parse(text).filterIsInstance<ContextIntent.Situation>().map { it.kind }.toSet()
+        fun notes(text: String) = parser.parse(text).filterIsInstance<ContextIntent.Note>().map { it.kind }.toSet()
+        assertEquals(setOf(SituationKind.SCOOTER), kinds("Катается на самокате"))
+        assertEquals(setOf(SituationKind.POOL), kinds("Бассейн 45 мин"))
+        assertEquals(45L * minute, parser.parse("Бассейн 45 мин").first().durationMs)
+        assertEquals(setOf(SituationKind.BICYCLE), kinds("едем на велике"))
+        assertEquals(emptySet(), kinds("великолепный день"))
+        assertEquals(setOf(SituationKind.NOT_EATING), kinds("Рвота с утра, не ест"))
+        assertEquals(setOf(SituationKind.HEAT), kinds("сегодня жара"))
+        assertEquals(emptySet(), kinds("пожарная машина"))
+        assertEquals(setOf(SituationKind.WINTER_PLAY), kinds("катаемся на санках"))
+        assertEquals(setOf(SituationKind.TRAMPOLINE, SituationKind.DANCE), kinds("батут и танцы"))
+        assertEquals(setOf(NoteKind.CARTOONS), notes("смотрит мультики"))
+        assertEquals(setOf(NoteKind.KINDERGARTEN), notes("ушла в садик"))
+        assertEquals(setOf(NoteKind.SLEEP), notes("дневной сон"))
+        assertEquals(emptySet(), notes("персона"))
+    }
+
+    @Test
+    fun situations_and_labels_come_back_from_nightscout() {
+        val s = ContextIntentDeserializer.deserialize(
+            """{"type":"Situation","kind":"POOL","int":"HIGH","dur":3600000,"start":$now,"conf":1.0}""", NoOpAapsLogger
+        )
+        assertEquals(SituationKind.POOL, (s as ContextIntent.Situation).kind)
+        val n = ContextIntentDeserializer.deserialize(
+            """{"type":"Note","kind":"SLEEP","dur":3600000,"start":$now,"conf":1.0}""", NoOpAapsLogger
+        )
+        assertEquals(NoteKind.SLEEP, (n as ContextIntent.Note).kind)
     }
 }

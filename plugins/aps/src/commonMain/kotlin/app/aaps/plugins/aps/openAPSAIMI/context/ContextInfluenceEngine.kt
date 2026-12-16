@@ -206,6 +206,22 @@ class ContextInfluenceEngine @Inject constructor(
             smbCeilingU = listOfNotNull(smbCeilingU, slowInfluence.smbCeilingU).minOrNull()
         }
 
+        // Everyday child situations (scooter, pool, heat, not eating, ...): fixed table per kind.
+        // Only lower insulin: smaller SMB, longer interval, SMB off for "not eating". No preferBasal,
+        // so no sport target override and no basal change.
+        if (snapshot.situationKinds.isNotEmpty()) {
+            val kinds = snapshot.situationKinds
+            val situationSmb = kinds.minOf { it.smbFactor }
+            val situationInterval = kinds.maxOf { it.extraIntervalMin }
+            smbFactor *= situationSmb
+            extraInterval = maxOf(extraInterval, situationInterval)
+            if (kinds.any { it.suppressSmb }) suppressSmb = true
+            reasoning.add(
+                "Situations ${kinds.joinToString(",") { it.name }} → SMB×${situationSmb.format(2)} " +
+                    "+${situationInterval}min${if (kinds.any { it.suppressSmb }) " SMB off" else ""}"
+            )
+        }
+
         // Clamp to safe bounds
         val clampedSmb = smbFactor.coerceIn(0.50f, 1.10f)
         val clampedInterval = extraInterval.coerceIn(0, 10)

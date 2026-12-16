@@ -107,9 +107,36 @@ class ContextParser @Inject constructor(
             Regex("\\b(hypo|hypoglyc|low\\s?bg|going low|treating low|en hypo|sucre bas|resucrage)\\b", RegexOption.IGNORE_CASE)
         )
         
+        // Russian words for the child situations and the labels. The text is lowercased first, and a
+        // word must start at a word start (no letter before it); any ending after the stem is fine.
+        private fun ru(vararg stems: String) = Regex("(?<!\\p{L})(?:" + stems.joinToString("|") + ")")
+
+        private val SITUATION_PATTERNS: List<Pair<SituationKind, Regex>> = listOf(
+            SituationKind.NOT_EATING to ru("не ест", "не ела", "не ел", "не кушает", "рвот", "тошн", "стошнил", "вырвал"),
+            SituationKind.SCOOTER to ru("самокат"),
+            SituationKind.DANCE to ru("танц"),
+            SituationKind.SKATING to ru("коньк", "каток", "катке", "катка"),
+            SituationKind.PLAYGROUND to ru("площадк"),
+            SituationKind.PE_CLASS to ru("физкульт", "физра", "физ-ра"),
+            SituationKind.POOL to ru("бассейн", "плаван"),
+            SituationKind.TRAMPOLINE to ru("батут"),
+            SituationKind.BICYCLE to ru("велосипед", "велик(?:е|а|у|ом)?(?!\\p{L})"),
+            SituationKind.HEAT to ru("жара", "жарко", "жаре", "жару", "зной"),
+            SituationKind.HOT_BATH to ru("ванн"),
+            SituationKind.WINTER_PLAY to ru("снег", "снежк", "санк(?!ц)", "лыж", "зимние игры"),
+        )
+
+        private val NOTE_PATTERNS: List<Pair<NoteKind, Regex>> = listOf(
+            NoteKind.HYPO_TREATED to ru("лечение гипо", "лечили гипо", "купировал"),
+            NoteKind.CARTOONS to ru("мульт"),
+            NoteKind.SLEEP to ru("сон", "спит", "спать", "уснул", "заснул"),
+            NoteKind.KINDERGARTEN to ru("садик", "детский сад", "в саду"),
+            NoteKind.PARTY to ru("праздник", "день рождения", "днюх", "утренник"),
+        )
+
         // Duration patterns
-        private val DURATION_HOUR_PATTERN = Regex("(\\d+)\\s*(?:h|hour|hours|heure|heures)", RegexOption.IGNORE_CASE)
-        private val DURATION_MIN_PATTERN = Regex("(\\d+)\\s*(?:m|min|minute|minutes?)", RegexOption.IGNORE_CASE)
+        private val DURATION_HOUR_PATTERN = Regex("(\\d+)\\s*(?:h|hour|hours|heure|heures|ч|час)", RegexOption.IGNORE_CASE)
+        private val DURATION_MIN_PATTERN = Regex("(\\d+)\\s*(?:m|min|minute|minutes?|мин)", RegexOption.IGNORE_CASE)
         
         // Intensity patterns
         private val INTENSITY_HIGH_PATTERNS = listOf(
@@ -139,6 +166,8 @@ class ContextParser @Inject constructor(
         val now = aimiWallClockMs()
         
         // Try to match each category
+        intents += matchSituations(text, now)
+        intents += matchNotes(text, now)
         matchActivity(text, now)?.let { intents.add(it) }
         matchIllness(text, now)?.let { intents.add(it) }
         matchStress(text, now)?.let { intents.add(it) }
@@ -166,7 +195,24 @@ class ContextParser @Inject constructor(
      */
     fun parsePreset(preset: ContextPreset): ContextIntent {
         val now = aimiWallClockMs()
-        
+
+        preset.type.situation?.let { kind ->
+            return Situation(
+                startTimeMs = now,
+                durationMs = preset.defaultDuration.inWholeMilliseconds,
+                intensity = kind.intensity,
+                confidence = 1.0f,
+                kind = kind
+            )
+        }
+        preset.type.note?.let { kind ->
+            return Note(
+                startTimeMs = now,
+                durationMs = preset.defaultDuration.inWholeMilliseconds,
+                kind = kind
+            )
+        }
+
         return when (preset.type) {
             PresetType.CARDIO -> Activity(
                 startTimeMs = now,
@@ -258,10 +304,45 @@ class ContextParser @Inject constructor(
                 intensity = preset.defaultIntensity,
                 confidence = 1.0f
             )
+            // Situations and labels are built above and return early.
+            else -> error("Preset ${preset.type} has no builder")
         }
     }
     
     // Private matchers
+
+    /** Child situations from Russian text. Duration from the text, else the default of the kind. */
+    private fun matchSituations(text: String, baseTimeMs: Long): List<Situation> {
+        val lower = text.lowercase()
+        val duration = extractDuration(text)
+        return SITUATION_PATTERNS
+            .filter { (_, regex) -> regex.containsMatchIn(lower) }
+            .map { (kind, _) ->
+                Situation(
+                    startTimeMs = baseTimeMs,
+                    durationMs = (duration ?: kind.defaultDuration).inWholeMilliseconds,
+                    intensity = kind.intensity,
+                    confidence = 0.85f,  // Lower confidence for offline parsing
+                    kind = kind
+                )
+            }
+    }
+
+    /** Labels from Russian text. They never change the dose. */
+    private fun matchNotes(text: String, baseTimeMs: Long): List<Note> {
+        val lower = text.lowercase()
+        val duration = extractDuration(text)
+        return NOTE_PATTERNS
+            .filter { (_, regex) -> regex.containsMatchIn(lower) }
+            .map { (kind, _) ->
+                Note(
+                    startTimeMs = baseTimeMs,
+                    durationMs = (duration ?: kind.defaultDuration).inWholeMilliseconds,
+                    confidence = 0.85f,
+                    kind = kind
+                )
+            }
+    }
     
     private fun matchActivity(text: String, baseTimeMs: Long): Activity? {
         val activityType = when {
@@ -427,7 +508,29 @@ class ContextParser @Inject constructor(
 /**
  * Enum for UI presets.
  */
-enum class PresetType {
+enum class PresetType(
+    /** Set for the everyday child situations: the levers come from this table. */
+    val situation: SituationKind? = null,
+    /** Set for the labels: journal and Nightscout only, no dose change. */
+    val note: NoteKind? = null,
+) {
+    SCOOTER(situation = SituationKind.SCOOTER),
+    DANCE(situation = SituationKind.DANCE),
+    SKATING(situation = SituationKind.SKATING),
+    PLAYGROUND(situation = SituationKind.PLAYGROUND),
+    PE_CLASS(situation = SituationKind.PE_CLASS),
+    POOL(situation = SituationKind.POOL),
+    TRAMPOLINE(situation = SituationKind.TRAMPOLINE),
+    BICYCLE(situation = SituationKind.BICYCLE),
+    HEAT(situation = SituationKind.HEAT),
+    HOT_BATH(situation = SituationKind.HOT_BATH),
+    WINTER_PLAY(situation = SituationKind.WINTER_PLAY),
+    NOT_EATING(situation = SituationKind.NOT_EATING),
+    NOTE_CARTOONS(note = NoteKind.CARTOONS),
+    NOTE_SLEEP(note = NoteKind.SLEEP),
+    NOTE_KINDERGARTEN(note = NoteKind.KINDERGARTEN),
+    NOTE_PARTY(note = NoteKind.PARTY),
+    NOTE_HYPO_TREATED(note = NoteKind.HYPO_TREATED),
     CARDIO,
     STRENGTH,
     YOGA,
@@ -439,7 +542,9 @@ enum class PresetType {
     ALCOHOL,
     TRAVEL,
     SLOW_CARB,
-    HYPO_RECOVERY
+    HYPO_RECOVERY;
+
+    val isNote: Boolean get() = note != null
 }
 
 /**
@@ -454,7 +559,16 @@ data class ContextPreset(
     val defaultIntensity: Intensity
 ) {
     companion object {
-        val ALL_PRESETS = listOf(
+        /** The child situations first (used most), then the original presets, then the labels. */
+        private val SITUATION_PRESETS = PresetType.entries.mapNotNull { type ->
+            type.situation?.let { ContextPreset(type, it.name, it.defaultDuration, it.intensity) }
+        }
+
+        private val NOTE_PRESETS = PresetType.entries.mapNotNull { type ->
+            type.note?.let { ContextPreset(type, "Note ${it.name}", it.defaultDuration, Intensity.LOW) }
+        }
+
+        val ALL_PRESETS = SITUATION_PRESETS + listOf(
             ContextPreset(PresetType.CARDIO, "Cardio", 60.minutes, Intensity.HIGH),
             ContextPreset(PresetType.STRENGTH, "Musculation", 60.minutes, Intensity.MEDIUM),
             ContextPreset(PresetType.YOGA, "Yoga", 45.minutes, Intensity.LOW),
@@ -467,6 +581,6 @@ data class ContextPreset(
             ContextPreset(PresetType.TRAVEL, "Voyage", 24.hours, Intensity.MEDIUM),
             ContextPreset(PresetType.SLOW_CARB, "Repas lent (gras)", 5.hours, Intensity.MEDIUM),
             ContextPreset(PresetType.HYPO_RECOVERY, "Hypo / récup", 60.minutes, Intensity.MEDIUM)
-        )
+        ) + NOTE_PRESETS
     }
 }

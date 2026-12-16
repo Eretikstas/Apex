@@ -292,6 +292,44 @@ sealed class ContextIntent : ContextIntentStrategy {
             require(startTimeMs > 0) { "Invalid start time (HypoRecovery): $startTimeMs" }
         }
     }
+
+    /**
+     * An everyday situation of a child (scooter, pool, heat, not eating, ...).
+     *
+     * The levers come from the fixed table in [kind]. They only lower insulin and never touch basal.
+     */
+    data class Situation(
+        override val startTimeMs: Long,
+        override val durationMs: Long,
+        override val intensity: Intensity,
+        override val confidence: Float = 1.0f,
+        val kind: SituationKind,
+    ) : ContextIntent() {
+        init {
+            require(confidence in 0.0f..1.0f) { "Confidence must be between 0.0 and 1.0: $confidence" }
+            require(durationMs >= 0) { "Duration cannot be negative: $durationMs" }
+            require(startTimeMs > 0) { "Invalid start time (Situation): $startTimeMs" }
+        }
+    }
+
+    /**
+     * A label for the journal and Nightscout (cartoons, sleep, kindergarten, ...).
+     *
+     * It never changes the dose: [ContextSnapshot.from] leaves it out of the snapshot the loop reads.
+     */
+    data class Note(
+        override val startTimeMs: Long,
+        override val durationMs: Long,
+        override val intensity: Intensity = Intensity.LOW,
+        override val confidence: Float = 1.0f,
+        val kind: NoteKind,
+    ) : ContextIntent() {
+        init {
+            require(confidence in 0.0f..1.0f) { "Confidence must be between 0.0 and 1.0: $confidence" }
+            require(durationMs >= 0) { "Duration cannot be negative: $durationMs" }
+            require(startTimeMs > 0) { "Invalid start time (Note): $startTimeMs" }
+        }
+    }
 }
 
 /**
@@ -323,6 +361,9 @@ data class ContextSnapshot(
     val slowCarbMealIntensity: ContextIntent.Intensity? = null,
     val hypoRecoveryIntensity: ContextIntent.Intensity? = null,
 
+    /** Kinds of the active everyday situations (scooter, pool, heat, ...). Empty when none. */
+    val situationKinds: List<SituationKind> = emptyList(),
+
     // Metadata
     val intentCount: Int = activeIntents.size,
     val avgConfidence: Float = if (activeIntents.isEmpty()) 1.0f 
@@ -346,7 +387,9 @@ data class ContextSnapshot(
         )
         
         fun from(timestampMs: Long, allIntents: List<ContextIntent>): ContextSnapshot {
-            val active = allIntents.filter { it.isActiveAt(timestampMs) }
+            // Labels (Note) never reach the loop: they are left out here, so they do not count as an
+            // active intent and can not switch on any SMB ceiling, target or ISF change.
+            val active = allIntents.filter { it.isActiveAt(timestampMs) && it !is ContextIntent.Note }
             
             val activities = active.filterIsInstance<ContextIntent.Activity>()
             val illnesses = active.filterIsInstance<ContextIntent.Illness>()
@@ -355,6 +398,7 @@ data class ContextSnapshot(
             val mealRisks = active.filterIsInstance<ContextIntent.UnannouncedMealRisk>()
             val slowCarbMeals = active.filterIsInstance<ContextIntent.SlowCarbMeal>()
             val hypoRecoveries = active.filterIsInstance<ContextIntent.HypoRecovery>()
+            val situations = active.filterIsInstance<ContextIntent.Situation>()
 
             return ContextSnapshot(
                 timestampMs = timestampMs,
@@ -371,7 +415,8 @@ data class ContextSnapshot(
                 stressIntensity = stresses.maxByOrNull { it.intensity }?.intensity,
                 alcoholIntensity = alcohols.maxByOrNull { it.intensity }?.intensity,
                 slowCarbMealIntensity = slowCarbMeals.maxByOrNull { it.intensity }?.intensity,
-                hypoRecoveryIntensity = hypoRecoveries.maxByOrNull { it.intensity }?.intensity
+                hypoRecoveryIntensity = hypoRecoveries.maxByOrNull { it.intensity }?.intensity,
+                situationKinds = situations.map { it.kind }.distinct()
             )
         }
     }

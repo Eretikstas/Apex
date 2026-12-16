@@ -199,6 +199,8 @@ internal object PatientStateEngine {
         is ContextIntent.SlowCarbMeal -> 3
         is ContextIntent.MenstrualCycle -> 2
         is ContextIntent.Travel -> 1
+        is ContextIntent.Situation -> 6
+        is ContextIntent.Note -> 0
         is ContextIntent.Custom -> 0
     }
 
@@ -212,6 +214,8 @@ internal object PatientStateEngine {
         is ContextIntent.MenstrualCycle -> "MENSTRUAL_CYCLE"
         is ContextIntent.Travel -> "TRAVEL"
         is ContextIntent.Alcohol -> "ALCOHOL"
+        is ContextIntent.Situation -> "SITUATION_${intent.kind.name}"
+        is ContextIntent.Note -> "NOTE_${intent.kind.name}"
         is ContextIntent.Custom -> "CUSTOM"
     }
 }

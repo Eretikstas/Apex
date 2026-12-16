@@ -149,5 +149,22 @@
     <string name="context_preset_travel">✈️ Travel</string>
     <string name="context_preset_slow_carb">🧀 Slow meal (fatty)</string>
     <string name="context_preset_hypo_recovery">🍬 Hypo recovery</string>
+    <string name="context_preset_scooter">🛴 Scooter</string>
+    <string name="context_preset_dance">💃 Dance</string>
+    <string name="context_preset_skating">⛸️ Skating</string>
+    <string name="context_preset_playground">🤾 Playground</string>
+    <string name="context_preset_pe_class">🏫 PE class</string>
+    <string name="context_preset_pool">🏊 Pool</string>
+    <string name="context_preset_trampoline">🤸 Trampoline</string>
+    <string name="context_preset_bicycle">🚲 Bicycle</string>
+    <string name="context_preset_heat">🥵 Heat</string>
+    <string name="context_preset_hot_bath">🛁 Hot bath</string>
+    <string name="context_preset_winter_play">⛄ Winter play</string>
+    <string name="context_preset_not_eating">🤢 Not eating / vomiting</string>
+    <string name="context_note_cartoons">📺 Cartoons (note)</string>
+    <string name="context_note_sleep">😴 Sleep (note)</string>
+    <string name="context_note_kindergarten">🧸 Kindergarten (note)</string>
+    <string name="context_note_party">🎉 Party (note)</string>
+    <string name="context_note_hypo_treated">🧃 Hypo treated (note only, no protection)</string>
 
 </resources>

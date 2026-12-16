@@ -124,6 +124,28 @@ object ContextIntentDeserializer {
                     )
                 }
                 
+                "Situation" -> {
+                    val start = obj.optLongCompat("start", 0L)
+                    val kind = SituationKind.valueOf(obj.getValue("kind").jsonPrimitive.content)
+                    ContextIntent.Situation(
+                        startTimeMs = if (start > 0) start else aimiWallClockMs(),
+                        durationMs = obj.getValue("dur").jsonPrimitive.longOrNull ?: error("JSONObject[\"dur\"] not a long."),
+                        intensity = kind.intensity,
+                        confidence = (obj.getValue("conf").jsonPrimitive.doubleOrNull ?: error("JSON field is not a double.")).toFloat(),
+                        kind = kind
+                    )
+                }
+
+                "Note" -> {
+                    val start = obj.optLongCompat("start", 0L)
+                    ContextIntent.Note(
+                        startTimeMs = if (start > 0) start else aimiWallClockMs(),
+                        durationMs = obj.getValue("dur").jsonPrimitive.longOrNull ?: error("JSONObject[\"dur\"] not a long."),
+                        confidence = (obj.getValue("conf").jsonPrimitive.doubleOrNull ?: error("JSON field is not a double.")).toFloat(),
+                        kind = NoteKind.valueOf(obj.getValue("kind").jsonPrimitive.content)
+                    )
+                }
+
                 "Custom" -> {
                     val start = obj.optLongCompat("start", 0L)
                     ContextIntent.Custom(

@@ -4028,7 +4028,7 @@
     <string name="console_temp_target_set">Задана временная цель, autosens её не меняет</string>
     <string name="context_preset_alcohol">🍷 Алкоголь</string>
     <string name="context_preset_cardio">🏃 Кардио</string>
-    <string name="context_preset_hypo_recovery">🍬 После гипо</string>
+    <string name="context_preset_hypo_recovery">🍬 После гипо (защита)</string>
     <string name="context_preset_meal_risk">🍕 Риск еды</string>
     <string name="context_preset_sick">🤒 Болезнь</string>
     <string name="context_preset_slow_carb">🧀 Медленная еда (жирная)</string>
@@ -4038,6 +4038,23 @@
     <string name="context_preset_travel">✈️ Поездка</string>
     <string name="context_preset_walking">🚶 Ходьба</string>
     <string name="context_preset_yoga">🧘 Йога</string>
+    <string name="context_preset_scooter">🛴 Самокат</string>
+    <string name="context_preset_dance">💃 Танцы</string>
+    <string name="context_preset_skating">⛸️ Коньки</string>
+    <string name="context_preset_playground">🤾 Площадка</string>
+    <string name="context_preset_pe_class">🏫 Физкультура</string>
+    <string name="context_preset_pool">🏊 Бассейн</string>
+    <string name="context_preset_trampoline">🤸 Батут</string>
+    <string name="context_preset_bicycle">🚲 Велосипед</string>
+    <string name="context_preset_heat">🥵 Жара</string>
+    <string name="context_preset_hot_bath">🛁 Горячая ванна</string>
+    <string name="context_preset_winter_play">⛄ Зимние игры</string>
+    <string name="context_preset_not_eating">🤢 Не ест / рвота</string>
+    <string name="context_note_cartoons">📺 Мультики (метка)</string>
+    <string name="context_note_sleep">😴 Сон (метка)</string>
+    <string name="context_note_kindergarten">🧸 Садик (метка)</string>
+    <string name="context_note_party">🎉 Праздник (метка)</string>
+    <string name="context_note_hypo_treated">🧃 Гипо пролечено (только запись, без защиты)</string>
     <string name="context_title">Ситуации AIMI</string>
     <string name="description_openapsaimi">Цикл AIMI: адаптивный PK/PD, Autodrive V3, физиологический помощник (Health Connect + каталог из 28 картин), по желанию Recursive Belief Tree (RBT/HTR) и общие тревоги риска гипо. Поддерживаются Eversense E3/365 и обычные источники CGM.</string>
     <string name="dia_base_info">Базовый DIA: %1$f ч = %2$f мин\n</string>

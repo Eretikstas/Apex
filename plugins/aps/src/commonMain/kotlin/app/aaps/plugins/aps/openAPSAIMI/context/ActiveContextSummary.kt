@@ -65,6 +65,11 @@ object ActiveContextSummary {
         is ContextIntent.SlowCarbMeal        -> ContextKind.SLOW_CARB_MEAL
         is ContextIntent.Travel              -> ContextKind.TRAVEL
         is ContextIntent.MenstrualCycle      -> ContextKind.CYCLE
+        // A child situation doses like light activity; "not eating" is shown as illness.
+        is ContextIntent.Situation           ->
+            if (kind == SituationKind.NOT_EATING) ContextKind.ILLNESS else ContextKind.ACTIVITY
+        // A label never doses, so it must not look like a context the loop uses.
+        is ContextIntent.Note                -> ContextKind.CUSTOM
         is ContextIntent.Custom              -> ContextKind.CUSTOM
     }
 }

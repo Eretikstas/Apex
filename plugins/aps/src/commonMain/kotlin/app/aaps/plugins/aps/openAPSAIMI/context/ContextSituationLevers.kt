@@ -123,6 +123,8 @@ object ContextSituationPolicy {
         if (snapshot.hasActivity) applyCutting(activityLevers(snapshot.activityIntensity))
         // Alcohol: strong, delayed hypo risk -> safe direction only.
         if (snapshot.hasAlcohol) applyCutting(alcoholLevers())
+        // Everyday child situations: only lower insulin, basal always x1.00.
+        if (snapshot.situationKinds.isNotEmpty()) applyCutting(situationLevers(snapshot.situationKinds))
 
         // Illness: resistance only when BG is high; otherwise protective (illness can also cause lows).
         if (snapshot.hasIllness) {
@@ -186,6 +188,24 @@ object ContextSituationPolicy {
         null              -> SituationLevers.NEUTRAL
         else              -> SituationLevers(isfFactor = 1.15, targetDeltaMgdl = 9.0, crFactor = 1.00, basalFactor = 0.30)
     }
+
+    /**
+     * Levers of the active child situations. When several are active, each lever takes the
+     * strongest protective value of them (highest ISF, highest target, lowest CR); they do not
+     * multiply. Basal is ALWAYS 1.00: these situations do not touch basal at all.
+     */
+    internal fun situationLevers(kinds: List<SituationKind>): SituationLevers {
+        if (kinds.isEmpty()) return SituationLevers.NEUTRAL
+        return SituationLevers(
+            isfFactor = kinds.maxOf { it.isfFactor },
+            targetDeltaMgdl = kinds.maxOf { it.targetDeltaMgdl },
+            crFactor = kinds.minOf { it.crFactor },
+            basalFactor = SITUATION_BASAL_FACTOR,
+        )
+    }
+
+    /** Basal factor of every child situation. Fixed: the v11 rule is "basal is not touched". */
+    const val SITUATION_BASAL_FACTOR = 1.00
 
     private fun alcoholLevers(): SituationLevers =
         SituationLevers(isfFactor = 1.15, targetDeltaMgdl = 9.0, crFactor = 1.00, basalFactor = 0.70)

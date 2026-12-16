@@ -199,6 +199,8 @@ class ContextManager @Inject constructor(
                 is MenstrualCycle -> intent.copy(durationMs = customDuration.inWholeMilliseconds)
                 is SlowCarbMeal -> intent.copy(durationMs = customDuration.inWholeMilliseconds)
                 is HypoRecovery -> intent.copy(durationMs = customDuration.inWholeMilliseconds)
+                is Situation -> intent.copy(durationMs = customDuration.inWholeMilliseconds)
+                is Note -> intent.copy(durationMs = customDuration.inWholeMilliseconds)
                 is Custom -> intent.copy(durationMs = customDuration.inWholeMilliseconds)
             }
         }
@@ -215,6 +217,9 @@ class ContextManager @Inject constructor(
                 is MenstrualCycle -> intent.copy(intensity = customIntensity)
                 is SlowCarbMeal -> intent.copy(intensity = customIntensity)
                 is HypoRecovery -> intent.copy(intensity = customIntensity)
+                // The levers of a situation come from its kind, so its intensity label stays.
+                is Situation -> intent
+                is Note -> intent
                 is Custom -> intent.copy(intensity = customIntensity)
             }
         }
@@ -227,6 +232,9 @@ class ContextManager @Inject constructor(
         }
 
         aapsLogger.debug(LTag.APS, "[ContextManager] Stored preset $id: $intent")
+
+        // A label is a journal entry: it also goes to Nightscout as a note. It never changes the dose.
+        if (intent is Note) syncContextToNS(id, intent)
 
         // Cleanup expired and SAVE
         cleanupExpired(aimiWallClockMs())
@@ -380,6 +388,8 @@ class ContextManager @Inject constructor(
                     is MenstrualCycle -> intent.copy(durationMs = intent.durationMs + additionalDuration.inWholeMilliseconds)
                     is SlowCarbMeal -> intent.copy(durationMs = intent.durationMs + additionalDuration.inWholeMilliseconds)
                     is HypoRecovery -> intent.copy(durationMs = intent.durationMs + additionalDuration.inWholeMilliseconds)
+                    is Situation -> intent.copy(durationMs = intent.durationMs + additionalDuration.inWholeMilliseconds)
+                    is Note -> intent.copy(durationMs = intent.durationMs + additionalDuration.inWholeMilliseconds)
                     is Custom -> intent.copy(durationMs = intent.durationMs + additionalDuration.inWholeMilliseconds)
                 }
                 true
@@ -470,6 +480,8 @@ class ContextManager @Inject constructor(
                             is MenstrualCycle -> put("phase", intent.phase.name)
                             is SlowCarbMeal -> put("absorptionDelay", intent.absorptionDelay.inWholeMinutes)
                             is HypoRecovery -> { /* no type-specific field */ }
+                            is Situation -> put("kind", intent.kind.name)
+                            is Note -> put("kind", intent.kind.name)
                             is Custom -> {
                                 put("desc", intent.description)
                                 put("strat", intent.suggestedStrategy)
@@ -571,6 +583,20 @@ class ContextManager @Inject constructor(
                             intensity = intensity,
                             confidence = confidence
                         )
+                        "Situation" -> Situation(
+                            startTimeMs = if (startTimeMs > 0) startTimeMs else aimiWallClockMs(),
+                            durationMs = durationMs,
+                            intensity = intensity,
+                            confidence = confidence,
+                            kind = SituationKind.valueOf(obj.getValue("kind").jsonPrimitive.content)
+                        )
+                        "Note" -> Note(
+                            startTimeMs = if (startTimeMs > 0) startTimeMs else aimiWallClockMs(),
+                            durationMs = durationMs,
+                            intensity = intensity,
+                            confidence = confidence,
+                            kind = NoteKind.valueOf(obj.getValue("kind").jsonPrimitive.content)
+                        )
                         "Custom" -> Custom(
                             startTimeMs = if (startTimeMs > 0) startTimeMs else aimiWallClockMs(),
                             durationMs = durationMs,
@@ -660,6 +686,8 @@ class ContextManager @Inject constructor(
             is MenstrualCycle -> """{"type":"MenstrualCycle","phase":"${intent.phase}","int":"${intent.intensity}","dur":${intent.durationMs},"start":${intent.startTimeMs},"conf":${intent.confidence}}"""
             is SlowCarbMeal -> """{"type":"SlowCarbMeal","int":"${intent.intensity}","dur":${intent.durationMs},"start":${intent.startTimeMs},"conf":${intent.confidence}}"""
             is HypoRecovery -> """{"type":"HypoRecovery","int":"${intent.intensity}","dur":${intent.durationMs},"start":${intent.startTimeMs},"conf":${intent.confidence}}"""
+            is Situation -> """{"type":"Situation","kind":"${intent.kind}","int":"${intent.intensity}","dur":${intent.durationMs},"start":${intent.startTimeMs},"conf":${intent.confidence}}"""
+            is Note -> """{"type":"Note","kind":"${intent.kind}","dur":${intent.durationMs},"start":${intent.startTimeMs},"conf":${intent.confidence}}"""
             is Custom -> """{"type":"Custom","desc":"${intent.description}","strat":"${intent.suggestedStrategy}","int":"${intent.intensity}","dur":${intent.durationMs},"start":${intent.startTimeMs},"conf":${intent.confidence}}"""
         }
     }

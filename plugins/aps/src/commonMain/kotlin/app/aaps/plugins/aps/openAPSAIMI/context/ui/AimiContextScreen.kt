@@ -428,6 +428,23 @@ private fun PresetChips(onPreset: (ContextPreset) -> Unit) {
 
 /** Translated chip label of a quick preset. The emoji is part of the string, as on dev. */
 private fun presetLabel(type: PresetType): TextRef = when (type) {
+    PresetType.SCOOTER           -> ApsStrings.context_preset_scooter
+    PresetType.DANCE             -> ApsStrings.context_preset_dance
+    PresetType.SKATING           -> ApsStrings.context_preset_skating
+    PresetType.PLAYGROUND        -> ApsStrings.context_preset_playground
+    PresetType.PE_CLASS          -> ApsStrings.context_preset_pe_class
+    PresetType.POOL              -> ApsStrings.context_preset_pool
+    PresetType.TRAMPOLINE        -> ApsStrings.context_preset_trampoline
+    PresetType.BICYCLE           -> ApsStrings.context_preset_bicycle
+    PresetType.HEAT              -> ApsStrings.context_preset_heat
+    PresetType.HOT_BATH          -> ApsStrings.context_preset_hot_bath
+    PresetType.WINTER_PLAY       -> ApsStrings.context_preset_winter_play
+    PresetType.NOT_EATING        -> ApsStrings.context_preset_not_eating
+    PresetType.NOTE_CARTOONS     -> ApsStrings.context_note_cartoons
+    PresetType.NOTE_SLEEP        -> ApsStrings.context_note_sleep
+    PresetType.NOTE_KINDERGARTEN -> ApsStrings.context_note_kindergarten
+    PresetType.NOTE_PARTY        -> ApsStrings.context_note_party
+    PresetType.NOTE_HYPO_TREATED -> ApsStrings.context_note_hypo_treated
     PresetType.CARDIO        -> ApsStrings.context_preset_cardio
     PresetType.STRENGTH      -> ApsStrings.context_preset_strength
     PresetType.YOGA          -> ApsStrings.context_preset_yoga
@@ -633,6 +650,14 @@ private fun intentSummary(intent: ContextIntent): String = when (intent) {
 
     is ContextIntent.HypoRecovery        -> stringResource(
         ApsStrings.aimi_context_intent_hypo_recovery, intent.intensity.name.titleCase()
+    )
+
+    is ContextIntent.Situation           -> stringResource(
+        presetLabel(PresetType.entries.first { it.situation == intent.kind })
+    )
+
+    is ContextIntent.Note                -> stringResource(
+        presetLabel(PresetType.entries.first { it.note == intent.kind })
     )
 
     is ContextIntent.Custom              -> intent.description
