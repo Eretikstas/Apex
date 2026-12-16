@@ -2746,18 +2746,139 @@ class ShellDecisionTraceTest {
             return target
         }
 
-        fun isfRaiseStored() =
-            (getField(getField(tick, "work")!!, "lastContextIsfRaiseFactor") as Number).toDouble()
+        fun isfFactorStored() =
+            (getField(getField(tick, "work")!!, "lastContextIsfFactor") as Number).toDouble()
 
-        // Apply OFF: light activity sets no target override and no ISF raise.
+        fun basalFactorStored() =
+            (getField(getField(tick, "work")!!, "lastContextBasalFactor") as Number).toDouble()
+
+        // Apply OFF: light activity sets no target override, no ISF change and no basal cut.
         assertNull(runLight(applyOn = false))
-        assertEquals(1.0, isfRaiseStored(), 1e-9)
+        assertEquals(1.0, isfFactorStored(), 1e-9)
+        assertEquals(1.0, basalFactorStored(), 1e-9)
         // Apply ON: target is raised to base + 5 mg/dL, never lowered, and ISF is raised (×1.15 = less insulin).
         val base = (getField(tick, "targetBg") as Number).toDouble()
         val raised = runLight(applyOn = true)
         assertEquals(base + 5.0, raised!!, 1e-9)
         assertTrue(raised > base)
-        assertEquals(1.15, isfRaiseStored(), 1e-9)
+        assertEquals(1.15, isfFactorStored(), 1e-9)
+        // Light activity asks for no basal cut (factor 1.00), so the basal stays untouched.
+        assertEquals(1.0, basalFactorStored(), 1e-9)
+    }
+
+    /**
+     * The basal cut of a stronger situation reaches `work`, and only when the apply key is on.
+     * `ContextBasalCapTest` covers what the ceiling itself then does to the rate.
+     */
+    @Test
+    fun contextApplyStoresBasalCutOnlyWhenEnabled() {
+        fun runHighActivity(applyOn: Boolean): Double {
+            val prefs = recordingPreferences(
+                doubles = emptyMap(),
+                bools = mapOf(
+                    BooleanKey.OApsAIMIContextEnabled to true,
+                    BooleanKey.OApsAIMIContextApplyLevers to applyOn,
+                ),
+            )
+            tick = newTick(prefs)
+            armShell()
+            val activity = ContextIntent.Activity(
+                startTimeMs = 1L,
+                durationMs = 3_600_000L,
+                intensity = ContextIntent.Intensity.HIGH,
+            )
+            val snapshot = ContextSnapshot(
+                timestampMs = 1L,
+                activeIntents = listOf(activity),
+                hasActivity = true,
+                hasIllness = false,
+                hasMealRisk = false,
+                hasStress = false,
+                hasAlcohol = false,
+                activityIntensity = ContextIntent.Intensity.HIGH,
+                illnessIntensity = null,
+                stressIntensity = null,
+                alcoholIntensity = null,
+            )
+            val manager = mock(ContextManager::class.java)
+            whenever(manager.getSnapshot(any())).thenReturn(snapshot)
+            setField(tick, "contextManager", manager)
+            setField(tick, "contextInfluenceEngine", ContextInfluenceEngine(mock(AAPSLogger::class.java)))
+            setField(tick, "maxSMB", 0.5)
+            setField(tick, "maxSMBHB", 0.5)
+            setField(tick, "intervalsmb", 1)
+            setField(tick, "sportTime", false)
+            setField(tick, "exerciseHyperBasalOverrideActive", false)
+            capture {
+                invokeNamed("applyContextModule", listOf(180.0, 1.0, 0.0, RT(runningDynamicIsf = false)))
+            }
+            return (getField(getField(tick, "work")!!, "lastContextBasalFactor") as Number).toDouble()
+        }
+
+        // Off: nothing is stored, so ContextBasalCap stays inert.
+        assertEquals(1.0, runHighActivity(applyOn = false), 1e-9)
+        // On: strong activity asks for half the profile basal.
+        assertEquals(0.50, runHighActivity(applyOn = true), 1e-9)
+    }
+
+    /**
+     * The "more insulin" direction needs two keys. Illness at a high BG asks for an ISF below 1.0;
+     * the apply key alone must not deliver it, the resistance key on top of it must.
+     */
+    @Test
+    fun contextIsfLowerNeedsTheResistanceKey() {
+        fun runIllness(applyOn: Boolean, resistanceOn: Boolean): Double {
+            val prefs = recordingPreferences(
+                doubles = emptyMap(),
+                bools = mapOf(
+                    BooleanKey.OApsAIMIContextEnabled to true,
+                    BooleanKey.OApsAIMIContextApplyLevers to applyOn,
+                    BooleanKey.OApsAIMIContextApplyResistance to resistanceOn,
+                ),
+            )
+            tick = newTick(prefs)
+            armShell()
+            val illness = ContextIntent.Illness(
+                startTimeMs = 1L,
+                durationMs = 3_600_000L,
+                intensity = ContextIntent.Intensity.HIGH,
+            )
+            val snapshot = ContextSnapshot(
+                timestampMs = 1L,
+                activeIntents = listOf(illness),
+                hasActivity = false,
+                hasIllness = true,
+                hasMealRisk = false,
+                hasStress = false,
+                hasAlcohol = false,
+                activityIntensity = null,
+                illnessIntensity = ContextIntent.Intensity.HIGH,
+                stressIntensity = null,
+                alcoholIntensity = null,
+            )
+            val manager = mock(ContextManager::class.java)
+            whenever(manager.getSnapshot(any())).thenReturn(snapshot)
+            setField(tick, "contextManager", manager)
+            setField(tick, "contextInfluenceEngine", ContextInfluenceEngine(mock(AAPSLogger::class.java)))
+            setField(tick, "maxSMB", 0.5)
+            setField(tick, "maxSMBHB", 0.5)
+            setField(tick, "intervalsmb", 1)
+            setField(tick, "sportTime", false)
+            setField(tick, "exerciseHyperBasalOverrideActive", false)
+            capture {
+                // 250 mg/dL: well above the 160 mg/dL gate the illness table needs.
+                invokeNamed("applyContextModule", listOf(250.0, 1.0, 0.0, RT(runningDynamicIsf = false)))
+            }
+            return (getField(getField(tick, "work")!!, "lastContextIsfFactor") as Number).toDouble()
+        }
+
+        // Apply key off: nothing at all.
+        assertEquals(1.0, runIllness(applyOn = false, resistanceOn = false), 1e-9)
+        // Apply key on, resistance off: the ISF lower is refused, ISF stays untouched.
+        assertEquals(1.0, runIllness(applyOn = true, resistanceOn = false), 1e-9)
+        // Resistance off but apply on is the shipping default for a careful user, so check the
+        // second key really is the one that opens it.
+        assertEquals(0.85, runIllness(applyOn = true, resistanceOn = true), 1e-9)
     }
 
     @Test

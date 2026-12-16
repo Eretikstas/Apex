@@ -342,6 +342,7 @@ import app.aaps.plugins.aps.openAPSAIMI.basal.BasalHistoryUtils
 import app.aaps.plugins.aps.openAPSAIMI.basal.BasalStackTerminalCap
 import app.aaps.plugins.aps.openAPSAIMI.basal.BasalTerminalInvariants
 import app.aaps.plugins.aps.openAPSAIMI.basal.CoffeeRiseMode
+import app.aaps.plugins.aps.openAPSAIMI.basal.ContextBasalCap
 import app.aaps.plugins.aps.openAPSAIMI.basal.TerminalRateGuards
 import app.aaps.plugins.aps.openAPSAIMI.basal.ActivityBasalCap
 import app.aaps.plugins.aps.openAPSAIMI.basal.AnticipationBasalFloor
@@ -8181,13 +8182,16 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         // First of the two applications of the stress floor — see this function's KDoc. Idempotent,
         // and inert when the key is off (`stress_floor_isf_mgdl` is null then).
         sens = WorkingIsf.raiseToStressFloor(sens, profile.stress_floor_isf_mgdl)
-        // Context situation ISF raise (apply-levers on + situation active). Raise only = less insulin.
+        // Context situation ISF factor (apply-levers on + situation active). Above 1.0 raises ISF
+        // (less insulin) and needs only the apply key. Below 1.0 lowers ISF (more insulin) and the
+        // context module writes it only when the separate resistance key is on as well.
         // Default 1.0 is a no-op, so dosing is unchanged unless the user turned the setting on.
-        val ctxIsfRaise = work.lastContextIsfRaiseFactor
-        if (ctxIsfRaise > 1.0) {
+        val ctxIsfFactor = work.lastContextIsfFactor
+        if (ctxIsfFactor != 1.0 && ctxIsfFactor > 0.0) {
             val beforeIsf = sens
-            sens *= ctxIsfRaise
-            work.consoleError.add("Context ISF raise ×${aimiFmt1(ctxIsfRaise)}: ${aimiFmt1(beforeIsf)}→${aimiFmt1(sens)} (less insulin)")
+            sens *= ctxIsfFactor
+            val direction = if (ctxIsfFactor > 1.0) "less insulin" else "more insulin"
+            work.consoleError.add("Context ISF ×${aimiFmt2(ctxIsfFactor)}: ${aimiFmt1(beforeIsf)}→${aimiFmt1(sens)} ($direction)")
         }
         variableSensitivity = sens.toFloat()
 
@@ -11080,6 +11084,20 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             rate = activityFinal.rateUph
         }
 
+        // 🎯 The AIMI context situation ceiling, right next to the activity one and for the same
+        // reason: this is the merge point every basal path reaches, so a ceiling here can no longer
+        // be written over. Lowers only; the factor is 1.0 unless the apply key is on AND a situation
+        // that asks for less basal is active, so this is inert by default.
+        val contextBasalFinal = ContextBasalCap.apply(rate, profile.current_basal, work.lastContextBasalFactor)
+        if (contextBasalFinal.applied) {
+            work.consoleLog.add(
+                "🎯 CONTEXT_BASAL_CAP: ${aimiFmt2(rate)}→${aimiFmt2(contextBasalFinal.rateUph)} U/h " +
+                    "(≤ ${aimiFmt2(work.lastContextBasalFactor)}× profile ${aimiFmt2(profile.current_basal)})"
+            )
+            rT.reason.append(" [CONTEXT_BASAL_CAP ${aimiFmt2(rate)}→${aimiFmt2(contextBasalFinal.rateUph)}U/h]")
+            rate = contextBasalFinal.rateUph
+        }
+
         coffee.basalCeilingUph?.let { ceilingUph ->
             if (rate > ceilingUph) {
                 work.lastCoffeeBasalChange = "ceiling ${aimiFmt2(rate)}→${aimiFmt2(ceilingUph)}"
@@ -13494,8 +13512,12 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 intervalsmb = value
             }
             override fun targetBgMgdl() = targetBg.toDouble()
-            override fun writeIsfRaiseFactor(value: Double) {
-                work.lastContextIsfRaiseFactor = value
+            override fun patientWeightKg() = preferences.get(DoubleKey.OApsAIMIweight)
+            override fun writeIsfFactor(value: Double) {
+                work.lastContextIsfFactor = value
+            }
+            override fun writeBasalCutFactor(value: Double) {
+                work.lastContextBasalFactor = value
             }
             override fun smbScaleLine(original: Double, updated: Double, factor: Float) =
                 "  SMB: ${aimiFmt2(original)}→${aimiFmt2(updated)}U (×${aimiFmt2(factor)})"

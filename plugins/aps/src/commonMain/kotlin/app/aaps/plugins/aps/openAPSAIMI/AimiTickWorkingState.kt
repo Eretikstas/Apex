@@ -292,9 +292,14 @@ internal class AimiTickWorkingState {
     var lastEffortAssessment: EffortActivityBelief.Assessment? = null
     var lastContextSmbCeilingU: Double? = null
     var lastContextSuppressSmb: Boolean = false
-    // Context ISF raise factor (>= 1.0). Applied to ISF after fusion when apply-levers is on and a
-    // situation is active. 1.0 = no change. Only ever raises ISF (less insulin), never lowers it.
-    var lastContextIsfRaiseFactor: Double = 1.0
+    // Context ISF factor. Applied to ISF after fusion when apply-levers is on and a situation is
+    // active. 1.0 = no change. Above 1.0 raises ISF (less insulin) and needs only the apply key.
+    // Below 1.0 lowers ISF (more insulin) and is written only when the separate resistance key is
+    // also on, so the "more insulin" direction needs two switches.
+    var lastContextIsfFactor: Double = 1.0
+    // Context basal factor. Below 1.0 caps the basal at profile x factor at the end of setTempBasal.
+    // 1.0 or more does nothing, so this field can never add basal.
+    var lastContextBasalFactor: Double = 1.0
     var lastContextSnapshot: ContextSnapshot? = null
     var lastPatientState: PatientStateSnapshot? = null
     var lastPatientModeDecision: PatientModeOrchestrator.Decision? = null

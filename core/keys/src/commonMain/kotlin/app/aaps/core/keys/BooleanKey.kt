@@ -735,6 +735,7 @@ enum class BooleanKey(
     OApsAIMIContextEnabled("key_aimi_context_enabled", false, title = KeysStrings.pref_title_oaps_aimi_context_enabled), // 🎯 Context Module
     // 🎯 Apply context situation levers to dosing (target raise now; ISF/basal later). Off by default; only acts when a situation is active.
     OApsAIMIContextApplyLevers("key_aimi_context_apply_levers", false, title = KeysStrings.pref_title_oaps_aimi_context_apply_levers),
+    OApsAIMIContextApplyResistance("key_aimi_context_apply_resistance", false, title = KeysStrings.pref_title_oaps_aimi_context_apply_resistance),
     // 🩸 Anti-whiplash: limit upward basal rate-of-change per tick
     OApsAIMIBasalSlewLimitEnabled(
         "key_aimi_basal_slew_limit", true,

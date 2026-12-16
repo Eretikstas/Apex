@@ -679,7 +679,8 @@ internal object AimiSettingsScreens {
         // them itself, so they are internal state (step S3), not a setting.
         fields(
             AimiSettingsSectionId.ContextModuleEnable, AimiSettingsContentId.ContextEditor, AimiSettingsLevel.EXPERT,
-            BooleanKey.OApsAIMIContextEnabled, BooleanKey.OApsAIMIContextApplyLevers, BooleanKey.OApsAIMIContextLLMEnabled,
+            BooleanKey.OApsAIMIContextEnabled, BooleanKey.OApsAIMIContextApplyLevers,
+            BooleanKey.OApsAIMIContextApplyResistance, BooleanKey.OApsAIMIContextLLMEnabled,
         ),
     )
 
