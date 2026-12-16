@@ -767,10 +767,9 @@ class PkPdIntegration(
         return 1.0 + ((value - 1.0) * safeBlend)
     }
 
-    private fun buildWeightKineticFactor(patientWeightKg: Double?): Double {
-        val safeWeight = patientWeightKg?.takeIf { it.isFinite() && it >= 40.0 } ?: return 1.0
-        return (75.0 / safeWeight).coerceIn(0.84, 1.08)
-    }
+    /** See [WeightKineticFactor]: an even ramp on the weight the user set, no step, same band. */
+    private fun buildWeightKineticFactor(patientWeightKg: Double?): Double =
+        WeightKineticFactor.of(patientWeightKg)
 
     private fun buildPhysioAbsorptionFactor(
         physioLatentState: PhysioLatentState?,
