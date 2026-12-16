@@ -8181,6 +8181,14 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         // First of the two applications of the stress floor — see this function's KDoc. Idempotent,
         // and inert when the key is off (`stress_floor_isf_mgdl` is null then).
         sens = WorkingIsf.raiseToStressFloor(sens, profile.stress_floor_isf_mgdl)
+        // Context situation ISF raise (apply-levers on + situation active). Raise only = less insulin.
+        // Default 1.0 is a no-op, so dosing is unchanged unless the user turned the setting on.
+        val ctxIsfRaise = work.lastContextIsfRaiseFactor
+        if (ctxIsfRaise > 1.0) {
+            val beforeIsf = sens
+            sens *= ctxIsfRaise
+            work.consoleError.add("Context ISF raise ×${aimiFmt1(ctxIsfRaise)}: ${aimiFmt1(beforeIsf)}→${aimiFmt1(sens)} (less insulin)")
+        }
         variableSensitivity = sens.toFloat()
 
         if (fusedSensitivity != null) {
@@ -13486,6 +13494,9 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 intervalsmb = value
             }
             override fun targetBgMgdl() = targetBg.toDouble()
+            override fun writeIsfRaiseFactor(value: Double) {
+                work.lastContextIsfRaiseFactor = value
+            }
             override fun smbScaleLine(original: Double, updated: Double, factor: Float) =
                 "  SMB: ${aimiFmt2(original)}→${aimiFmt2(updated)}U (×${aimiFmt2(factor)})"
             override fun intervalLine(original: Int, updated: Int, extra: Int) =

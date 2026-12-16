@@ -2696,7 +2696,7 @@ class ShellDecisionTraceTest {
     }
 
     @Test
-    fun contextApplyLeversRaisesTargetOnlyWhenEnabled() {
+    fun contextApplyRaisesTargetAndIsfOnlyWhenEnabled() {
         // Light activity has a positive target delta (+5 mg/dL) and no sport override (preferBasal=false),
         // so it is a clean way to see the apply-target lever on its own.
         fun runLight(applyOn: Boolean): Double? {
@@ -2746,13 +2746,18 @@ class ShellDecisionTraceTest {
             return target
         }
 
-        // Apply OFF: light activity sets no target override.
+        fun isfRaiseStored() =
+            (getField(getField(tick, "work")!!, "lastContextIsfRaiseFactor") as Number).toDouble()
+
+        // Apply OFF: light activity sets no target override and no ISF raise.
         assertNull(runLight(applyOn = false))
-        // Apply ON: target is raised to base + 5 mg/dL, never lowered.
+        assertEquals(1.0, isfRaiseStored(), 1e-9)
+        // Apply ON: target is raised to base + 5 mg/dL, never lowered, and ISF is raised (×1.15 = less insulin).
         val base = (getField(tick, "targetBg") as Number).toDouble()
         val raised = runLight(applyOn = true)
         assertEquals(base + 5.0, raised!!, 1e-9)
         assertTrue(raised > base)
+        assertEquals(1.15, isfRaiseStored(), 1e-9)
     }
 
     @Test

@@ -292,6 +292,9 @@ internal class AimiTickWorkingState {
     var lastEffortAssessment: EffortActivityBelief.Assessment? = null
     var lastContextSmbCeilingU: Double? = null
     var lastContextSuppressSmb: Boolean = false
+    // Context ISF raise factor (>= 1.0). Applied to ISF after fusion when apply-levers is on and a
+    // situation is active. 1.0 = no change. Only ever raises ISF (less insulin), never lowers it.
+    var lastContextIsfRaiseFactor: Double = 1.0
     var lastContextSnapshot: ContextSnapshot? = null
     var lastPatientState: PatientStateSnapshot? = null
     var lastPatientModeDecision: PatientModeOrchestrator.Decision? = null

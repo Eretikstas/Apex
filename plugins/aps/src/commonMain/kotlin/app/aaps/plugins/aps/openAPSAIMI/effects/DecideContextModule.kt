@@ -33,6 +33,8 @@ internal interface AimiContextModuleCalls {
     fun writeIntervalSmb(value: Int)
     /** Current target in mg/dL, used to compute a raise-only context target. */
     fun targetBgMgdl(): Double
+    /** Store the ISF raise factor (>= 1.0) for the post-fusion ISF step. 1.0 = no change. */
+    fun writeIsfRaiseFactor(value: Double)
     fun smbScaleLine(original: Double, updated: Double, factor: Float): String
     fun intervalLine(original: Int, updated: Int, extra: Int): String
     fun exerciseHyperOverride(): Boolean
@@ -56,6 +58,7 @@ internal fun decideApplyContextModule(
     // Reset per tick; set below when a context influence is computed. Enforced at finalizeAndCapSMB.
     calls.writeSmbCeiling(null)
     calls.writeSuppressSmb(false)
+    calls.writeIsfRaiseFactor(1.0)
     val contextEnabled = preferences.get(BooleanKey.OApsAIMIContextEnabled)
     if (contextEnabled) {
         try {
@@ -126,18 +129,27 @@ internal fun decideApplyContextModule(
                 contextInfluence.reasoningSteps.take(3).forEach { reason ->
                     consoleLog.add("  → $reason")
                 }
-                // Apply (optional, OFF by default): raise the target only. The target apply site raises
-                // min/max BG and never lowers them, so a negative delta does nothing here and a lower
-                // target is impossible. We act only on a positive delta and keep the higher (safer) of
-                // the sport override and this raise. ISF/basal apply will come later under the same key.
-                if (preferences.get(BooleanKey.OApsAIMIContextApplyLevers) && shadowLevers.targetDeltaMgdl > 0.0) {
-                    val baseTarget = calls.targetBgMgdl()
-                    val raised = baseTarget + shadowLevers.targetDeltaMgdl
-                    contextTargetOverride = max(contextTargetOverride ?: 0.0, raised)
-                    consoleLog.add(
-                        "  ✅ Apply target raise: ${baseTarget.roundToInt()}→${raised.roundToInt()} mg/dL " +
-                            "(+${shadowLevers.targetDeltaMgdl.roundToInt()})"
-                    )
+                // Apply (optional, OFF by default): protective direction only. Target can only be
+                // raised (the apply site raises min/max BG and never lowers them, so a negative delta
+                // does nothing). ISF can only be raised (less insulin); a factor below 1 is not applied.
+                // The ISF raise is stored here and applied after the post-context ISF fusion step.
+                // Basal cut will come later under the same key.
+                if (preferences.get(BooleanKey.OApsAIMIContextApplyLevers)) {
+                    if (shadowLevers.targetDeltaMgdl > 0.0) {
+                        val baseTarget = calls.targetBgMgdl()
+                        val raised = baseTarget + shadowLevers.targetDeltaMgdl
+                        contextTargetOverride = max(contextTargetOverride ?: 0.0, raised)
+                        consoleLog.add(
+                            "  ✅ Apply target raise: ${baseTarget.roundToInt()}→${raised.roundToInt()} mg/dL " +
+                                "(+${shadowLevers.targetDeltaMgdl.roundToInt()})"
+                        )
+                    }
+                    // ISF raise only (less insulin). A factor below 1 would mean more insulin and is
+                    // NOT applied here; that direction stays a separate, later step.
+                    if (shadowLevers.isfFactor > 1.0) {
+                        calls.writeIsfRaiseFactor(shadowLevers.isfFactor)
+                        consoleLog.add("  ✅ Apply ISF raise ×${aimiFmt2(shadowLevers.isfFactor)} (less insulin)")
+                    }
                 }
                 rT.contextEnabled = true
                 rT.contextIntentCount = contextSnapshot.intentCount
