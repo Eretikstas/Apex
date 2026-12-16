@@ -51,6 +51,7 @@ import app.aaps.plugins.aps.openAPSAIMI.effects.decideEffortSuppressesUndeclared
 import app.aaps.plugins.aps.openAPSAIMI.effects.OptionalSignal
 import app.aaps.plugins.aps.openAPSAIMI.effects.decideRefreshEffortActivityBelief
 import app.aaps.plugins.aps.openAPSAIMI.effects.readRbtOptional
+import app.aaps.plugins.aps.openAPSAIMI.effects.ContextCarbRatio
 import app.aaps.plugins.aps.openAPSAIMI.effects.AimiEffectProbe
 import app.aaps.plugins.aps.openAPSAIMI.effects.AimiEffectSink
 import app.aaps.plugins.aps.openAPSAIMI.effects.AimiLatestSmbCached
@@ -4562,6 +4563,11 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             reactivity = AimiUnifiedReactivityFactor { unifiedReactivityLearner.globalFactor },
             gestationApplied = work.gestationTargetCeilingMgdl != null,
         )
+        work.lastPaiState = stage.paiState
+        work.lastPaiFactor = stage.paiFactor
+        work.lastPaiIsfBefore = stage.paiIsfBefore
+        work.lastPaiIsfAfter = stage.paiIsfAfter
+        work.lastPaiIobPeakMinutes = stage.paiIobPeakMinutes
         return AimiBasalAimiThroughPaiStageSnapshot(
             timenowHour = stage.timenowHour,
             sixAMHour = stage.sixAMHour,
@@ -8489,8 +8495,11 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                         mealClockActiveForSpiralRelax = mealClockActiveForSpiralRelax,
                     )
                 }
-                override fun applyContext(bg: Double, iob: Double, cob: Double, rT: RT) =
-                    this@DetermineBasalaimiSMB2.applyContextModule(bg, iob, cob, rT)
+                override fun applyContext(bg: Double, iob: Double, cob: Double, rT: RT): Double? {
+                    val target = this@DetermineBasalaimiSMB2.applyContextModule(bg, iob, cob, rT)
+                    this@DetermineBasalaimiSMB2.applyContextCarbRatio(profile)
+                    return target
+                }
                 override fun fuseIsf(
                     profile: OapsProfileAimi,
                     tdd7Days: Double,
@@ -13471,6 +13480,22 @@ class DetermineBasalaimiSMB2 @Inject constructor(
     }
 
     /**
+     * Apply the context factor on the insulin for food, right after the context module ran.
+     * This changes `profile.carb_ratio`, which every later reader in this tick uses: the CSF
+     * for carb impact and the carb ratio for the undeclared meal estimate.
+     */
+    private fun applyContextCarbRatio(profile: OapsProfileAimi) {
+        val factor = work.lastContextCrFactor
+        val before = profile.carb_ratio
+        val updated = ContextCarbRatio.newCarbRatio(before, factor) ?: return
+        profile.carb_ratio = updated
+        val direction = if (factor < 1.0) "less insulin" else "more insulin"
+        work.consoleError.add(
+            "🍽️ CONTEXT_CR: food insulin ×${aimiFmt2(factor)} ($direction), CR ${aimiFmt1(before)}→${aimiFmt1(updated)} g/U"
+        )
+    }
+
+    /**
      * Contexte utilisateur (intentions actives) : peut moduler SMB / intervalle / préférence basale vs SMB.
      * @return Surcharge cible glycémique (ex. sport ~150 mg/dL) ou null.
      */
@@ -13518,6 +13543,9 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             }
             override fun writeBasalCutFactor(value: Double) {
                 work.lastContextBasalFactor = value
+            }
+            override fun writeCrFactor(value: Double) {
+                work.lastContextCrFactor = value
             }
             override fun smbScaleLine(original: Double, updated: Double, factor: Float) =
                 "  SMB: ${aimiFmt2(original)}→${aimiFmt2(updated)}U (×${aimiFmt2(factor)})"
@@ -14619,6 +14647,13 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             variableSensitivity = variableSensitivity,
             bg = bg,
         )
+        // PAI goes to the Nightscout device status as typed fields, so it can be measured later.
+        // The slice above blanks the enactment fields, so these are written after it, not before.
+        rT.paiState = work.lastPaiState
+        rT.paiFactor = work.lastPaiFactor
+        rT.paiIsfBefore = work.lastPaiIsfBefore
+        rT.paiIsfAfter = work.lastPaiIsfAfter
+        rT.paiIobPeakMinutes = work.lastPaiIobPeakMinutes
 
         val mealNgr = decideDetermineBasalTickMealNgr(
             basalIn = basal,

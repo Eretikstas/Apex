@@ -7,6 +7,7 @@ import app.aaps.plugins.aps.openAPSAIMI.basal.DynamicBasalStackCap
 import app.aaps.plugins.aps.openAPSAIMI.basal.EngineHyperRateBound
 import app.aaps.plugins.aps.openAPSAIMI.context.ContextSnapshot
 import app.aaps.plugins.aps.openAPSAIMI.effects.AimiRecentSteps
+import app.aaps.plugins.aps.openAPSAIMI.effects.PaiState
 import app.aaps.plugins.aps.openAPSAIMI.effects.RbtLiveCommitResult
 import app.aaps.plugins.aps.openAPSAIMI.inflammatory.InflammationAdjuster
 import app.aaps.plugins.aps.openAPSAIMI.orchestration.PredictionAuthorityApplyResult
@@ -300,7 +301,18 @@ internal class AimiTickWorkingState {
     // Context basal factor. Below 1.0 caps the basal at profile x factor at the end of setTempBasal.
     // 1.0 or more does nothing, so this field can never add basal.
     var lastContextBasalFactor: Double = 1.0
+    // Context carb ratio factor. It scales the INSULIN for food, so below 1.0 means less insulin
+    // for the same carbs. 1.0 = no change. Above 1.0 is written only with the resistance key.
+    var lastContextCrFactor: Double = 1.0
     var lastContextSnapshot: ContextSnapshot? = null
+    // PAI (peak activity insulin) verdict of this tick, carried to the RT export so Nightscout
+    // records it. The console log never reaches the device status document, so a free text line
+    // there can not be measured after the fact.
+    var lastPaiState: String = PaiState.NONE
+    var lastPaiFactor: Double = 1.0
+    var lastPaiIsfBefore: Double = 0.0
+    var lastPaiIsfAfter: Double = 0.0
+    var lastPaiIobPeakMinutes: Double = 0.0
     var lastPatientState: PatientStateSnapshot? = null
     var lastPatientModeDecision: PatientModeOrchestrator.Decision? = null
     var lastPhysiologicalTreeSnapshot: PhysiologicalTreeSnapshot? = null

@@ -40,6 +40,8 @@ internal interface AimiContextModuleCalls {
     fun writeIsfFactor(value: Double)
     /** Store the basal factor (< 1.0) for the ceiling at the end of setTempBasal. 1.0 = no change. */
     fun writeBasalCutFactor(value: Double)
+    /** Store the factor on the insulin for food. 1.0 = no change, below 1.0 = less insulin. */
+    fun writeCrFactor(value: Double)
     fun smbScaleLine(original: Double, updated: Double, factor: Float): String
     fun intervalLine(original: Int, updated: Int, extra: Int): String
     fun exerciseHyperOverride(): Boolean
@@ -65,6 +67,7 @@ internal fun decideApplyContextModule(
     calls.writeSuppressSmb(false)
     calls.writeIsfFactor(1.0)
     calls.writeBasalCutFactor(1.0)
+    calls.writeCrFactor(1.0)
     val contextEnabled = preferences.get(BooleanKey.OApsAIMIContextEnabled)
     if (contextEnabled) {
         try {
@@ -163,6 +166,10 @@ internal fun decideApplyContextModule(
                         calls.writeBasalCutFactor(shadowLevers.basalFactor)
                         consoleLog.add("  ✅ Apply basal cut ×${aimiFmt2(shadowLevers.basalFactor)} (ceiling, less insulin)")
                     }
+                    if (shadowLevers.crFactor < 1.0) {
+                        calls.writeCrFactor(shadowLevers.crFactor)
+                        consoleLog.add("  ✅ Apply food insulin ×${aimiFmt2(shadowLevers.crFactor)} (less insulin for the same carbs)")
+                    }
                     // The per-SMB ceiling in units, tied to the live weight setting, so it grows with
                     // the child. It only ever tightens the ceiling the engine already asked for.
                     val weightCeilingU = ContextSituationPolicy.smbCeilingU(calls.patientWeightKg())
@@ -181,6 +188,14 @@ internal fun decideApplyContextModule(
                             consoleLog.add("  ⚠️ Apply ISF lower ×${aimiFmt2(shadowLevers.isfFactor)} (more insulin, resistance key on)")
                         } else {
                             consoleLog.add("  ⛔ ISF lower ×${aimiFmt2(shadowLevers.isfFactor)} NOT applied (resistance key off)")
+                        }
+                    }
+                    if (shadowLevers.crFactor > 1.0) {
+                        if (preferences.get(BooleanKey.OApsAIMIContextApplyResistance)) {
+                            calls.writeCrFactor(shadowLevers.crFactor)
+                            consoleLog.add("  ⚠️ Apply food insulin ×${aimiFmt2(shadowLevers.crFactor)} (more insulin, resistance key on)")
+                        } else {
+                            consoleLog.add("  ⛔ Food insulin ×${aimiFmt2(shadowLevers.crFactor)} NOT applied (resistance key off)")
                         }
                     }
                     if (shadowLevers.basalFactor > 1.0) {

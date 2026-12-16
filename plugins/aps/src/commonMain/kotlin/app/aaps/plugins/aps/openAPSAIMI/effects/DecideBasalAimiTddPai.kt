@@ -14,7 +14,35 @@ internal data class AimiBasalPaiStage(
     val timenowHour: Int,
     val sixAMHour: Int,
     val pregnancyEnable: Boolean,
+    /** What PAI decided this tick. See [PaiState]. */
+    val paiState: String = PaiState.NONE,
+    /** The factor PAI applied to ISF. 1.0 means PAI looked but changed nothing. */
+    val paiFactor: Double = 1.0,
+    /** ISF in mg/dL/U before PAI. */
+    val paiIsfBefore: Double = 0.0,
+    /** ISF in mg/dL/U after PAI. */
+    val paiIsfAfter: Double = 0.0,
+    /** Minutes to the insulin activity peak PAI judged on. Negative means the peak is past. */
+    val paiIobPeakMinutes: Double = 0.0,
 )
+
+/**
+ * The names PAI reports in `RT.paiState`. They are written to the Nightscout device status, so
+ * they are stable: rename one and every past record stops matching.
+ */
+internal object PaiState {
+
+    /** PAI did not look at all, or looked and left ISF alone. */
+    const val NONE = "NONE"
+    /** BG rising and the insulin peak is badly timed, so ISF is cut a little (more insulin). */
+    const val SOFT = "SOFT"
+    /** BG rising and the insulin activity is about to drop, so ISF is cut (more insulin). */
+    const val PROACTIVE = "PROACTIVE"
+    /** BG rising but the insulin peak is still coming, so PAI waits. */
+    const val PATIENT = "PATIENT"
+    /** BG high and flat while the insulin fades, so ISF is cut a little against the rebound. */
+    const val ANTI_REBOUND = "ANTI_REBOUND"
+}
 
 /** Field reads and writes of `runBasalAimiTddCarbLimitsTirEarlyBasalAndPaiIsf`, each at its line. */
 internal interface AimiBasalPaiState {
@@ -157,6 +185,10 @@ internal fun decideBasalAimiTddCarbLimitsTirEarlyBasalAndPaiIsf(
         state.setBasalAimi((state.basalAimi() * earlyFactor).coerceAtMost(safeCap))
     }
     var newVariableSensitivity = paiBaseSensitivity
+    // Kept for the Nightscout export, so PAI can be measured after the fact and not only read in
+    // the console log, which never reaches the device status document.
+    var paiState = PaiState.NONE
+    var paiFactor = 1.0
 
     consoleLog.add("PAI Logic: Base ISF=${aimiFmt1(paiBaseSensitivity)}")
 
@@ -165,19 +197,23 @@ internal fun decideBasalAimiTddCarbLimitsTirEarlyBasalAndPaiIsf(
             iobPeakMinutes > 45 || iobPeakMinutes < -30 -> {
                 // Was 0.60 upstream. For a child after a hypo that cut was too deep, so ISF is cut to 0.85 only.
                 consoleLog.add("PAI: BG rising & IOB badly timed. SOFT (0.85).")
+                paiState = PaiState.SOFT
                 0.85
             }
             iobActivityIn30Min < iobActivityNow * 0.9 -> {
                 consoleLog.add("PAI: BG rising & IOB activity will drop. PROACTIVE.")
+                paiState = PaiState.PROACTIVE
                 0.90
             }
             iobPeakMinutes in 0.0..45.0 -> {
                 consoleLog.add("PAI: BG rising but IOB peak is coming. PATIENT.")
+                paiState = PaiState.PATIENT
                 1.0
             }
             else -> 1.0
         }
         newVariableSensitivity *= urgencyFactor
+        paiFactor *= urgencyFactor
         if (urgencyFactor != 1.0) {
             consoleLog.add(
                 "PAI: Urgency factor ${aimiFmt2(urgencyFactor)} applied. New ISF=${aimiFmt1(newVariableSensitivity)}",
@@ -189,6 +225,8 @@ internal fun decideBasalAimiTddCarbLimitsTirEarlyBasalAndPaiIsf(
         if (iobActivityIn30Min < iobActivityNow * 0.8) {
             consoleLog.add("PAI: BG high/stable but IOB will fade. Anti-rebound.")
             newVariableSensitivity *= 0.95
+            paiFactor *= 0.95
+            paiState = PaiState.ANTI_REBOUND
         }
     }
 
@@ -198,6 +236,11 @@ internal fun decideBasalAimiTddCarbLimitsTirEarlyBasalAndPaiIsf(
         timenowHour = timenowCaptured,
         sixAMHour = sixAMHourCaptured,
         pregnancyEnable = pregnancyEnableCaptured,
+        paiState = paiState,
+        paiFactor = paiFactor,
+        paiIsfBefore = paiBaseSensitivity,
+        paiIsfAfter = newVariableSensitivity,
+        paiIobPeakMinutes = iobPeakMinutes,
     )
 }
 

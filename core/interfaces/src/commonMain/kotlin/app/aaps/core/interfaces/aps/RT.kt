@@ -66,6 +66,14 @@ data class RT(
     // Learner state shown on RT
     var learnersInfo: String? = null, // example: "Basal x 1.05, ISF:42, React:0.95x"
 
+    // PAI (peak activity insulin) ISF decision, exported so it can be measured in Nightscout.
+    // These land in the device status document, unlike the console log, which never reaches it.
+    var paiState: String? = null, // SOFT, PROACTIVE, PATIENT, ANTI_REBOUND, NONE
+    var paiFactor: Double? = null, // the factor PAI applied to ISF, 1.0 means it changed nothing
+    var paiIsfBefore: Double? = null, // ISF in mg/dL/U before PAI
+    var paiIsfAfter: Double? = null, // ISF in mg/dL/U after PAI
+    var paiIobPeakMinutes: Double? = null, // minutes to the insulin activity peak, negative = past
+
     // Phase-space trajectory control for graphs
     var trajectoryEnabled: Boolean = false, // feature flag
     var trajectoryType: String? = null, // OPEN_DIVERGING, CLOSING_CONVERGING, TIGHT_SPIRAL, STABLE_ORBIT
