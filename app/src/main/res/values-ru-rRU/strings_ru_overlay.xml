@@ -3190,6 +3190,10 @@
     <string name="aimi_context_intent_stress">Стресс: %1$s (%2$s)</string>
     <string name="aimi_context_intent_travel">Поездка: сдвиг %1$dч (%2$s)</string>
     <string name="aimi_context_intro">Расскажите AIMI, что происходит (нагрузка, болезнь, стресс, поездка...), и он подстроится на ближайшие часы. Напишите фразу или нажмите готовый вариант ниже.</string>
+    <string name="aimi_context_apply_levers_label">Ситуации меняют дозу</string>
+    <string name="aimi_context_apply_levers_summary">Выключено: ситуации только пишутся в журнал. Включено: они могут поднять цель, поднять чувствительность, срезать базал и прижать потолок SMB. Всё это даёт меньше инсулина.</string>
+    <string name="aimi_context_apply_resistance_label">Разрешить больше инсулина при болезни и стрессе</string>
+    <string name="aimi_context_apply_resistance_summary">Единственный переключатель, который позволяет ситуации дать БОЛЬШЕ инсулина. Держите его выключенным, пока не посмотрите журнал и не решите включить.</string>
     <string name="aimi_context_llm_enabled_label">Читать свободный текст с помощью ИИ</string>
     <string name="aimi_context_llm_failure_message">Не удалось понять ситуацию из текста. Попробуйте фразу попроще или нажмите готовый вариант.</string>
     <string name="aimi_context_module_enabled_label">Модуль ситуаций включён</string>
@@ -3289,6 +3293,11 @@
     <string name="aimi_iob_surveillance_applied">Надзор за IOB: много активного инсулина и прогноз падает — SMB уменьшен, предпочтение TBR. Дождитесь действия накопленного инсулина.</string>
     <string name="aimi_iob_surveillance_guard_summary">Когда глюкоза выше цели при заметном IOB, тренд уже не быстрый рост (плато), а прогнозы идут вниз, SMB ограничивается и чуть предпочитается временный базал, чтобы активный инсулин успел подействовать — не блокируя резкий рост и сильное всасывание еды (COB/UAM). Обход при росте от еды: Δ≥0,11 ммоль/л (2 мг/дл) или короткое среднее ≥0,14 ммоль/л (2,5 мг/дл) за 5м при включённом приоритете еды. Константы: InsulinStackingStance.kt. Аналитика: adjustments.iob_surveillance в Documents/AAPS/AIMI_Decisions.jsonl на каждом цикле.</string>
     <string name="aimi_iob_surveillance_guard_title">Надзор за IOB (против накопления)</string>
+    <string name="aimi_learned_model_attempt_failed">Последнее обучение: остановилось с ошибкой. Будет повторено.</string>
+    <string name="aimi_learned_model_attempt_no_rows">Последнее обучение: в файле записей пока нет ни одной пригодной строки.</string>
+    <string name="aimi_learned_model_attempt_not_better">Последнее обучение: %1$d строк, но новая модель оказалась не лучше простого среднего, поэтому рабочая модель не менялась.</string>
+    <string name="aimi_learned_model_attempt_published">Последнее обучение: новая модель сохранена.</string>
+    <string name="aimi_learned_model_attempt_too_few_rows">Последнее обучение: оставлено %1$d строк из нужных %2$d, поэтому обучение ещё не проводилось.</string>
     <string name="aimi_learned_intro">Эта страница только показывает значения. Менять что-то могут только кнопки сброса, и они сначала спрашивают. Это не медицинский совет.</string>
     <string name="aimi_learned_isf_hint">Выше 100 % значит, что AIMI считает вас чувствительнее профиля, поэтому коррекция получает меньше инсулина.</string>
     <string name="aimi_learned_isf_percent">AIMI сейчас использует %1$d %% ISF профиля.</string>
@@ -4967,6 +4976,8 @@
     <string name="pref_title_aimi_report_ai_conditions">Добавлять в анализ ИИ данные цикла и воспалительных болезней</string>
     <string name="pref_summary_aimi_report_ai_conditions">По умолчанию выключено. Когда включено, ИИ получает также числа по фазам менструального цикла и по состоянию воспалительной болезни или щитовидной железы. Никогда не дату и не начало цикла. Экран и PDF всегда показывают эти числа, выбор касается только ИИ.</string>
     <string name="pref_title_oaps_aimi_trajectory_guard_enabled">AIMI: защита по траектории</string>
+    <string name="pref_title_oaps_aimi_context_apply_levers">AIMI: ситуации меняют дозу</string>
+    <string name="pref_title_oaps_aimi_context_apply_resistance">AIMI: больше инсулина при болезни и стрессе</string>
     <string name="pref_title_oaps_aimi_context_enabled">AIMI: контекст</string>
     <string name="pref_title_oaps_aimi_pkpd_hyper_reversion">Прогноз: возврат при высокой глюкозе</string>
     <string name="pref_summary_oaps_aimi_pkpd_hyper_reversion">По умолчанию ВКЛ. Когда глюкоза явно высокая (160 мг/дл и выше), прогноз pkpd может уйти от нижней границы 2,2 ммоль/л (39 мг/дл), даже пока инсулин ещё действует, чтобы высокая глюкоза не читалась как будущая гипо. Без этого большой запас инсулина может дать ложную гипо в прогнозе около 11,1 ммоль/л (200 мг/дл) и меньше инсулина. Защиты при низкой и падающей глюкозе остаются. Выключайте только чтобы вернуть старое поведение.</string>
