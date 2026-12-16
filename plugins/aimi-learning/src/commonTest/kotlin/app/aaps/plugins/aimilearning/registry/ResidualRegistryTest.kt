@@ -234,6 +234,18 @@ class ResidualRegistryTest {
         assertEquals(RefusalReason.BAD_EVIDENCE, refused(RegistryMachine.recordResidualShadowEvidence(stored, "s1", residualEvidence(T0, days = 9), T0 + 15 * DAY)).reason)
     }
 
+    @Test
+    fun a_ready_model_with_a_veto_count_is_still_an_invalid_registry() {
+        // A counted hypo veto no longer refuses the whole registry when the model sits in SHADOW:
+        // on 2026-12-15 one such model made the list of models unreadable on a phone, so nothing
+        // could be used or added. READY and ACTIVE must stay forbidden all the same, and that is
+        // the half of the rule that protects the dose.
+        val ready = readyRegistry()
+        val id = ready.models.first { it.state == ModelState.READY }.modelId
+        val bad = ready.copy(models = ready.models.map { if (it.modelId == id) it.copy(liveVetoEvents = 1) else it })
+        assertTrue(bad.problems().any { "live hypo veto" in it }, bad.problems().joinToString())
+    }
+
     // ---- JSON -------------------------------------------------------------------------------
 
     @Test
