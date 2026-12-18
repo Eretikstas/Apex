@@ -66,18 +66,25 @@ class IsfForCarbsTest {
         assertEquals(62.0, averageAt(10.5, result(0.5, 60.0), result(5.5, 62.0), result(5.5, 62.0), result(10.5, 64.0)))
     }
 
+    /** AIMI keeps storing runs that a safety rule stopped, so the hour before them still decides. */
     @Test
-    fun whenTheNewestResultHasNoValueTheProfileIsfApplies() {
-        assertNull(averageAt(10.5, result(0.5, 60.0), result(5.5, 62.0), result(10.5, null)))
+    fun aNewestResultWithoutAValueStillAveragesTheHourBeforeIt() {
+        assertEquals(61.0, averageAt(10.5, result(0.5, 60.0), result(5.5, 62.0), result(10.5, null)))
+    }
+
+    @Test
+    fun whenNoResultOfTheLastHourHasAValueTheProfileIsfApplies() {
+        assertNull(averageAt(70.0, result(0.5, 60.0), result(5.5, 62.0), result(70.0, null)))
     }
 
     /** Older results stored 0.0 for "no value", and a broken one can hold a value that is not a number. */
     @Test
     fun zeroAndNotFiniteValuesMeanNoValue() {
-        assertNull(averageAt(10.5, result(0.5, 60.0), result(10.5, 0.0)))
-        assertNull(averageAt(10.5, result(0.5, 60.0), result(10.5, Double.POSITIVE_INFINITY)))
-        assertNull(averageAt(10.5, result(0.5, 60.0), result(10.5, Double.NaN)))
-        assertNull(averageAt(10.5, result(0.5, 60.0), result(10.5, -5.0)))
+        assertNull(averageAt(10.5, result(0.5, 0.0), result(10.5, 0.0)))
+        assertNull(averageAt(10.5, result(0.5, Double.POSITIVE_INFINITY), result(10.5, Double.NaN)))
+        assertNull(averageAt(10.5, result(0.5, -5.0), result(10.5, -5.0)))
+        // Such a newest value does not hide a real one from the hour before it
+        assertEquals(60.0, averageAt(10.5, result(0.5, 60.0), result(10.5, 0.0)))
     }
 
     @Test
@@ -89,6 +96,41 @@ class IsfForCarbsTest {
     @Test
     fun aLaterRunWithoutValueEmptiesItsSlot() {
         assertEquals(70.0, averageAt(6.0, result(0.5, 60.0), result(4.0, null), result(5.5, 70.0)))
+    }
+
+    private fun lastKnownAt(minutes: Double, maxAgeMinutes: Double, vararg results: PersistenceLayer.LoopSensitivity): Double? =
+        IsfForCarbs(results.toList())
+            .lastKnownMgdl(START + (minutes * 60_000).toLong(), (maxAgeMinutes * 60_000).toLong())
+
+    /** The case the overview needs: the newest run stored no value, so the one before it is shown. */
+    @Test
+    fun theLastKnownValueSkipsRunsThatStoredNone() {
+        assertEquals(265.0, lastKnownAt(30.0, 60.0, result(5.0, 265.0), result(10.0, null), result(30.0, null)))
+    }
+
+    @Test
+    fun theLastKnownValueIsTheNewestOne() {
+        assertEquals(280.0, lastKnownAt(30.0, 60.0, result(5.0, 265.0), result(20.0, 280.0)))
+    }
+
+    @Test
+    fun theLastKnownValueIgnoresRunsAfterTheTime() {
+        assertEquals(265.0, lastKnownAt(10.0, 60.0, result(5.0, 265.0), result(20.0, 280.0)))
+    }
+
+    @Test
+    fun aTooOldLastKnownValueIsNotUsed() {
+        assertNull(lastKnownAt(90.0, 60.0, result(5.0, 265.0)))
+    }
+
+    @Test
+    fun zeroAndNotFiniteValuesAreNotALastKnownValue() {
+        assertNull(lastKnownAt(30.0, 60.0, result(5.0, 0.0), result(10.0, -5.0)))
+    }
+
+    @Test
+    fun withoutResultsThereIsNoLastKnownValue() {
+        assertNull(lastKnownAt(30.0, 60.0))
     }
 
     private companion object {

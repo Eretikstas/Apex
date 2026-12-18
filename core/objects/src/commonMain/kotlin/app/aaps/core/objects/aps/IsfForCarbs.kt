@@ -21,9 +21,16 @@ import app.aaps.core.interfaces.utils.MidnightTime
  *   value of a past time does not change when newer results come.
  * - One value for every 5 minutes, the last one in it. A burst of loop runs counts once. A client gets
  *   only the last run of a burst with the device status, so it sees the same as the master.
- * - When the newest result in the window has no value, the profile ISF is used. Dynamic ISF is off then,
- *   or the algorithm has none, or the master had no TDD and dosed with the profile ISF too. Results
- *   without a value are left out of the average.
+ * - When no result in the last hour has a value, the profile ISF is used. Dynamic ISF is off then, or the
+ *   algorithm has none, or the master had no TDD and dosed with the profile ISF too. Results without a
+ *   value are left out of the average.
+ *
+ *   The hour is for AIMI: a run that a safety rule stops early, for example a low glucose suspend or a
+ *   hard brake, is stored but carries no value, and such runs can follow each other for half an hour.
+ *   Reading only the newest one would then switch to the profile ISF although dynamic ISF is on and the
+ *   loop kept dosing with it. On AIMI the two ISFs differ by a lot, so the bolus wizard asked for far
+ *   more insulin than the loop itself works with. After an hour without any value the profile ISF is
+ *   right again, which keeps turning dynamic ISF off working.
  * - A loop run that stopped early on bad CGM data is never stored
  *   ([app.aaps.core.interfaces.aps.APSResult.stoppedEarly]). It has no value either, but it says nothing
  *   about dynamic ISF (#5413).
@@ -41,7 +48,8 @@ class IsfForCarbs(rows: List<PersistenceLayer.LoopSensitivity>) {
     fun averageMgdl(timestamp: Long): Double? {
         val newest = lastIndexAtOrBefore(timestamp)
         val windowStart = timestamp - WINDOW_MS
-        if (newest < 0 || times[newest] <= windowStart || values[newest].isNaN()) return null
+        if (newest < 0 || times[newest] <= windowStart) return null
+        if (values[newest].isNaN() && lastKnownMgdl(timestamp, RECENT_RUN_MS) == null) return null
         var sum = 0.0
         var count = 0
         // Backwards, so the first row seen in a slot is the last one in it
@@ -59,6 +67,25 @@ class IsfForCarbs(rows: List<PersistenceLayer.LoopSensitivity>) {
             i--
         }
         return sum / count
+    }
+
+    /**
+     * The newest stored sensitivity at or before [timestamp] in mg/dL, or null when no run in the last
+     * [maxAgeMs] milliseconds stored one.
+     *
+     * The overview shows this as the ISF the loop ran with, and [averageMgdl] asks it whether dynamic ISF
+     * is still on. A loop run that stops early, for example on a low glucose suspend, stores no
+     * sensitivity; without this the chip would show a value worked out from the profile instead of the one
+     * the algorithm ran with.
+     */
+    fun lastKnownMgdl(timestamp: Long, maxAgeMs: Long): Double? {
+        val oldest = timestamp - maxAgeMs
+        var i = lastIndexAtOrBefore(timestamp)
+        while (i >= 0 && times[i] > oldest) {
+            if (!values[i].isNaN()) return values[i]
+            i--
+        }
+        return null
     }
 
     /**
@@ -87,6 +114,12 @@ class IsfForCarbs(rows: List<PersistenceLayer.LoopSensitivity>) {
     companion object {
 
         private val WINDOW_MS = T.hours(24).msecs()
+
+        /**
+         * How old the newest stored sensitivity may be and still count as "dynamic ISF is on". Also what the
+         * overview takes as the last ISF the loop ran with, so both show the same number.
+         */
+        val RECENT_RUN_MS = T.hours(1).msecs()
         private val SLOT_MS = T.mins(5).msecs()
 
         /** Loads what the times from [from] to [to] need, so the results from 24 hours before [from] on. */

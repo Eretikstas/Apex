@@ -69,10 +69,21 @@ class SensitivityOverviewImpl(
         val profile = profileFunction.getProfile()
         val request = loop.lastRun?.request
         val isfMgdl = profile?.getProfileIsfMgdl()
-        val variableSens =
+        val reportedVariableSens =
             if (config.APS) request?.variableSens ?: 0.0
             else if (config.AAPSCLIENT) processedDeviceStatusData.getAPSResult()?.variableSens ?: 0.0
             else 0.0
+        val now = dateUtil.now()
+        // A loop run that stops early, for example on a low glucose suspend or a hard brake, stores no
+        // variable sensitivity. Without one the branch below would show "profile ISF / ratio", and that
+        // is not the ISF such a run worked with. Show the last stored one instead: it is a real value the
+        // loop ran with a few minutes ago. Read only when it is needed, over the last hour alone, and
+        // only used for the text: no dose is worked out from it.
+        val variableSens =
+            if (reportedVariableSens > 0.0) reportedVariableSens
+            else IsfForCarbs(persistenceLayer.getLoopSensitivities(now - IsfForCarbs.RECENT_RUN_MS, now))
+                .lastKnownMgdl(now, IsfForCarbs.RECENT_RUN_MS)
+                ?: 0.0
         // The ratio the algorithm really used. On the master it is taken from the APS result itself,
         // so a temp target that changes sensitivity is included - `autosensResult` alone would miss
         // that. On a client it is the master's value from the uploaded device status, because a
@@ -116,7 +127,6 @@ class SensitivityOverviewImpl(
             lines.add(rh.gs(CoreUiStrings.isf_variable, variableIsfDisplayed))
             if (namesOwnRatio)
                 lines.add(rh.gs(CoreUiStrings.algorithm_long, ratioUsed * 100))
-            val now = dateUtil.now()
             val isfForCarbs = IsfForCarbs.load(persistenceLayer, now, now).isfMgdl(profile, now)
             lines.add(rh.gs(CoreUiStrings.isf_for_carbs, profileUtil.fromMgdlToUnits(isfForCarbs, units)))
             if (config.APS) {
