@@ -41,6 +41,19 @@ internal data class AimiActivityVitals(
     val minAvgDelta: Double,
 )
 
+/**
+ * Highest target AIMI may set on its own, mg/dL (9.2 mmol/L). The protective branch and the
+ * autosens adjustment share it, so the two cannot drift apart. A temp target the person sets is
+ * not held by this: it has its own limits in the plugin.
+ */
+internal const val PROTECTIVE_TARGET_CEILING_MGDL = 166.0
+
+/**
+ * The glucose the autosens target scaling turns around, mg/dL. It comes from oref1:
+ * `(target - 60) / ratio + 60`, so a target near 60 barely moves whatever the ratio is.
+ */
+internal const val TARGET_SCALE_ANCHOR_MGDL = 60.0
+
 internal interface AimiBasalScheduleCalls {
     fun maxSmb(): Double
     fun hourOfDay(): Int
@@ -161,7 +174,7 @@ internal fun decideBasalSchedule(
         !profile.temptargetSet && combinedDelta <= 0 && predictedBg < 120 -> {
             val baseHypoTarget = if (honeymoon) 130.0 else 110.0
             val hypoTarget = baseHypoTarget * max(1.0, circadianSensitivity)
-            calls.setTargetBg(min(hypoTarget.toFloat(), 166.0f))
+            calls.setTargetBg(min(hypoTarget.toFloat(), PROTECTIVE_TARGET_CEILING_MGDL.toFloat()))
             protectiveTargetRaised = true
             targetBgLocal = calls.targetBg().toDouble()
             val c = (halfBasalTarget - normalTarget).toDouble()
@@ -202,9 +215,24 @@ internal fun decideBasalSchedule(
         consoleLog.add(texts.gs(ApsStrings.console_temp_target_set))
     } else {
         if (profile.sensitivity_raises_target && ctx.autosensData.ratio > 1 || profile.resistance_lowers_target && ctx.autosensData.ratio < 1) {
-            minBgLocal = AimiTickPolicyMath.round((minBgLocal - 60) * ctx.autosensData.ratio, 0) + 60
-            maxBgLocal = AimiTickPolicyMath.round((maxBgLocal - 60) * ctx.autosensData.ratio, 0) + 60
-            var newTargetBg = AimiTickPolicyMath.round((targetBgLocal - 60) * ctx.autosensData.ratio, 0) + 60
+            // The ratio has no upper bound of its own (AIMI builds it as tdd2Days / tdd24Hrs), so a
+            // day with little insulin could send the target far above anything a person would set.
+            // Hold the raise at the same ceiling the protective branch above already uses, and
+            // scale min_bg and max_bg by the ratio the ceiling allows, so the three keep their
+            // order. A ratio below 1 only lowers, so it is never held back here.
+            val rawRatio = ctx.autosensData.ratio
+            val targetAboveAnchor = targetBgLocal - TARGET_SCALE_ANCHOR_MGDL
+            val ratioUsed =
+                if (targetAboveAnchor > 0.0 &&
+                    targetAboveAnchor * rawRatio + TARGET_SCALE_ANCHOR_MGDL > PROTECTIVE_TARGET_CEILING_MGDL
+                ) {
+                    (PROTECTIVE_TARGET_CEILING_MGDL - TARGET_SCALE_ANCHOR_MGDL) / targetAboveAnchor
+                } else {
+                    rawRatio
+                }
+            minBgLocal = AimiTickPolicyMath.round((minBgLocal - 60) * ratioUsed, 0) + 60
+            maxBgLocal = AimiTickPolicyMath.round((maxBgLocal - 60) * ratioUsed, 0) + 60
+            var newTargetBg = AimiTickPolicyMath.round((targetBgLocal - 60) * ratioUsed, 0) + 60
             newTargetBg = max(80.0, newTargetBg)
             if (targetBgLocal == newTargetBg) {
                 consoleLog.add(texts.gs(ApsStrings.console_target_bg_unchanged, newTargetBg))
@@ -212,6 +240,11 @@ internal fun decideBasalSchedule(
                 consoleLog.add(texts.gs(ApsStrings.console_target_bg_changed, targetBgLocal, newTargetBg))
             }
             targetBgLocal = newTargetBg
+            // Write the target back, so the whole loop works on the same number. Without this the
+            // autosens adjustment reached only the dose arithmetic through the returned schedule,
+            // while the correction aggression gate, the hyper bands and the PK/PD targets kept the
+            // target that the branch above had set.
+            calls.setTargetBg(newTargetBg.toFloat())
         }
     }
 
