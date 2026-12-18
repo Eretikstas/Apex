@@ -58,6 +58,9 @@ class SensitivityOverviewImplTest : TestBaseWithProfile() {
         runBlocking {
             whenever(profileFunction.getProfile()).thenReturn(effectiveProfile)
             whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MGDL)
+            // No stored loop results unless a test stores some. The chip reads them only when the last run
+            // has no variable sensitivity of its own.
+            whenever(persistenceLayer.getLoopSensitivities(any(), any())).thenReturn(emptyList())
         }
     }
 
@@ -259,6 +262,48 @@ class SensitivityOverviewImplTest : TestBaseWithProfile() {
         val data = sut.build()
 
         assertThat(data.lines).contains(baseText.gs(CoreUiStrings.isf_for_carbs, 80.0))
+    }
+
+    /**
+     * A run that a safety rule stopped early stores no variable sensitivity. The chip used to fall back to
+     * "profile ISF divided by the algorithm's ratio"; on AIMI that ratio means the opposite of what the
+     * formula expects, so with a ratio of 2.6 it showed about a third of the real ISF. The last stored
+     * sensitivity is shown instead.
+     */
+    @Test
+    fun `a run without a variable sensitivity shows the last stored one`() = runBlocking {
+        autosensRatio(1.0)
+        val request = mock<APSResult>().also {
+            whenever(it.variableSens).thenReturn(0.0)
+            whenever(it.rawData()).thenReturn(RT(runningDynamicIsf = true, sensitivityRatio = 2.6))
+        }
+        whenever(loop.lastRun).thenReturn(Loop.LastRun().apply { this.request = request })
+        whenever(persistenceLayer.getLoopSensitivities(any(), any())).thenReturn(
+            listOf(PersistenceLayer.LoopSensitivity(now - T.mins(3).msecs(), 265.0))
+        )
+
+        val data = sut.build()
+
+        assertThat(data.lines).contains(baseText.gs(CoreUiStrings.isf_variable, 265.0))
+        assertThat(data.lines).doesNotContain(effectiveIsfLine(2.6))
+    }
+
+    /** An hour without any stored sensitivity means dynamic ISF is off, so the profile rules again. */
+    @Test
+    fun `an old stored sensitivity is not shown`() = runBlocking {
+        autosensRatio(1.0)
+        val request = mock<APSResult>().also {
+            whenever(it.variableSens).thenReturn(0.0)
+            whenever(it.rawData()).thenReturn(RT(runningDynamicIsf = true, sensitivityRatio = 1.0))
+        }
+        whenever(loop.lastRun).thenReturn(Loop.LastRun().apply { this.request = request })
+        whenever(persistenceLayer.getLoopSensitivities(any(), any())).thenReturn(
+            listOf(PersistenceLayer.LoopSensitivity(now - T.hours(2).msecs(), 265.0))
+        )
+
+        val data = sut.build()
+
+        assertThat(data.lines).containsExactly("Autosens Value: 100%", profileIsfLine()).inOrder()
     }
 
     /** Foreign device status data: a zero would divide by zero, so it counts as no ratio at all. */

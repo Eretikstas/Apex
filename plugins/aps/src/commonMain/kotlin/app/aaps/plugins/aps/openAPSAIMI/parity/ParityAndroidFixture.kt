@@ -37,7 +37,7 @@ object ParityAndroidFixture {
         smb=400a666666666666
         eventual=4065e00000000000
         isf=absent
-        virtualCob=absent
+        virtualCob=0000000000000000
         modelWord0=absent
         healthKit=present
         bg=4064000000000000
@@ -102,7 +102,7 @@ object ParityAndroidFixture {
         smb=absent
         eventual=405b800000000000
         isf=absent
-        virtualCob=absent
+        virtualCob=0000000000000000
         modelWord0=absent
         healthKit=present
         bg=405b800000000000

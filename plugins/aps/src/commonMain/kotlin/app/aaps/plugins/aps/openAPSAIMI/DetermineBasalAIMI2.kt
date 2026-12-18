@@ -43,6 +43,7 @@ import app.aaps.plugins.aps.ApsStrings
 import app.aaps.plugins.aps.openAPSAIMI.activity.ActivityContext
 import app.aaps.plugins.aps.openAPSAIMI.activity.EffortActivityBelief
 import app.aaps.plugins.aps.openAPSAIMI.effects.AimiActivityVitalsLoadCalls
+import app.aaps.plugins.aps.openAPSAIMI.effects.InterruptedRunReport
 import app.aaps.plugins.aps.openAPSAIMI.effects.addConsoleError
 import app.aaps.plugins.aps.openAPSAIMI.effects.basalGovLine
 import app.aaps.plugins.aps.openAPSAIMI.effects.learnerHealthLines
@@ -5351,6 +5352,27 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         minPred = AimiAuthoritativeMinPred { rt, raw -> authoritativeMinPredBg(rt, raw) },
         minPredWiring = AimiMinPredWiring { raw -> minPredictedBgForRbtWiring(raw) },
     )
+
+    /**
+     * Fill the report-only fields that a run which stops early never reaches.
+     *
+     * `targetBG`, `IOB` and `COB` are written near the end of the loop, in
+     * [snapshotRtResetEnactmentFieldsRestorePredictionsAndPriorityCommands] and in the carbs advisor step. A
+     * safety rule can stop the run long before that - a low glucose suspend, a hard brake, the meal advisor -
+     * and the result then goes to Nightscout and to the clients without them, so the overview, the widget and
+     * the watch show no target and no insulin on board for that run.
+     *
+     * The values are the tick's own inputs, the same ones the normal path writes. The target is the profile
+     * target with a temp target applied, because a run that stops early never reaches the basal schedule that
+     * would adjust it. See [InterruptedRunReport] for the rest of the rules.
+     */
+    private fun fillReportFieldsOfInterruptedRun(rT: RT, ctx: AimiTickContext) =
+        InterruptedRunReport.fill(
+            rT = rT,
+            targetBgMgdl = ctx.profile.target_bg,
+            cobGrams = ctx.mealData.mealCOB,
+            iobUnits = ctx.iobDataArray.firstOrNull()?.iob,
+        )
 
     /**
      * Snapshot `reason` / command slots / `predBGs`, blank [rT] for a clean enactment slice, apply delivery metadata,
@@ -13964,7 +13986,10 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 },
             )
         ) {
-            is AimiTickPrefixOutcome.ReturnEarly -> return prefix.rT
+            is AimiTickPrefixOutcome.ReturnEarly -> {
+                fillReportFieldsOfInterruptedRun(prefix.rT, ctx)
+                return prefix.rT
+            }
             is AimiTickPrefixOutcome.T3cReturn -> {
                 // T3C returns early, before the shared decision-export tail. The export stays here.
                 runCatching {
@@ -13976,6 +14001,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                         prefix.pkpdRuntime,
                     )
                 }.onFailure { aapsLogger.error(LTag.APS, "T3C decision export failed", it) }
+                fillReportFieldsOfInterruptedRun(prefix.rT, ctx)
                 return prefix.rT
             }
             is AimiTickPrefixOutcome.Continue -> prefix
@@ -14179,7 +14205,10 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 },
             )
         ) {
-            is AimiTickSignalOutcome.ReturnEarly -> return outcome.rT
+            is AimiTickSignalOutcome.ReturnEarly -> {
+                fillReportFieldsOfInterruptedRun(outcome.rT, ctx)
+                return outcome.rT
+            }
             is AimiTickSignalOutcome.Continue -> outcome
         }
         val modesCondition = signaled.modesCondition
