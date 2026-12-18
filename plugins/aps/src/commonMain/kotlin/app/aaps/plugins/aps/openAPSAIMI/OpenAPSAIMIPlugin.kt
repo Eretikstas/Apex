@@ -1697,7 +1697,16 @@ open class OpenAPSAIMIPlugin  @Inject constructor(
                 aapsLogger.error(LTag.APS, "Failed to apply AIMI Brain factor", e)
             }
 
-            val iobArray = iobCobCalculator.calculateIobArrayForSMB(autosensResult, SMBDefaults.exercise_mode, SMBDefaults.half_basal_exercise_target, isTempTarget)
+            // AIMI reads the ratio the other way round from AAPS core (below 1 means resistant for
+            // AIMI, above 1 for core), so convert it before core works out the insulin on board.
+            // Without this a zero temp basal gives a wrong amount of insulin on board, in both
+            // directions. See `aimiRatioToAapsRatio`.
+            val coreAutosensResult = autosensResult.toAapsConvention()
+            aapsLogger.debug(
+                LTag.APS,
+                "Autosens for core: AIMI ${aimiFmt2(autosensResult.ratio)} -> AAPS ${aimiFmt2(coreAutosensResult.ratio)}"
+            )
+            val iobArray = iobCobCalculator.calculateIobArrayForSMB(coreAutosensResult, SMBDefaults.exercise_mode, SMBDefaults.half_basal_exercise_target, isTempTarget)
             val mealData = iobCobCalculator.getMealDataWithWaitingForCalculationFinish()
             val nowMsForPkpd = dateUtil.now()
             val bgNowForPkpd = glucoseStatus.glucose
@@ -2124,7 +2133,9 @@ open class OpenAPSAIMIPlugin  @Inject constructor(
 
                 // Preserve input data
                 determineBasalResult.inputConstraints = inputConstraints
-                determineBasalResult.autosensResult = autosensResult
+                // Shown in the interface and sent to Nightscout, both of which read the AAPS
+                // meaning. The AIMI log lines keep the AIMI meaning. See `aimiRatioToAapsRatio`.
+                determineBasalResult.autosensResult = autosensResult.toAapsConvention()
                 determineBasalResult.iobData = iobArray
                 determineBasalResult.glucoseStatus = glucoseStatus
                 determineBasalResult.currentTemp = currentTemp

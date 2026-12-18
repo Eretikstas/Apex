@@ -1,0 +1,46 @@
+package app.aaps.plugins.aps.openAPSAIMI
+
+import app.aaps.core.interfaces.aps.AutosensResult
+
+/** Lowest ratio AAPS core may be given. Same bounds as the ratio clamp in `DecideT3cBypass`. */
+internal const val AAPS_RATIO_MIN: Double = 0.25
+
+/** Highest ratio AAPS core may be given. Same bounds as the ratio clamp in `DecideT3cBypass`. */
+internal const val AAPS_RATIO_MAX: Double = 4.0
+
+/**
+ * AIMI and AAPS core read the sensitivity ratio in opposite ways.
+ *
+ * AIMI builds its own ratio as `tdd2Days / tdd24Hrs`, so for AIMI a value **below 1 means
+ * resistant**: more insulin was used today than in the two-day average. Every AIMI file uses it
+ * that way, and so do the AIMI log lines.
+ *
+ * AAPS core uses the oref1 meaning. [AutosensResult.ratioFromTdd] is documented there as
+ * "insulin within last24h/average7days", so for core a value **above 1 means resistant**. Core
+ * scales the reference basal rate by that value when it works out the insulin on board from
+ * temporary basals, in `app.aaps.core.objects.extensions.iobCalc`.
+ *
+ * Giving core the AIMI value unchanged makes the insulin on board wrong in both directions: too
+ * low when AIMI sees sensitivity, too high when it sees resistance. Convert at the boundary and
+ * leave every AIMI-side use alone, because those already match the AIMI meaning.
+ *
+ * The result is kept inside [AAPS_RATIO_MIN] and [AAPS_RATIO_MAX] so that one odd TDD reading
+ * cannot scale the basal rate without limit. A value that cannot be used gives 1.0, which is
+ * neutral and changes nothing.
+ */
+internal fun aimiRatioToAapsRatio(aimiRatio: Double): Double {
+    if (!aimiRatio.isFinite() || aimiRatio <= 0.0) return 1.0
+    return (1.0 / aimiRatio).coerceIn(AAPS_RATIO_MIN, AAPS_RATIO_MAX)
+}
+
+/**
+ * The same [AutosensResult] with its ratios written in the AAPS core meaning. Use it for every
+ * value handed to core or shown outside AIMI. See [aimiRatioToAapsRatio] for why.
+ *
+ * [AutosensResult.ratioFromCarbs] is left alone: AIMI always writes 1.0 there.
+ */
+internal fun AutosensResult.toAapsConvention(): AutosensResult =
+    copy(
+        ratio = aimiRatioToAapsRatio(ratio),
+        ratioFromTdd = aimiRatioToAapsRatio(ratioFromTdd),
+    )
