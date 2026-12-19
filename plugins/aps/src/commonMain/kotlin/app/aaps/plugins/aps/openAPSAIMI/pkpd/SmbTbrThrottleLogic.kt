@@ -9,7 +9,13 @@ package app.aaps.plugins.aps.openAPSAIMI.pkpd
  * GARANTIE: Jamais de blocage total. smbFactor minimum = 0.2
  */
 object SmbTbrThrottleLogic {
-    
+
+    /** How far above target, in mg/dL, counts as a high BG for rule 1. */
+    const val HIGH_BG_OVERRIDE_MGDL = 60.0
+
+    /** Share of insulin activity from which rule 1 keeps the low factor, as in the "near peak" rule. */
+    const val PEAK_ACTIVITY_SHARE = 0.7
+
     /**
      * Calcule le throttle approprié basé sur l'état insulinique et la tendance BG
      */
@@ -21,7 +27,38 @@ object SmbTbrThrottleLogic {
         currentBg: Double
     ): SmbTbrThrottle {
         
-        // Règle 1: Onset non confirmé + BG monte → TBR prioritaire, SMB réduit
+        // Rule 1: BG well above target. This rule is FIRST on purpose.
+        //
+        // It used to be last, after the "onset unconfirmed" and "near peak" rules, so it could never
+        // run: a high BG almost always matches one of those two first. Measured on the 2026-12-13..19
+        // logs: all 479 throttle decisions came from the "onset unconfirmed" rule and this one fired
+        // zero times, also in the 108 loops with BG above 13 mmol/L and rising. The whole chain then
+        // left about 10% of what the UAM model asked (maintainer, 2026-12-19).
+        //
+        // At the peak of insulin action the stacking risk is highest, so the factor stays at the 0.6
+        // of the "onset unconfirmed" rule there. That is what those loops already got, because that
+        // rule ran first, so this change never lowers a dose. Above the peak the factor is 0.9.
+        if (currentBg > targetBg + HIGH_BG_OVERRIDE_MGDL) {
+            val atPeak = actionState.activityStage == ActivityStage.PEAK ||
+                actionState.activityNow > PEAK_ACTIVITY_SHARE
+            return if (atPeak) {
+                SmbTbrThrottle(
+                    smbFactor = 0.6,
+                    intervalAddMin = 3,
+                    preferTbr = true,
+                    reason = "High BG at insulin peak → SMB kept low"
+                )
+            } else {
+                SmbTbrThrottle(
+                    smbFactor = 0.9,
+                    intervalAddMin = 0,
+                    preferTbr = false,
+                    reason = "High BG override → SMB permitted"
+                )
+            }
+        }
+
+        // Règle 2: Onset non confirmé + BG monte → TBR prioritaire, SMB réduit
         // Rationale: On ne sait pas encore si l'insuline agit vraiment
         if (!actionState.onsetConfirmed && bgRising) {
             return SmbTbrThrottle(
@@ -32,7 +69,7 @@ object SmbTbrThrottleLogic {
             )
         }
         
-        // Règle 2: Near peak (activité élevée) → SMB très réduit
+        // Règle 3: Near peak (activité élevée) → SMB très réduit
         // Rationale: Risque de stacking maximal quand l'insuline est la plus active
         if (actionState.activityStage == ActivityStage.PEAK || actionState.activityNow > 0.7) {
             return SmbTbrThrottle(
@@ -43,7 +80,7 @@ object SmbTbrThrottleLogic {
             )
         }
         
-        // Règle 3: Tail (résiduel faible) + BG monte → SMB permissif
+        // Règle 4: Tail (résiduel faible) + BG monte → SMB permissif
         // Rationale: Fin d'action, peu de risque d'empilement
         if (actionState.activityStage == ActivityStage.TAIL && 
             actionState.residualEffect < 0.3 && 
@@ -56,7 +93,7 @@ object SmbTbrThrottleLogic {
             )
         }
         
-        // Règle 4: Falling (post-peak normal) → SMB modéré
+        // Règle 5: Falling (post-peak normal) → SMB modéré
         // Rationale: Décroissance normale, prudence modérée
         if (actionState.activityStage == ActivityStage.FALLING) {
             return SmbTbrThrottle(
@@ -64,17 +101,6 @@ object SmbTbrThrottleLogic {
                 intervalAddMin = 2,
                 preferTbr = false,
                 reason = "Falling stage → SMB moderate"
-            )
-        }
-        
-        // Règle 5: BG très élevé (>targetBg+60) → override, SMB plus permissif
-        // Rationale: Urgence hyperglycémie
-        if (currentBg > targetBg + 60) {
-            return SmbTbrThrottle(
-                smbFactor = 0.9,
-                intervalAddMin = 0,
-                preferTbr = false,
-                reason = "High BG override → SMB permitted"
             )
         }
         
