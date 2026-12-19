@@ -34,6 +34,19 @@ internal fun aimiRatioToAapsRatio(aimiRatio: Double): Double {
 }
 
 /**
+ * A ratio written in the AAPS core meaning, read back in the AIMI meaning.
+ *
+ * Use it for a number that core measured, such as the deviation based autosens, before any AIMI
+ * file reads it. See [aimiRatioToAapsRatio] for the two meanings; this is the way back.
+ *
+ * A value that cannot be used gives 1.0, which is neutral and changes nothing.
+ */
+internal fun aapsRatioToAimiRatio(aapsRatio: Double): Double {
+    if (!aapsRatio.isFinite() || aapsRatio <= 0.0) return 1.0
+    return (1.0 / aapsRatio).coerceIn(AAPS_RATIO_MIN, AAPS_RATIO_MAX)
+}
+
+/**
  * The same [AutosensResult] with its ratios written in the AAPS core meaning. Use it for every
  * value handed to core or shown outside AIMI. See [aimiRatioToAapsRatio] for why.
  *

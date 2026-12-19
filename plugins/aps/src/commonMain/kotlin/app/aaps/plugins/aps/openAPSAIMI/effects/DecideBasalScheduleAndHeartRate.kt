@@ -74,7 +74,9 @@ internal interface AimiBasalScheduleCalls {
 /**
  * `buildGlobalAimiBasalScheduleBootstrap`.
  *
- * Autosens 0.5 doubles a 1.00 U/h profile basal to 2.00 U/h on the else path.
+ * The else path divides the profile basal by the measured sensitivity, so a ratio of 0.83 raises a
+ * 1.00 U/h profile basal to 1.20 U/h and a ratio of 1.43 cuts it to 0.70 U/h. Those are the limits
+ * at the default core autosens min and max; see the comment at the ratio itself.
  * This function has no swallowed [Exception].
  */
 internal fun decideBasalSchedule(
@@ -190,6 +192,21 @@ internal fun decideBasalSchedule(
             targetBgLocal = calls.targetBg().toDouble()
         }
     }
+    // The measured sensitivity, not the delivered insulin. `ctx.autosensData.ratio` is built as
+    // `tdd2Days / tdd24Hrs`, so it rises whenever the loop gave less insulin - including when the
+    // loop gave less because this very ratio had already cut the basal. That is a loop feeding on
+    // its own output, and its numerator is held up by the TDD preference, so it sits above 1 nearly
+    // always. `measured_sensitivity_ratio` comes from the core autosens instead: glucose deviations
+    // against what the insulin predicted, kept inside the core autosens min and max preferences.
+    //
+    // Those two preferences are also what bounds the basal here. Core scales the basal by its ratio,
+    // so its 0.7 to 1.2 band means "at most 30% less, at most 20% more". AIMI divides instead,
+    // because its ratio is the other way round, so the same band arrives here as 0.83 to 1.43 and
+    // gives the same basal range. The old ratio had no bound at all.
+    //
+    // Null means core has no reading yet, and 1.0 then leaves the profile basal alone, the same way
+    // core holds its own ratio at 1.0 until it has enough data.
+    val measuredRatio = profile.measured_sensitivity_ratio ?: 1.0
     if (highTemptargetRaisesSensitivity && profile.temptargetSet && targetBgLocal > normalTarget
         || profile.low_temptarget_lowers_sensitivity && profile.temptargetSet && targetBgLocal < normalTarget
     ) {
@@ -199,7 +216,7 @@ internal fun decideBasalSchedule(
         sensitivityRatioLocal = AimiTickPolicyMath.round(sensitivityRatioLocal, 2)
         consoleLog.add(texts.gs(ApsStrings.sensitivity_ratio_temp_target, sensitivityRatioLocal, targetBgLocal))
     } else {
-        sensitivityRatioLocal = ctx.autosensData.ratio
+        sensitivityRatioLocal = measuredRatio
         consoleLog.add(texts.gs(ApsStrings.autosens_ratio_log, sensitivityRatioLocal))
     }
     basal = profile.current_basal / sensitivityRatioLocal
@@ -214,13 +231,16 @@ internal fun decideBasalSchedule(
     if (profile.temptargetSet) {
         consoleLog.add(texts.gs(ApsStrings.console_temp_target_set))
     } else {
-        if (profile.sensitivity_raises_target && ctx.autosensData.ratio > 1 || profile.resistance_lowers_target && ctx.autosensData.ratio < 1) {
-            // The ratio has no upper bound of its own (AIMI builds it as tdd2Days / tdd24Hrs), so a
-            // day with little insulin could send the target far above anything a person would set.
-            // Hold the raise at the same ceiling the protective branch above already uses, and
-            // scale min_bg and max_bg by the ratio the ceiling allows, so the three keep their
-            // order. A ratio below 1 only lowers, so it is never held back here.
-            val rawRatio = ctx.autosensData.ratio
+        // Same measured sensitivity as the basal above, for the same reason: the raise must answer
+        // "how does this person react to insulin", not "how much insulin did the loop give".
+        if (profile.sensitivity_raises_target && measuredRatio > 1 || profile.resistance_lowers_target && measuredRatio < 1) {
+            // The measured ratio carries the core autosens bounds, so the raise is already much
+            // smaller than it was: at the default 0.7 min it reaches 1.43 here, not the unbounded
+            // values the old TDD ratio could take. The ceiling stays all the same, because the two
+            // preferences can be widened, and it is the same ceiling the protective branch above
+            // uses. min_bg and max_bg are scaled by the ratio the ceiling allows, so the three keep
+            // their order. A ratio below 1 only lowers, so it is never held back here.
+            val rawRatio = measuredRatio
             val targetAboveAnchor = targetBgLocal - TARGET_SCALE_ANCHOR_MGDL
             val ratioUsed =
                 if (targetAboveAnchor > 0.0 &&

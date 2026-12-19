@@ -8,12 +8,16 @@ package app.aaps.plugins.aps.openAPSAIMI.parity
  * Nine scenarios in a fixed order, joined with a line holding three dashes. Each scenario is the
  * fixed field order of [ParityDoseTrace], doubles as raw IEEE-754 bits.
  *
- * This records what Android does, not what it should do. Two captured values are open questions
- * and are left exactly as the tick produced them:
- *  - `uam` has `tbrRate=43747ae147ae147b`, which is 9.223372036854776e16 U/h. That is
- *    `Long.MAX_VALUE / 100`, the saturation value of `AimiTickPolicyMath.roundBasal`.
+ * This records what Android does, not what it should do. One captured value is an open question
+ * and is left exactly as the tick produced it:
  *  - `declared-meal` has no `tbrRate` and no `tbrMinutes`, although the advisor asks for a
  *    30 minute temp basal.
+ *
+ * `uam` used to hold `tbrRate=43747ae147ae147b`, which is 9.223372036854776e16 U/h, that is
+ * `Long.MAX_VALUE / 100`, the saturation value of `AimiTickPolicyMath.roundBasal`. The basal was
+ * divided by the delivered insulin ratio, and in this trace that ratio was zero. The basal now
+ * uses the measured sensitivity, which is never zero, so the saturation is gone and the scenario
+ * holds a normal rate.
  */
 object ParityAndroidFixture {
 
@@ -45,7 +49,7 @@ object ParityAndroidFixture {
         port=android
         ---
         scenario=uam
-        tbrRate=43747ae147ae147b
+        tbrRate=4008000000000000
         tbrMinutes=30
         smb=absent
         eventual=4070900000000000

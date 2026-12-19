@@ -1944,6 +1944,24 @@ open class OpenAPSAIMIPlugin  @Inject constructor(
                 awakeRestingBpm = awakeRestingBpm,
             )
 
+            // The sensitivity AAPS core measured from glucose deviations, in the AIMI meaning.
+            // This is what "sensitivity raises target" is meant to act on: how the person reacts to
+            // insulin, not how much insulin the loop happened to give. Null when autosens is off or
+            // core has no reading yet, and the target raise then changes nothing.
+            val measuredSensitivityRatio: Double? =
+                if (constraintsChecker.isAutosensModeEnabled().value()) {
+                    runCatching { iobCobCalculator.getLastAutosensDataWithWaitForCalculationFinish("OpenAPSAIMIPlugin") }
+                        .getOrNull()
+                        ?.autosensResult
+                        ?.ratio
+                        ?.takeIf { it.isFinite() && it > 0.0 }
+                        ?.let { aapsRatioToAimiRatio(it) }
+                } else null
+            aapsLogger.debug(
+                LTag.APS,
+                "Measured sensitivity (core autosens, AIMI meaning): ${measuredSensitivityRatio?.let { aimiFmt2(it) } ?: "none"}"
+            )
+
             val oapsProfile = OapsProfileAimi(
                 dia = eff.iCfg.dia,
                 min_5m_carbimpact = 0.0, // not used
@@ -1964,6 +1982,7 @@ open class OpenAPSAIMIPlugin  @Inject constructor(
                 low_temptarget_lowers_sensitivity = false,
                 sensitivity_raises_target = preferences.get(BooleanKey.ApsSensitivityRaisesTarget),
                 resistance_lowers_target = preferences.get(BooleanKey.ApsResistanceLowersTarget),
+                measured_sensitivity_ratio = measuredSensitivityRatio,
                 adv_target_adjustments = SMBDefaults.adv_target_adjustments,
                 exercise_mode = SMBDefaults.exercise_mode,
                 half_basal_exercise_target = SMBDefaults.half_basal_exercise_target,

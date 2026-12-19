@@ -86,4 +86,20 @@ data class OapsProfileAimi(
      * protection would make that basal larger.
      */
     var pre_floor_isf_mgdl: Double? = null,
+    /**
+     * Measured insulin sensitivity from the AAPS core autosens, written in the AIMI meaning:
+     * above 1 means sensitive.
+     *
+     * Core builds this number from glucose deviations - how far the glucose moved from what the
+     * insulin said it would do - and keeps it between the autosens min and max preferences. So it
+     * answers "how does this person react to insulin right now".
+     *
+     * `null` when core has no reading yet. The target raise then changes nothing, the same way core
+     * holds its own ratio at 1.0 until it has enough data.
+     *
+     * This is NOT [AutosensResult.ratio] of the AIMI tick. AIMI builds that one from the insulin it
+     * delivered (`tdd2Days / tdd24Hrs`), so it answers "how much insulin was used", which is a
+     * different question and moves even when the person has not changed.
+     */
+    var measured_sensitivity_ratio: Double? = null,
 )

@@ -1677,8 +1677,12 @@ class ShellDecisionTraceTest {
         whenever(profile.carb_ratio).thenReturn(10.0)
         whenever(profile.adv_target_adjustments).thenReturn(false)
         armPump()
+        // The schedule divides the profile basal by the measured sensitivity, so 0.5 doubles it.
+        // The tick's own `autosensData.ratio` is built from the insulin that was delivered and is
+        // left neutral here, to pin that the basal no longer reads it.
+        whenever(profile.measured_sensitivity_ratio).thenReturn(0.5)
         val autosens = mock(AutosensResult::class.java)
-        whenever(autosens.ratio).thenReturn(0.5)
+        whenever(autosens.ratio).thenReturn(1.0)
         val ctx = tickContext(profile, 140.0).copy(autosensData = autosens)
         val rT = RT(runningDynamicIsf = false)
         val glucose = GlucoseStatusAIMI(glucose = 140.0, delta = 1.0, shortAvgDelta = 1.0, longAvgDelta = 1.0, date = now, combinedDelta = 1.0)

@@ -24,6 +24,11 @@ import org.mockito.kotlin.mock
  * only the local values, so the dose arithmetic saw the new target while the plugin's own
  * `targetBg` field, read by the correction aggression gate, the hyper bands and the PK/PD targets,
  * kept the target from the branch above. These tests pin that the field is written too.
+ *
+ * The ratio the block scales by is `profile.measured_sensitivity_ratio`, the sensitivity the core
+ * autosens measured from glucose deviations. It is not the AIMI tick's `autosensData.ratio`, which
+ * is built from the insulin that was delivered, so `ctx` here carries a neutral 1.0 there and one
+ * test pins that a delivery ratio of 2.0 moves nothing.
  */
 class DecideBasalScheduleTargetWriteBackTest {
 
@@ -56,7 +61,8 @@ class DecideBasalScheduleTargetWriteBackTest {
         override fun targetBg(): Float = target
     }
 
-    private fun profile(ratioAtMost: Double) = zeroedAimiProfile().copy(
+    private fun profile(ratioAtMost: Double, measuredRatio: Double) = zeroedAimiProfile().copy(
+        measured_sensitivity_ratio = measuredRatio,
         min_bg = 100.0,
         max_bg = 116.0,
         target_bg = 108.0,
@@ -88,10 +94,11 @@ class DecideBasalScheduleTargetWriteBackTest {
      * target starts at the profile target and only the autosens block can move it.
      */
     private fun run(ratio: Double): Pair<Double, RecordingCalls> {
-        val p = profile(ratioAtMost = 4.0)
+        val p = profile(ratioAtMost = 4.0, measuredRatio = ratio)
         val calls = RecordingCalls()
         val schedule = decideBasalSchedule(
-            ctx = ctx(ratio, p),
+            // Neutral on purpose: the delivery ratio must not reach the target.
+            ctx = ctx(ratio = 1.0, profile = p),
             profile = p,
             rT = RT(runningDynamicIsf = true),
             glucoseStatus = GlucoseStatusAIMI(glucose = 200.0, delta = 0.0, shortAvgDelta = 0.0, longAvgDelta = 0.0, date = 1L),
@@ -127,6 +134,67 @@ class DecideBasalScheduleTargetWriteBackTest {
         val (scheduleTarget, calls) = run(ratio = 1.0)
         assertEquals(108.0, scheduleTarget, 0.001)
         assertEquals(108.0f, calls.targetBg(), 0.001f)
+    }
+
+    @Test
+    fun `the delivered insulin ratio does not move the target`() {
+        // The tick's own ratio says "very sensitive" while nothing was measured. The block must not
+        // read it: a ratio built from the insulin the loop gave would feed on its own output.
+        val p = profile(ratioAtMost = 4.0, measuredRatio = 1.0)
+        val calls = RecordingCalls()
+        val schedule = decideBasalSchedule(
+            ctx = ctx(ratio = 2.0, profile = p),
+            profile = p,
+            rT = RT(runningDynamicIsf = true),
+            glucoseStatus = GlucoseStatusAIMI(glucose = 200.0, delta = 0.0, shortAvgDelta = 0.0, longAvgDelta = 0.0, date = 1L),
+            contextTargetOverride = null,
+            bg = 200.0,
+            predictedBg = 130.0f,
+            combinedDelta = 0.0f,
+            minAgo = 0.0,
+            systemTime = 1_700_000_000_000L,
+            bgTime = 1_700_000_000_000L,
+            flatBGsDetected = false,
+            honeymoon = false,
+            circadianMinute = 0,
+            circadianSecond = 0,
+            texts = StubText,
+            consoleLog = mutableListOf(),
+            calls = calls,
+            manualBoostActive = false,
+        )
+        assertEquals(108.0, schedule.targetBg, 0.001)
+        assertEquals(108.0f, calls.targetBg(), 0.001f)
+    }
+
+    @Test
+    fun `a missing measurement leaves the profile basal alone`() {
+        // Core has no reading yet. The basal must stay at the profile rate, not be divided by the
+        // tick's delivery ratio, which here claims the person is twice as sensitive.
+        val p = profile(ratioAtMost = 4.0, measuredRatio = 1.0).copy(measured_sensitivity_ratio = null)
+        val calls = RecordingCalls()
+        val schedule = decideBasalSchedule(
+            ctx = ctx(ratio = 2.0, profile = p),
+            profile = p,
+            rT = RT(runningDynamicIsf = true),
+            glucoseStatus = GlucoseStatusAIMI(glucose = 200.0, delta = 0.0, shortAvgDelta = 0.0, longAvgDelta = 0.0, date = 1L),
+            contextTargetOverride = null,
+            bg = 200.0,
+            predictedBg = 130.0f,
+            combinedDelta = 0.0f,
+            minAgo = 0.0,
+            systemTime = 1_700_000_000_000L,
+            bgTime = 1_700_000_000_000L,
+            flatBGsDetected = false,
+            honeymoon = false,
+            circadianMinute = 0,
+            circadianSecond = 0,
+            texts = StubText,
+            consoleLog = mutableListOf(),
+            calls = calls,
+            manualBoostActive = false,
+        )
+        assertEquals(0.25, schedule.basal, 0.001)
     }
 
     @Test
