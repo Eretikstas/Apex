@@ -24,9 +24,10 @@ object ActivityBasalCap {
      * ran after it and took the rate back down, so the override changed nothing. Measured on 2026-12-19
      * (build v12): `HYPER_EXERCISE_OVERRIDE: basal x1.00 → x1.10` and then
      * `ACTIVITY_BASAL_CAP[FINAL_BASAL_MERGE]: 2.31→0.33 U/h` on a profile basal of 0.25 U/h, with the SMB
-     * stopped at the same time. The rate stays bounded, only higher than the plain activity ceiling.
+     * stopped at the same time. The rate stays bounded, only higher than the plain activity ceiling
+     * (maintainer, 2026-12-19).
      */
-    const val HYPER_OVERRIDE_MIN_FACTOR = 2.5
+    const val HYPER_OVERRIDE_MIN_FACTOR = 4.0
 
     fun apply(
         rateUph: Double,

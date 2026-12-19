@@ -34,7 +34,7 @@ class ActivityBasalCapTest {
     /**
      * Measured on 2026-12-19 (build v12): HYPER_EXERCISE_OVERRIDE raised the basal, then this ceiling
      * took it back to 0.33 U/h on a profile of 0.25 U/h while the SMB was stopped too, so the override
-     * changed nothing. While the override holds the ceiling is at least ×2.5.
+     * changed nothing. While the override holds the ceiling is at least ×4.
      */
     @Test
     fun aRisingHyperDuringActivityRaisesTheCeiling() {
@@ -46,7 +46,7 @@ class ActivityBasalCapTest {
             hyperRisingDuringExercise = true,
         )
         assertTrue(r.applied)
-        assertEquals(0.625, r.rateUph, 1e-9)
+        assertEquals(1.0, r.rateUph, 1e-9)
         // Without the override the old ceiling stands.
         assertEquals(
             0.325,
@@ -58,13 +58,13 @@ class ActivityBasalCapTest {
     @Test
     fun aUserFactorAboveTheHyperFloorIsKept() {
         val r = ActivityBasalCap.apply(
-            rateUph = 4.0,
+            rateUph = 10.0,
             profileBasalUph = 1.0,
             activityLockoutActive = true,
-            factor = 3.0,
+            factor = 5.0,
             hyperRisingDuringExercise = true,
         )
-        assertEquals(3.0, r.rateUph, 1e-9)
+        assertEquals(5.0, r.rateUph, 1e-9)
     }
 
     @Test

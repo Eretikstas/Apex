@@ -630,9 +630,9 @@ internal object AimiHypoSmbSafety {
      * said. Measured on 2026-12-19 (build v12): the activity intent stayed on from 17:20 to 20:00 with
      * `steps5=0 steps10=0 steps30=0`, the UAM model asked 1.0 to 1.3 U each tick, and glucose went from
      * 4.9 to 14 mmol/L with SMB=0 the whole way. Insulin sensitivity really is higher during exercise,
-     * so a quarter is kept rather than the whole dose.
+     * so half the dose is kept, not the whole dose (maintainer, 2026-12-19).
      */
-    const val MANUAL_ONLY_HYPER_SMB_FACTOR = 0.25
+    const val MANUAL_ONLY_HYPER_SMB_FACTOR = 0.5
 
     /** @property signals the inputs, for the log, so a later analysis can tell which one fired */
     data class SportGuard(val kind: SportGuardKind, val signals: String)
