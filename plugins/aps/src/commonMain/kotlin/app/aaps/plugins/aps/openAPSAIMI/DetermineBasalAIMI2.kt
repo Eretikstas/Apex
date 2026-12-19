@@ -8457,7 +8457,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 override fun cob() = work.cob
                 override fun targetBg() = this@DetermineBasalaimiSMB2.targetBg
                 override fun mealWindow() = therapyMealWindowActiveForSpiralAlign()
-                override fun autosensRatio() = ctx.autosensData.ratio
+                override fun autosensRatio() = profile.measuredSensitivityOrNeutral()
                 override fun analyzeTrajectory(
                     currentTime: Long,
                     bg: Double,

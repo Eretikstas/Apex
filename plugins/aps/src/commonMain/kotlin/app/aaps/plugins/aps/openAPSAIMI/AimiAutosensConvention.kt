@@ -1,6 +1,7 @@
 package app.aaps.plugins.aps.openAPSAIMI
 
 import app.aaps.core.interfaces.aps.AutosensResult
+import app.aaps.core.interfaces.aps.OapsProfileAimi
 
 /** Lowest ratio AAPS core may be given. Same bounds as the ratio clamp in `DecideT3cBypass`. */
 internal const val AAPS_RATIO_MIN: Double = 0.25
@@ -57,3 +58,24 @@ internal fun AutosensResult.toAapsConvention(): AutosensResult =
         ratio = aimiRatioToAapsRatio(ratio),
         ratioFromTdd = aimiRatioToAapsRatio(ratioFromTdd),
     )
+
+/**
+ * The one sensitivity every dosing step must read, in the AIMI meaning: above 1 means sensitive.
+ *
+ * It is [OapsProfileAimi.measured_sensitivity_ratio], the deviation based autosens of AAPS core,
+ * already converted by [aapsRatioToAimiRatio] in `OpenAPSAIMIPlugin`. Core keeps it between the
+ * autosens min and max preferences, so it is bounded.
+ *
+ * Do **not** read `AimiTickContext.autosensData.ratio` in a dosing step. That one is built as
+ * `tdd2Days / tdd24Hrs`, so it says how much insulin was delivered, not how the person reacts to
+ * insulin. Its numerator is held up by the TDD7 preference and its denominator empties overnight,
+ * so it climbs hour by hour until the morning and has no bound of its own. The basal, the target
+ * and every ISF scale read this function instead, so the whole tick works on one number.
+ *
+ * `null` means core has no reading yet, or the autosens mode is off. 1.0 is then neutral and
+ * changes nothing, the same way core holds its own ratio at 1.0 until it has enough data. A value
+ * that is not finite or not above zero is read the same way: every reader multiplies or divides by
+ * it, so a zero would wipe out the sensitivity instead of leaving it alone.
+ */
+internal fun OapsProfileAimi.measuredSensitivityOrNeutral(): Double =
+    measured_sensitivity_ratio?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0

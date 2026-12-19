@@ -6620,6 +6620,9 @@ class ShellDecisionTraceTest {
             --
         """.trimIndent()
 
+        // The ISF here is the plain profile ISF. The stub profile carries no measured
+        // sensitivity, so the scale is 1.0. It used to read 12.5, which was the mock's
+        // unstubbed 0.0 delivery ratio raised to the 0.25 clamp - never a real value.
         private val PREFIX_BRITTLE_TRACE = """
             READ key=BooleanKey.OApsAIMIMealAdvisorTrigger value=false
             READ key=BooleanKey.OApsAIMIMealAdvisorTrigger value=false
@@ -6782,7 +6785,7 @@ class ShellDecisionTraceTest {
             👻 [T3c_SHADOW] DataLake tick fired for V3 ML continuity.
             PKPD_SOFT_FLOOR: raw=180 soft=180 hybT=180 hitFloor=false applied=false endo=false fallSuppressed=false reason=endo_reversion_disabled
             PRED_SET size=49 eventual=180 min=180 uamT=180 source=AdvancedCurves
-            Prédiction avancée avec ISF final de 12.5 (Avancé)
+            Prédiction avancée avec ISF final de 50.0 (Avancé)
             🌀 Trajectory: ⏸ Disabled
             🛡️ T3c predict+traj: min=180 ev=180 LGS=70 traj=— E=—
             T3C_AD_BASAL: pi=2.06 ad=— fused=2.06 unlock=false (tree_critical) cap=3.00 step=0.30 smbStripped=0.00
@@ -6790,7 +6793,7 @@ class ShellDecisionTraceTest {
             🛡️T3c | Thresh: 140 | Agg: 0.3 (raw=0.0 AML=1.00) | ANT:0.00 | unlock=false | PI/AD: 1.30U/h (target=2.06 cap=3.00 stepUp=0.30)
             --
 
-            🔮 PREDICT INIT: BG=180.0 Delta=0.0 Sens=12.5 IOB=1.0
+            🔮 PREDICT INIT: BG=180.0 Delta=0.0 Sens=50.0 IOB=1.0
             🔮 PREDICT GRAPH: IOB=49 COB=49 UAM=49
             minGuardBG 180 IOBpredBG 180 UAMterm=180
             Failed to save AIMI Decision JSON: lateinit property appendCap has not been initialized
@@ -7194,7 +7197,7 @@ class ShellDecisionTraceTest {
             READ key=BooleanKey.OApsAIMIPkpdEndogenousReversion value=false
             LOG PKPD_SOFT_FLOOR: raw=180 soft=180 hybT=229 hitFloor=false applied=false endo=false fallSuppressed=false reason=endo_reversion_disabled
             LOG PRED_SET size=49 eventual=229 min=180 uamT=229 source=AdvancedCurves
-            LOG Prédiction avancée avec ISF final de 12.5 (Avancé)
+            LOG Prédiction avancée avec ISF final de 50.0 (Avancé)
             READ key=BooleanKey.OApsAIMITrajectoryGuardEnabled value=false
             LOG 🌀 Trajectory: ⏸ Disabled
             READ key=BooleanKey.OApsAIMIT3cCfrdMode value=false
@@ -7324,7 +7327,7 @@ class ShellDecisionTraceTest {
 
         private val PKPD_TARGET_TRACE = """
             LOG Debug: computePkpdPredictions called with delta=2.0
-            LOG PKPD_PRED_MOD: src=fallback sens=0.00 ins=1.00 carb=1.00 uam=1.00 hyb=0.96 decay=1.03 meal=0.00 nonMeal=0.00 suppress=false
+            LOG PKPD_PRED_MOD: src=fallback sens=50.00 ins=1.00 carb=1.00 uam=1.00 hyb=0.96 decay=1.03 meal=0.00 nonMeal=0.00 suppress=false
             READ key=BooleanKey.OApsAIMIPkpdEndogenousReversion value=false
             READ key=BooleanKey.OApsAIMIPkpdHyperReversion value=false
             READ key=BooleanKey.OApsAIMIPkpdStackAwareGuardB value=false

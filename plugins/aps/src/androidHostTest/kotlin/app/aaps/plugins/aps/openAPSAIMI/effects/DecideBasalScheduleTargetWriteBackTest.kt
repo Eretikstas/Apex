@@ -197,6 +197,61 @@ class DecideBasalScheduleTargetWriteBackTest {
         assertEquals(0.25, schedule.basal, 0.001)
     }
 
+    /** Runs the plain branch with a context override and no autosens move. */
+    private fun runWithOverride(override: Double?, tempTargetSet: Boolean): AimiBasalSchedule {
+        val p = profile(ratioAtMost = 4.0, measuredRatio = 1.0).copy(temptargetSet = tempTargetSet)
+        return decideBasalSchedule(
+            ctx = ctx(ratio = 1.0, profile = p),
+            profile = p,
+            rT = RT(runningDynamicIsf = true),
+            glucoseStatus = GlucoseStatusAIMI(glucose = 200.0, delta = 0.0, shortAvgDelta = 0.0, longAvgDelta = 0.0, date = 1L),
+            contextTargetOverride = override,
+            bg = 200.0,
+            predictedBg = 130.0f,
+            combinedDelta = 0.0f,
+            minAgo = 0.0,
+            systemTime = 1_700_000_000_000L,
+            bgTime = 1_700_000_000_000L,
+            flatBGsDetected = false,
+            honeymoon = false,
+            circadianMinute = 0,
+            circadianSecond = 0,
+            texts = StubText,
+            consoleLog = mutableListOf(),
+            calls = RecordingCalls(),
+            manualBoostActive = false,
+        )
+    }
+
+    @Test
+    fun `a context raise moves the target as well as the band`() {
+        // The sport override is a protective raise. It used to reach min_bg and max_bg only, which
+        // left the working target below its own lower bound.
+        val schedule = runWithOverride(override = 150.0, tempTargetSet = false)
+        assertEquals(150.0, schedule.targetBg, 0.001)
+        assertEquals(150.0, schedule.minBg, 0.001)
+        assertEquals(150.0, schedule.maxBg, 0.001)
+    }
+
+    @Test
+    fun `a context raise leaves a temp target alone`() {
+        // A temp target is the explicit ask and wins, as it does in core AAPS. The band must not
+        // drift away from it either.
+        val schedule = runWithOverride(override = 150.0, tempTargetSet = true)
+        assertEquals(108.0, schedule.targetBg, 0.001)
+        assertEquals(100.0, schedule.minBg, 0.001)
+        assertEquals(116.0, schedule.maxBg, 0.001)
+    }
+
+    @Test
+    fun `the band never leaves the target outside it`() {
+        // Nothing moves the target here, so the profile band already holds it. The guard must not
+        // disturb a band that is already in order.
+        val schedule = runWithOverride(override = null, tempTargetSet = false)
+        assertEquals(true, schedule.minBg <= schedule.targetBg, "min ${schedule.minBg} > target ${schedule.targetBg}")
+        assertEquals(true, schedule.maxBg >= schedule.targetBg, "max ${schedule.maxBg} < target ${schedule.targetBg}")
+    }
+
     @Test
     fun `the schedule target and the written target never disagree`() {
         for (ratio in listOf(1.0, 1.27, 2.0, 2.71)) {

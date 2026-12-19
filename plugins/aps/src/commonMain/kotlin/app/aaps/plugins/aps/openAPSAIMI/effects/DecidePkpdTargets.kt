@@ -42,6 +42,7 @@ import app.aaps.plugins.aps.openAPSAIMI.safety.MealSafetyContext
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.serialization.json.JsonObject
+import app.aaps.plugins.aps.openAPSAIMI.measuredSensitivityOrNeutral
 
 internal data class AimiPkpdPrediction(
     val eventual: Double,
@@ -248,7 +249,9 @@ internal fun decidePkpdPredictionsAndNoisyTargets(
     texts: TextResolver,
     calls: AimiPkpdTargetCalls,
 ): AimiPkpdTargetStage {
-    val effectiveSens = sens * ctx.autosensData.ratio
+    // One sensitivity for the whole tick. See measuredSensitivityOrNeutral: the delivered
+    // insulin ratio must not reach a dosing step.
+    val effectiveSens = sens * profile.measuredSensitivityOrNeutral()
     val pkpdPredictions = decideComputePkpdPredictions(
         currentBg = bg,
         iobArray = ctx.pkpdIobDataArray ?: ctx.iobDataArray,

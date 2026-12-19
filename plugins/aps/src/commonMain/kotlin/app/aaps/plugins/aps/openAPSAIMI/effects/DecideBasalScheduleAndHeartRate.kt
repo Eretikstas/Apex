@@ -22,6 +22,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.round
+import app.aaps.plugins.aps.openAPSAIMI.measuredSensitivityOrNeutral
 
 internal data class AimiBasalSchedule(
     val pumpCaps: PumpCaps,
@@ -133,12 +134,6 @@ internal fun decideBasalSchedule(
     var minBgLocal = profile.min_bg
     var maxBgLocal = profile.max_bg
 
-    if (contextTargetOverride != null) {
-        val override = contextTargetOverride
-        if (minBgLocal < override) minBgLocal = override
-        if (maxBgLocal < override) maxBgLocal = override
-    }
-
     var sensitivityRatioLocal = 0.0
     val highTemptargetRaisesSensitivity = profile.exercise_mode || profile.high_temptarget_raises_sensitivity
     val normalTarget = if (honeymoon) 130 else 100
@@ -192,6 +187,21 @@ internal fun decideBasalSchedule(
             targetBgLocal = calls.targetBg().toDouble()
         }
     }
+    // The context override is a protective raise: the sport target, or a context lever. It used to
+    // be applied before the branches above, and only to min_bg and max_bg. That left two holes.
+    // The working target never saw the raise, so it could end up below its own lower bound, and
+    // the raise also moved the band while a temp target was set, so the band and the target said
+    // different things. Apply it here instead, to all three, and leave a temp target alone: a temp
+    // target is the explicit ask and wins, the same as in core AAPS.
+    if (contextTargetOverride != null && !profile.temptargetSet) {
+        if (targetBgLocal < contextTargetOverride) {
+            targetBgLocal = contextTargetOverride
+            calls.setTargetBg(targetBgLocal.toFloat())
+        }
+        if (minBgLocal < contextTargetOverride) minBgLocal = contextTargetOverride
+        if (maxBgLocal < contextTargetOverride) maxBgLocal = contextTargetOverride
+    }
+
     // The measured sensitivity, not the delivered insulin. `ctx.autosensData.ratio` is built as
     // `tdd2Days / tdd24Hrs`, so it rises whenever the loop gave less insulin - including when the
     // loop gave less because this very ratio had already cut the basal. That is a loop feeding on
@@ -206,7 +216,7 @@ internal fun decideBasalSchedule(
     //
     // Null means core has no reading yet, and 1.0 then leaves the profile basal alone, the same way
     // core holds its own ratio at 1.0 until it has enough data.
-    val measuredRatio = profile.measured_sensitivity_ratio ?: 1.0
+    val measuredRatio = profile.measuredSensitivityOrNeutral()
     if (highTemptargetRaisesSensitivity && profile.temptargetSet && targetBgLocal > normalTarget
         || profile.low_temptarget_lowers_sensitivity && profile.temptargetSet && targetBgLocal < normalTarget
     ) {
@@ -267,6 +277,12 @@ internal fun decideBasalSchedule(
             calls.setTargetBg(newTargetBg.toFloat())
         }
     }
+    // Keep the three in order. The branches above set the working target on their own, without
+    // touching min_bg and max_bg, so the target could sit outside its own band - a hyper target of
+    // 90 under a profile low bound of 110, for example. The band follows the target, never the
+    // other way round: the branch that moved the target is the one that knows why.
+    if (minBgLocal > targetBgLocal) minBgLocal = targetBgLocal
+    if (maxBgLocal < targetBgLocal) maxBgLocal = targetBgLocal
 
     // Pregnancy: the target stays at the pregnancy ceiling or lower (65–140 mg/dL range). It never
     // touches a temp target, nor a target AIMI raised to protect (activity, BG falling).
