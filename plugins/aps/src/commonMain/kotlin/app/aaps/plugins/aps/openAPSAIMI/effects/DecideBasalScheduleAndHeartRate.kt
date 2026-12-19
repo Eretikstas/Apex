@@ -146,6 +146,10 @@ internal fun decideBasalSchedule(
             (calls.recentSteps30() >= 500 || calls.recentSteps180() > 1500) &&
             calls.recentSteps10() > 0 && predictedBg < 140 -> {
             calls.setTargetBg(130.0f)
+            // The local value has to follow the field. It used to stay at the profile mid point,
+            // so the returned schedule, and every step that reads it, kept correcting to the lower
+            // target while the field said 130.
+            targetBgLocal = 130.0
             protectiveTargetRaised = true
         }
 
@@ -200,6 +204,8 @@ internal fun decideBasalSchedule(
         }
         if (minBgLocal < contextTargetOverride) minBgLocal = contextTargetOverride
         if (maxBgLocal < contextTargetOverride) maxBgLocal = contextTargetOverride
+        // It is a protective raise, so the pregnancy ceiling below must leave it alone.
+        protectiveTargetRaised = true
     }
 
     // The measured sensitivity, not the delivered insulin. `ctx.autosensData.ratio` is built as
@@ -277,13 +283,6 @@ internal fun decideBasalSchedule(
             calls.setTargetBg(newTargetBg.toFloat())
         }
     }
-    // Keep the three in order. The branches above set the working target on their own, without
-    // touching min_bg and max_bg, so the target could sit outside its own band - a hyper target of
-    // 90 under a profile low bound of 110, for example. The band follows the target, never the
-    // other way round: the branch that moved the target is the one that knows why.
-    if (minBgLocal > targetBgLocal) minBgLocal = targetBgLocal
-    if (maxBgLocal < targetBgLocal) maxBgLocal = targetBgLocal
-
     // Pregnancy: the target stays at the pregnancy ceiling or lower (65–140 mg/dL range). It never
     // touches a temp target, nor a target AIMI raised to protect (activity, BG falling).
     val gestTarget = pregnancyTarget(targetBgLocal, pregnancyTargetCeilingMgdl, profile.temptargetSet, protectiveTargetRaised)
@@ -303,6 +302,15 @@ internal fun decideBasalSchedule(
         targetBgLocal = boostTarget
         calls.setTargetBg(boostTarget.toFloat())
     }
+
+    // The high end of the band follows the target, so a raised target never sits above its own
+    // upper bound. It runs last, after the gestation ceiling and the manual Boost, because both of
+    // those still move the target.
+    //
+    // min_bg is deliberately left where the profile put it. It is the low side, the line the
+    // person set, and several hypo checks read the profile copy of it. Letting it follow a
+    // lowered target - the hyper branch, the manual Boost - would walk that line down.
+    if (maxBgLocal < targetBgLocal) maxBgLocal = targetBgLocal
 
     return AimiBasalSchedule(
         pumpCaps = pumpCaps,

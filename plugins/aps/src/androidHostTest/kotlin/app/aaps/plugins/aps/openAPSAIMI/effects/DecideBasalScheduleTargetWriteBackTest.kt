@@ -244,12 +244,20 @@ class DecideBasalScheduleTargetWriteBackTest {
     }
 
     @Test
-    fun `the band never leaves the target outside it`() {
-        // Nothing moves the target here, so the profile band already holds it. The guard must not
-        // disturb a band that is already in order.
+    fun `the high end of the band follows a raised target`() {
+        // The override raises the target past the profile high bound of 116, so max_bg has to
+        // follow it. min_bg stays where the profile put it: it is the low side.
+        val schedule = runWithOverride(override = 150.0, tempTargetSet = false)
+        assertEquals(150.0, schedule.maxBg, 0.001)
+        assertEquals(150.0, schedule.minBg, 0.001)
+    }
+
+    @Test
+    fun `a band that is already in order is left alone`() {
         val schedule = runWithOverride(override = null, tempTargetSet = false)
-        assertEquals(true, schedule.minBg <= schedule.targetBg, "min ${schedule.minBg} > target ${schedule.targetBg}")
-        assertEquals(true, schedule.maxBg >= schedule.targetBg, "max ${schedule.maxBg} < target ${schedule.targetBg}")
+        assertEquals(100.0, schedule.minBg, 0.001)
+        assertEquals(116.0, schedule.maxBg, 0.001)
+        assertEquals(108.0, schedule.targetBg, 0.001)
     }
 
     @Test

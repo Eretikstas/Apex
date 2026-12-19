@@ -66,11 +66,21 @@ internal fun AutosensResult.toAapsConvention(): AutosensResult =
  * already converted by [aapsRatioToAimiRatio] in `OpenAPSAIMIPlugin`. Core keeps it between the
  * autosens min and max preferences, so it is bounded.
  *
- * Do **not** read `AimiTickContext.autosensData.ratio` in a dosing step. That one is built as
+ * Do **not** read `AimiTickContext.autosensData.ratio` in a new dosing step. That one is built as
  * `tdd2Days / tdd24Hrs`, so it says how much insulin was delivered, not how the person reacts to
  * insulin. Its numerator is held up by the TDD7 preference and its denominator empties overnight,
- * so it climbs hour by hour until the morning and has no bound of its own. The basal, the target
- * and every ISF scale read this function instead, so the whole tick works on one number.
+ * so it climbs hour by hour until the morning and has no bound of its own.
+ *
+ * The basal, the working target, the PkPd prediction ISF, the T3c prediction ISF and the
+ * trajectory ISF read this function. Three places still read the old ratio on purpose, and each
+ * one needs its own decision before it can move:
+ *  - `DecideSignalPrepPkpd`, which carries it to the Drift Terminator trigger in
+ *    `DecidePostHypoDrift`. **That is a dose path**: the trigger is `target + 10, 15 or 30 mg/dL`
+ *    by the ratio, and a value near 1.0 would make the terminator fire on a smaller excursion.
+ *    It also feeds `NightGrowthResistanceLearner` and the ML tick.
+ *  - `applyBasalFirstPolicy` in `DetermineBasalAIMI2`, which compares against 0.8. Neither ratio
+ *    reaches 0.8 on a bounded profile, so the branch is dead either way.
+ *  - the decision JSON export, which only describes the tick.
  *
  * `null` means core has no reading yet, or the autosens mode is off. 1.0 is then neutral and
  * changes nothing, the same way core holds its own ratio at 1.0 until it has enough data. A value

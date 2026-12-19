@@ -21,8 +21,6 @@ import app.aaps.plugins.aps.openAPSAIMI.physio.PhysioMultipliersMTR
 import app.aaps.plugins.aps.openAPSAIMI.pkpd.InsulinActionState
 import app.aaps.plugins.aps.openAPSAIMI.pkpd.PkPdRuntime
 import app.aaps.plugins.aps.openAPSAIMI.trajectory.TrajectoryAnalysis
-import app.aaps.plugins.aps.openAPSAIMI.AAPS_RATIO_MAX
-import app.aaps.plugins.aps.openAPSAIMI.AAPS_RATIO_MIN
 import app.aaps.plugins.aps.openAPSAIMI.measuredSensitivityOrNeutral
 
 /**
@@ -192,7 +190,7 @@ internal fun decideT3cBrittleBypass(
             fusedT3c != null && dynSensT3c > 0.0 -> kotlin.math.min(fusedT3c, dynSensT3c)
             fusedT3c != null -> fusedT3c
             else -> dynSensT3c
-        }.coerceAtLeast(10.0) * profile.measuredSensitivityOrNeutral().coerceIn(AAPS_RATIO_MIN, AAPS_RATIO_MAX)
+        }.coerceAtLeast(10.0) * profile.measuredSensitivityOrNeutral()
         )
     calls.applyAdvancedPredictions(
         bg = calls.bg(),
