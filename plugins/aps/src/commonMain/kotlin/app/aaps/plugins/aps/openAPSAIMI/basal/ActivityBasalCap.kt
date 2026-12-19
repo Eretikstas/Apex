@@ -16,11 +16,31 @@ object ActivityBasalCap {
 
     data class Result(val rateUph: Double, val capUph: Double?, val applied: Boolean)
 
-    fun apply(rateUph: Double, profileBasalUph: Double, activityLockoutActive: Boolean, factor: Double): Result {
+    /**
+     * The smallest ceiling, as a multiple of profile basal, that is used while
+     * `ExerciseHyperOverridePolicy.isHyperRisingDuringExercise` holds.
+     *
+     * The hyper override exists to let basal correct a rise during a declared activity, but this ceiling
+     * ran after it and took the rate back down, so the override changed nothing. Measured on 2026-12-19
+     * (build v12): `HYPER_EXERCISE_OVERRIDE: basal x1.00 → x1.10` and then
+     * `ACTIVITY_BASAL_CAP[FINAL_BASAL_MERGE]: 2.31→0.33 U/h` on a profile basal of 0.25 U/h, with the SMB
+     * stopped at the same time. The rate stays bounded, only higher than the plain activity ceiling.
+     */
+    const val HYPER_OVERRIDE_MIN_FACTOR = 2.5
+
+    fun apply(
+        rateUph: Double,
+        profileBasalUph: Double,
+        activityLockoutActive: Boolean,
+        factor: Double,
+        hyperRisingDuringExercise: Boolean = false,
+    ): Result {
         if (!activityLockoutActive || profileBasalUph <= 0.0 || !factor.isFinite() || factor <= 0.0) {
             return Result(rateUph, capUph = null, applied = false)
         }
-        val capUph = profileBasalUph * factor
+        val effectiveFactor =
+            if (hyperRisingDuringExercise) maxOf(factor, HYPER_OVERRIDE_MIN_FACTOR) else factor
+        val capUph = profileBasalUph * effectiveFactor
         return if (rateUph > capUph) Result(capUph, capUph, applied = true) else Result(rateUph, capUph, applied = false)
     }
 }

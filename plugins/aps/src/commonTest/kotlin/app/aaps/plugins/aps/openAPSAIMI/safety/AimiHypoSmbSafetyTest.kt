@@ -234,6 +234,55 @@ class AimiHypoSmbSafetyTest {
         )
     }
 
+    /**
+     * Measured on 2026-12-19 (build v12): the activity intent stayed on for hours with no steps at all,
+     * so every SMB was stopped while glucose climbed from 4.9 to 14 mmol/L. With no sensor evidence and
+     * a rising hyper the guard must cut the dose, not stop it.
+     */
+    @Test
+    fun `a declared activity with no movement and a rising hyper only cuts the smb`() {
+        val input = SportSafetyInput(
+            0, 0, 0, 17, 2644,
+            sportTime = false, activityActive = true, Double.NaN, Double.NaN, 100f,
+            hyperRisingDuringExercise = true,
+        )
+        val guard = AimiHypoSmbSafety.sportGuard(input)
+        assertEquals(SportGuardKind.MANUAL_ONLY_HYPER_RISE, guard.kind)
+        assertTrue(guard.signals.contains("manualOnly=true"), guard.signals)
+        assertTrue(guard.signals.contains("hyperRise=true"), guard.signals)
+        // Without the hyper the old answer stands: the declaration alone stops the SMB.
+        assertEquals(
+            SportGuardKind.ACTIVITY_NOW,
+            AimiHypoSmbSafety.sportGuard(input.copy(hyperRisingDuringExercise = false)).kind,
+        )
+    }
+
+    @Test
+    fun `a rising hyper does not lift the guard when the sensors see the activity`() {
+        // Steps in the last 30 min: this is a real effort, so the guard stays as it was.
+        assertEquals(
+            SportGuardKind.ACTIVITY_NOW,
+            AimiHypoSmbSafety.sportGuard(
+                SportSafetyInput(
+                    50, 200, 1300, 3000, 4000,
+                    sportTime = true, activityActive = true, Double.NaN, Double.NaN, 100f,
+                    hyperRisingDuringExercise = true,
+                ),
+            ).kind,
+        )
+        // Only the 60 and 180 minute totals: still past activity, the hyper does not change that.
+        assertEquals(
+            SportGuardKind.ACTIVITY_NOW,
+            AimiHypoSmbSafety.sportGuard(
+                SportSafetyInput(
+                    0, 0, 0, 3500, 4600,
+                    sportTime = false, activityActive = true, Double.NaN, Double.NaN, 100f,
+                    hyperRisingDuringExercise = true,
+                ),
+            ).kind,
+        )
+    }
+
     @Test
     fun `a missing heart rate never counts as a raised heart rate`() {
         // High target and enough steps for the heart rate clause: with no heart rate it stays off,

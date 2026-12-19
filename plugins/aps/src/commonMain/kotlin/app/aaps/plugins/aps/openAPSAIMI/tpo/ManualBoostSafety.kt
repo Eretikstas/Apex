@@ -1,5 +1,6 @@
 package app.aaps.plugins.aps.openAPSAIMI.tpo
 
+import app.aaps.plugins.aps.openAPSAIMI.safety.AimiHypoSmbSafety
 import app.aaps.plugins.aps.openAPSAIMI.safety.AimiHypoSmbSafety.SportGuardKind
 import kotlin.math.max
 
@@ -29,6 +30,9 @@ internal object ManualBoostSafety {
      */
     fun sportSmbFactor(kind: SportGuardKind, boostActive: Boolean): Double = when {
         kind == SportGuardKind.NONE                                    -> 1.0
+        // A declared activity that no sensor backs, while glucose is high and rising: cut, do not stop,
+        // with or without a Boost. See AimiHypoSmbSafety.MANUAL_ONLY_HYPER_SMB_FACTOR.
+        kind == SportGuardKind.MANUAL_ONLY_HYPER_RISE                  -> AimiHypoSmbSafety.MANUAL_ONLY_HYPER_SMB_FACTOR
         boostActive && kind == SportGuardKind.PAST_ACTIVITY_ONLY       -> PAST_ACTIVITY_SMB_FACTOR
         else                                                           -> 0.0
     }

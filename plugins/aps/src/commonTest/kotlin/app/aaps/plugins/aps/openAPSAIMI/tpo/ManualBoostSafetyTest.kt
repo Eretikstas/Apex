@@ -62,4 +62,17 @@ class ManualBoostSafetyTest {
         // Without a Boost the flag is never set, and the factor is unchanged anyway
         assertEquals(0.54, ManualBoostSafety.effortFactor(0.54, boostActive = false, sportHalvedForBoost = true))
     }
+
+    @Test
+    fun a_declared_activity_with_no_movement_and_a_rising_hyper_keeps_a_quarter() {
+        // The kind is the same with and without a Boost: the sensors see no effort to protect from.
+        assertEquals(
+            AimiHypoSmbSafety.MANUAL_ONLY_HYPER_SMB_FACTOR,
+            ManualBoostSafety.sportSmbFactor(SportGuardKind.MANUAL_ONLY_HYPER_RISE, boostActive = false),
+        )
+        assertEquals(
+            AimiHypoSmbSafety.MANUAL_ONLY_HYPER_SMB_FACTOR,
+            ManualBoostSafety.sportSmbFactor(SportGuardKind.MANUAL_ONLY_HYPER_RISE, boostActive = true),
+        )
+    }
 }

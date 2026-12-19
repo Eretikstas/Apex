@@ -105,6 +105,18 @@ internal fun decideSafetyPrecautions(
             reason?.appendLine(
                 texts.gs(ApsStrings.reason_safety_sport_meal_reduction, before, smbToGive)
             )
+        } else if (sport.kind == AimiHypoSmbSafety.SportGuardKind.MANUAL_ONLY_HYPER_RISE && smbToGive > 0f) {
+            // The activity is only declared: no steps and no raised heart rate back it this tick, and
+            // glucose is high and still rising. Cut the SMB instead of stopping it. The effort factor is
+            // left on, so a real walk that the sensors do see still lowers the dose further.
+            val before = smbToGive
+            smbToGive = (smbToGive * AimiHypoSmbSafety.MANUAL_ONLY_HYPER_SMB_FACTOR.toFloat()).coerceAtLeast(0f)
+            calls.markCriticalSafetyZeroed()
+            reason?.appendLine(texts.gs(ApsStrings.reason_safety_sport_manual_only_hyper, before, smbToGive))
+            consoleLog.add(
+                "SMB cut to ${AimiHypoSmbSafety.MANUAL_ONLY_HYPER_SMB_FACTOR} by sport safety guard " +
+                    "(activity declared only, no movement, glucose high and rising)"
+            )
         } else if (boostFactor > 0.0) {
             // A manual Boost after past activity only: half, not zero. The flag stops Red Carpet and
             // the finalize floor from giving the other half back, as for the zero below.

@@ -10229,10 +10229,18 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         // The same ceiling is applied again at the end of setTempBasal, after the dynamic multiplier.
         // The factor is read only during a declared activity, as before: the decision trace lists every read.
         val activityFactor = if (work.exerciseInsulinLockoutActive) preferences.get(DoubleKey.OApsAIMIActivityBasalCapFactor) else 0.0
-        val activity = ActivityBasalCap.apply(cap.cappedRateUph, profileBasalUph, work.exerciseInsulinLockoutActive, activityFactor)
+        val activity = ActivityBasalCap.apply(
+            cap.cappedRateUph,
+            profileBasalUph,
+            work.exerciseInsulinLockoutActive,
+            activityFactor,
+            work.exerciseHyperBasalOverrideActive,
+        )
         if (activity.applied) {
             work.consoleLog.add(
-                "🏃 ACTIVITY_BASAL_CAP[$source]: ${aimiFmt2(cap.cappedRateUph)}→${aimiFmt2(activity.rateUph)} U/h (≤ ${aimiFmt2(activityFactor)}× profile ${aimiFmt2(profileBasalUph)})"
+                "🏃 ACTIVITY_BASAL_CAP[$source]: ${aimiFmt2(cap.cappedRateUph)}→${aimiFmt2(activity.rateUph)} U/h " +
+                    "(cap ${aimiFmt2(activity.capUph ?: 0.0)} from factor ${aimiFmt2(activityFactor)}× profile ${aimiFmt2(profileBasalUph)}" +
+                    "${if (work.exerciseHyperBasalOverrideActive) ", hyper override floor ${ActivityBasalCap.HYPER_OVERRIDE_MIN_FACTOR}×" else ""})"
             )
         }
         return activity.rateUph
@@ -11106,10 +11114,18 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         // the PKPD boost, AdaptiveBasal, the endocrine amp, the coffee floor) has run. Placed only at the
         // merge point, it was a ceiling before a multiplier and bounded nothing. Lowers only.
         val activityFactorFinal = if (work.exerciseInsulinLockoutActive) preferences.get(DoubleKey.OApsAIMIActivityBasalCapFactor) else 0.0
-        val activityFinal = ActivityBasalCap.apply(rate, profile.current_basal, work.exerciseInsulinLockoutActive, activityFactorFinal)
+        val activityFinal = ActivityBasalCap.apply(
+            rate,
+            profile.current_basal,
+            work.exerciseInsulinLockoutActive,
+            activityFactorFinal,
+            work.exerciseHyperBasalOverrideActive,
+        )
         if (activityFinal.applied) {
             work.consoleLog.add(
-                "🏃 ACTIVITY_BASAL_CAP[FINAL]: ${aimiFmt2(rate)}→${aimiFmt2(activityFinal.rateUph)} U/h (≤ ${aimiFmt2(activityFactorFinal)}× profile ${aimiFmt2(profile.current_basal)})"
+                "🏃 ACTIVITY_BASAL_CAP[FINAL]: ${aimiFmt2(rate)}→${aimiFmt2(activityFinal.rateUph)} U/h " +
+                    "(cap ${aimiFmt2(activityFinal.capUph ?: 0.0)} from factor ${aimiFmt2(activityFactorFinal)}× profile ${aimiFmt2(profile.current_basal)}" +
+                    "${if (work.exerciseHyperBasalOverrideActive) ", hyper override floor ${ActivityBasalCap.HYPER_OVERRIDE_MIN_FACTOR}×" else ""})"
             )
             rT.reason.append(" [ACTIVITY_CAP ${aimiFmt2(rate)}→${aimiFmt2(activityFinal.rateUph)}U/h]")
             rate = activityFinal.rateUph
@@ -12287,6 +12303,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 averageHr = early?.averageHr ?: averageBeatsPerMinute,
                 averageHr10 = early?.averageHr10 ?: averageBeatsPerMinute10,
                 targetBg = targetBg,
+                hyperRisingDuringExercise = work.exerciseHyperBasalOverrideActive,
             ),
         )
     }

@@ -285,14 +285,21 @@ internal object AimiHypoSmbSafety {
         val elevatedHeartRate = heartRateKnown && input.averageHr > baselineHr * 1.15
         val shortActivityWithHr = (input.recentSteps5 >= 400 || input.recentSteps10 >= 600) && elevatedHeartRate
         val highTarget = input.targetBg >= 140
+        val sensorActivity = recentBurst || activeLast30 || shortActivityWithHr
         val now = manualSport || recentBurst || activeLast30 || (highTarget && shortActivityWithHr)
+        // A declared activity with nothing to back it: no steps in the last 30 min, no raised heart rate,
+        // and not even the 60 or 180 minute totals. The declaration alone then says "I am moving" while
+        // every sensor says the person sits still, and it holds for as long as the intent lasts.
+        val manualOnly = manualSport && !sensorActivity && !activeEarlier
         val signals = "manual=$manualSport burst=$recentBurst steps5=${input.recentSteps5} steps10=${input.recentSteps10} " +
             "steps30=${input.recentSteps30} steps60=${input.recentSteps60} steps180=${input.recentSteps180} " +
-            "hr=${wholeOrNa(input.averageHr)} hr10=${wholeOrNa(input.averageHr10)} target=${wholeOrNa(input.targetBg.toDouble())}"
+            "hr=${wholeOrNa(input.averageHr)} hr10=${wholeOrNa(input.averageHr10)} target=${wholeOrNa(input.targetBg.toDouble())} " +
+            "manualOnly=$manualOnly hyperRise=${input.hyperRisingDuringExercise}"
         val kind = when {
-            now           -> SportGuardKind.ACTIVITY_NOW
-            activeEarlier -> SportGuardKind.PAST_ACTIVITY_ONLY
-            else          -> SportGuardKind.NONE
+            manualOnly && input.hyperRisingDuringExercise -> SportGuardKind.MANUAL_ONLY_HYPER_RISE
+            now                                           -> SportGuardKind.ACTIVITY_NOW
+            activeEarlier                                 -> SportGuardKind.PAST_ACTIVITY_ONLY
+            else                                          -> SportGuardKind.NONE
         }
         return SportGuard(kind, signals)
     }
@@ -608,7 +615,24 @@ internal object AimiHypoSmbSafety {
 
         /** Only the 60 or 180 minute step totals: the person was active earlier and has stopped. */
         PAST_ACTIVITY_ONLY,
+
+        /**
+         * The activity is declared, but no step or heart rate reading backs it for this tick, and glucose
+         * is high and still rising. The SMB is cut, not stopped: see [MANUAL_ONLY_HYPER_SMB_FACTOR].
+         */
+        MANUAL_ONLY_HYPER_RISE,
     }
+
+    /**
+     * What is left of the SMB when the guard fires on [SportGuardKind.MANUAL_ONLY_HYPER_RISE].
+     *
+     * A declared activity used to stop every SMB for as long as it was declared, whatever the sensors
+     * said. Measured on 2026-12-19 (build v12): the activity intent stayed on from 17:20 to 20:00 with
+     * `steps5=0 steps10=0 steps30=0`, the UAM model asked 1.0 to 1.3 U each tick, and glucose went from
+     * 4.9 to 14 mmol/L with SMB=0 the whole way. Insulin sensitivity really is higher during exercise,
+     * so a quarter is kept rather than the whole dose.
+     */
+    const val MANUAL_ONLY_HYPER_SMB_FACTOR = 0.25
 
     /** @property signals the inputs, for the log, so a later analysis can tell which one fired */
     data class SportGuard(val kind: SportGuardKind, val signals: String)
@@ -624,6 +648,12 @@ internal object AimiHypoSmbSafety {
         val averageHr: Double,
         val averageHr10: Double,
         val targetBg: Float,
+        /**
+         * `ExerciseHyperOverridePolicy.isHyperRisingDuringExercise` for this tick: glucose is already high
+         * and still rising while the activity is declared. Only read when the guard has no movement
+         * evidence at all, see [sportGuard].
+         */
+        val hyperRisingDuringExercise: Boolean = false,
     )
     data class SpecificAdjustmentInput(
         val smbAmount: Float,

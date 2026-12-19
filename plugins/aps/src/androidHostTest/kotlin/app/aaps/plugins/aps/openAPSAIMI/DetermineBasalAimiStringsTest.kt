@@ -298,6 +298,7 @@ class DetermineBasalAimiStringsTest {
             ApsStrings.reason_prebolus_lunch2 to 1,
             ApsStrings.reason_prebolus_snack to 1,
             ApsStrings.reason_safety_sport_meal_reduction to 2,
+            ApsStrings.reason_safety_sport_manual_only_hyper to 2,
             ApsStrings.reason_sensor_lag to 0,
             ApsStrings.reason_sensor_lag_lower to 0,
             ApsStrings.reason_set_temp_basal to 1,
