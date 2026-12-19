@@ -1,5 +1,6 @@
 package app.aaps.plugins.aps.openAPSAIMI
 
+import app.aaps.plugins.aps.openAPSAIMI.ISF.nextTddEma
 import app.aaps.plugins.aps.openAPSAIMI.ISF.AapsTddIsf
 import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.utils.MidnightTime
@@ -1274,11 +1275,9 @@ open class OpenAPSAIMIPlugin  @Inject constructor(
         aapsLogger.debug(LTag.APS, "Fused slow ISF: $fusedSlowIsf (profile=$profileIsf, tddIsf=$tddIsf, pkpdScale=$pkpdScaleForTick)")
 
         // 5) EMA TDD (stabilise l?ajustement AF)
-        val tdd24 = tddCalculator.calculateDaily(-24, 0)?.totalAmount ?: tddIsf /* fallback */
-        tddEma = when (val prev = tddEma) {
-            null -> tdd24
-            else -> prev + TDD_EMA_ALPHA * (tdd24 - prev)
-        }
+        val tddSample = tddCalculator.calculateDaily(-24, 0)?.totalAmount
+        val usableTddEma = nextTddEma(tddEma, tddSample, TDD_EMA_ALPHA)
+        tddEma = usableTddEma
 
         // 6) proxys de confiance (si variance non expos?e ici)
         val kalmanTrustProxy = estimateKalmanTrustFromDelta(currentDelta)             // 0..1
@@ -1286,9 +1285,9 @@ open class OpenAPSAIMIPlugin  @Inject constructor(
         val sippConfidence = AimiUamHandler.confidenceOrZero().coerceIn(0.0, 1.0)
 
         // 7) ISF rapide #2 : IsfAdjustmentEngine (AF ln(BG/55) + TDD-EMA + rate-limit)
-        val isfAdj = isfAdjEngine.compute(
+        val isfAdj = if (usableTddEma == null) profileIsf else isfAdjEngine.compute(
             bgKalman = glucose,
-            tddEma   = (tddEma ?: tdd24),
+            tddEma   = usableTddEma,
             profileIsf = profileIsf,
             sippConfidence = sippConfidence,
             kalmanVar = kalmanVarProxy,
