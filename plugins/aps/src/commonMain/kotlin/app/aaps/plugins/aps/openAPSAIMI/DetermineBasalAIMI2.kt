@@ -44,6 +44,7 @@ import app.aaps.plugins.aps.openAPSAIMI.activity.ActivityContext
 import app.aaps.plugins.aps.openAPSAIMI.activity.EffortActivityBelief
 import app.aaps.plugins.aps.openAPSAIMI.effects.AimiActivityVitalsLoadCalls
 import app.aaps.plugins.aps.openAPSAIMI.effects.InterruptedRunReport
+import app.aaps.plugins.aps.openAPSAIMI.effects.PriorityCommandSlots
 import app.aaps.plugins.aps.openAPSAIMI.effects.addConsoleError
 import app.aaps.plugins.aps.openAPSAIMI.effects.basalGovLine
 import app.aaps.plugins.aps.openAPSAIMI.effects.learnerHealthLines
@@ -5376,7 +5377,8 @@ class DetermineBasalaimiSMB2 @Inject constructor(
 
     /**
      * Snapshot `reason` / command slots / `predBGs`, blank [rT] for a clean enactment slice, apply delivery metadata,
-     * restore predictions via [ensurePredictionFallback], then restore units/rate/duration and re-append saved reason.
+     * restore predictions via [ensurePredictionFallback], then restore the dose slots and re-append the saved
+     * reason. The slots, `insulinReq` included, are kept in [PriorityCommandSlots], which says why.
      */
     private fun snapshotRtResetEnactmentFieldsRestorePredictionsAndPriorityCommands(
         rT: RT,
@@ -5388,9 +5390,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
     ) {
         val savedReason = rT.reason.toString()
         val savedPredBGs = rT.predBGs
-        val savedUnits = rT.units
-        val savedRate = rT.rate
-        val savedDuration = rT.duration
+        val savedCommands = PriorityCommandSlots.save(rT)
 
         rT.reason = StringBuilder("")
         rT.units = null
@@ -5407,9 +5407,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         ensurePredictionFallback(rT, bg)
 
         // RESTORE PRIORITY COMMANDS (from early blocks)
-        rT.units = savedUnits
-        rT.rate = savedRate
-        rT.duration = savedDuration
+        savedCommands.restoreInto(rT)
         rT.reason.append(savedReason)
     }
 
