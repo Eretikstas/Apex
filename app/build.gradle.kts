@@ -100,7 +100,9 @@ android {
             applicationId = "info.nightscout.androidaps.aimi"
             dimension = "standard"
             resValue("string", "app_name", "AAPS AIMI")
-            versionName = Versions.appVersion
+            // Lab build label. Bump it for each build handed over, so the phone's About screen
+            // says which one is installed.
+            versionName = Versions.appVersion + "-v12"
             manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher"
             manifestPlaceholders["appIconRound"] = "@mipmap/ic_launcher_round"
         }
