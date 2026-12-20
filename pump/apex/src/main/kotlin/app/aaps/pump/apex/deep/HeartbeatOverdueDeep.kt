@@ -28,9 +28,15 @@ class ApexHeartbeatOverdue : CustomCommand {
  * up, or another client turns the pump's heartbeat off or sets another period. Then the driver reads
  * nothing at all: no rows, no checks, and the loop runs on old data.
  *
- * When it applies. No heartbeat came for [OVERDUE_PERIODS] periods and [SLACK_MS] more, counted from
- * the last heartbeat or from the start of the watch. On the plain path the heartbeat comes every
- * period and this watch does nothing.
+ * When it applies. Nothing was read from the pump for [OVERDUE_PERIODS] periods and [SLACK_MS] more,
+ * counted from the last status the pump answered or from the start of the watch. On the plain path a
+ * heartbeat comes every period, its reconciliation reads the status, and this watch does nothing.
+ *
+ * The anchor is the last status read, not the last heartbeat frame. `ApexPumpPlugin.onHeartbeat` notes
+ * the frame before it decides what to do with it, and it then drops the reconciliation when a bolus of
+ * ours runs or when one is already waiting behind a busy queue. Anchored on the frame, the watch saw a
+ * live pump while nothing was read from it. Measured on 2026-12-19: the status stood still for 34
+ * minutes, past the 30 minute "pump unreachable" alarm of the core, and only an app restart ended it.
  *
  * The way out. The status is read through the AAPS queue; the queue brings the link up first when
  * it is down. A read that reaches nothing counts towards giving the link up, and the next ask brings a
@@ -63,11 +69,11 @@ class HeartbeatOverdueDeep(
     fun check(nowMs: Long): Boolean {
         if (!connection.isConfigured || !connection.isPasswordEntered) return false
         val periodMs = manager.heartbeatPeriodMinutes() * ApexClock.MINUTE_MS
-        if (!isOverdue(nowMs, pumpState.lastHeartbeatAtMs, startedAtMs, askedAtMs, periodMs)) return false
+        if (!isOverdue(nowMs, pumpState.lastConnection, startedAtMs, askedAtMs, periodMs)) return false
         if (commandQueue.isCustomCommandInQueue(ApexHeartbeatOverdue::class)) return false
         askedAtMs = nowMs
-        val sinceMs = nowMs - maxOf(pumpState.lastHeartbeatAtMs, startedAtMs)
-        aapsLogger.warn(LTag.PUMP, "Apex: no heartbeat for ${sinceMs / 1000} s, the period is ${periodMs / 60_000} min: the pump is asked")
+        val sinceMs = nowMs - maxOf(pumpState.lastConnection, startedAtMs)
+        aapsLogger.warn(LTag.PUMP, "Apex: nothing read for ${sinceMs / 1000} s, the period is ${periodMs / 60_000} min: the pump is asked")
         trace.event(ApexTraceCat.SESS, "heartbeat_overdue", "ms" to sinceMs, "connected" to connection.isConnected)
         return true
     }
@@ -92,19 +98,23 @@ class HeartbeatOverdueDeep(
         /** How often the watch looks. */
         const val CHECK_MS = 30_000L
 
-        /** Periods without a heartbeat before it is overdue. */
+        /** Periods with nothing read from the pump before it is overdue. */
         const val OVERDUE_PERIODS = 2
 
         /** Added to the periods: the reconciliation after a heartbeat and the pump's own drift. */
         const val SLACK_MS = 30_000L
 
         /**
-         * True when no heartbeat came for [OVERDUE_PERIODS] periods of [periodMs] and [SLACK_MS], counted
-         * from the last heartbeat, [lastBeatMs], or from when the watch began, [startedMs], whichever is
-         * later; and the pump was not asked within the last period, [askedMs].
+         * True when nothing was read from the pump for [OVERDUE_PERIODS] periods of [periodMs] and
+         * [SLACK_MS], counted from the last status it answered, [lastReadMs], or from when the watch
+         * began, [startedMs], whichever is later; and the pump was not asked within the last period,
+         * [askedMs].
+         *
+         * A heartbeat frame is not an argument here on purpose: one can arrive and be dropped without
+         * anything being read, and the watch must still fire.
          */
-        fun isOverdue(nowMs: Long, lastBeatMs: Long, startedMs: Long, askedMs: Long, periodMs: Long): Boolean {
-            val since = maxOf(lastBeatMs, startedMs)
+        fun isOverdue(nowMs: Long, lastReadMs: Long, startedMs: Long, askedMs: Long, periodMs: Long): Boolean {
+            val since = maxOf(lastReadMs, startedMs)
             if (nowMs - since < OVERDUE_PERIODS * periodMs + SLACK_MS) return false
             return askedMs == 0L || nowMs - askedMs >= periodMs
         }

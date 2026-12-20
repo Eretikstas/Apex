@@ -38,6 +38,15 @@ object SmbTbrThrottleLogic {
         // At the peak of insulin action the stacking risk is highest, so the factor stays at the 0.6
         // of the "onset unconfirmed" rule there. That is what those loops already got, because that
         // rule ran first, so this change never lowers a dose. Above the peak the factor is 0.9.
+        //
+        // Both branches keep preferTbr on, as the rule they replace did. It raises the temp basal by
+        // 15% through `pkpdPreferTbrBoost`, and that is what makes the loop send a temp basal command
+        // every tick. The pump is only read when a command is sent: of 160 fresh status reads on
+        // 2026-12-19, 153 came within two minutes of one. With preferTbr off the requested rate
+        // stopped changing, no command went out, and the status went 34 minutes old, past the 30
+        // minute "pump unreachable" alarm. Three earlier nights in the same hours never passed
+        // 7.3 minutes. Keeping the pump awake through a dose boost is a side effect, not a design:
+        // the driver should read the status on a timer of its own.
         if (currentBg > targetBg + HIGH_BG_OVERRIDE_MGDL) {
             val atPeak = actionState.activityStage == ActivityStage.PEAK ||
                 actionState.activityNow > PEAK_ACTIVITY_SHARE
@@ -52,7 +61,7 @@ object SmbTbrThrottleLogic {
                 SmbTbrThrottle(
                     smbFactor = 0.9,
                     intervalAddMin = 0,
-                    preferTbr = false,
+                    preferTbr = true,
                     reason = "High BG override → SMB permitted"
                 )
             }

@@ -2,7 +2,6 @@ package app.aaps.plugins.aps.openAPSAIMI.pkpd
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -43,7 +42,9 @@ class SmbTbrThrottleLogicTest {
         )
         assertEquals(0.9, throttle.smbFactor)
         assertEquals(0, throttle.intervalAddMin)
-        assertFalse(throttle.preferTbr)
+        // preferTbr stays on: it is what makes the loop send a temp basal command every tick, and the
+        // pump is only read when a command is sent.
+        assertTrue(throttle.preferTbr)
     }
 
     @Test
