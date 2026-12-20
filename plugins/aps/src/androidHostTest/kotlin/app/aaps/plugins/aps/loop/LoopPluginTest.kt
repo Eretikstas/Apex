@@ -213,11 +213,28 @@ class LoopPluginTest : TestBaseWithProfile() {
         whenever(virtualPumpPlugin.isInitialized()).thenReturn(true)
         whenever(persistenceLayer.getRunningModeActiveAt(anyLong())).thenReturn(RM(timestamp = 0, mode = RM.Mode.CLOSED_LOOP, duration = 0))
 
-        val result = loopPlugin.applySMBRequest(mock<APSResult>())
+        val result = loopPlugin.applySMBRequest(mock<APSResult> { on { smb } doReturn 0.5 })
 
         assertThat(result.success).isFalse()
         assertThat(result.enacted).isFalse()
         verifyNoInteractions(uel)
+        verify(commandQueue, never()).bolus(any())
+    }
+
+    @Test
+    fun `post hypo cleared result does not queue SMB`() = runTest {
+        whenever(virtualPumpPlugin.isInitialized()).thenReturn(true)
+        val result = mock<APSResult> {
+            on { smb } doReturn 0.0
+            on { rate } doReturn 0.8
+            on { duration } doReturn 30
+            on { isBolusRequested } doReturn false
+        }
+
+        val enactResult = loopPlugin.applySMBRequest(result)
+
+        assertThat(enactResult.success).isTrue()
+        assertThat(enactResult.enacted).isFalse()
         verify(commandQueue, never()).bolus(any())
     }
 

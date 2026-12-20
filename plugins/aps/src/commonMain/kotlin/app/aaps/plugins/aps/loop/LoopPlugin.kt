@@ -950,6 +950,11 @@ class LoopPlugin(
 
     // Internal for the tests of its checks, without driving a whole loop run to the SMB branch.
     internal suspend fun applySMBRequest(request: APSResult): PumpEnactResult {
+        // A cleared/zero SMB is a no-op. Keep this boundary defensive because callers and tests
+        // may reach it without passing through the loop's isBolusRequested branch.
+        if (request.smb <= 0.0) {
+            return pumpEnactResultProvider().enacted(false).success(true).comment(CoreUiStrings.nochangerequested)
+        }
         val pump = activePlugin.activePump
         // Safety check for multiple SMBs, independent of the APS. It runs after the temp basal, so it also
         // sees a bolus the pump driver wrote while the temp basal was being set.

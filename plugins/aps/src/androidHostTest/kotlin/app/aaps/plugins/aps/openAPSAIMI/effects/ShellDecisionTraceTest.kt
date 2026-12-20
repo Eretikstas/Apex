@@ -136,6 +136,8 @@ import app.aaps.plugins.aps.openAPSAIMI.recursive.RecursiveBeliefMemory
 import app.aaps.plugins.aps.openAPSAIMI.recursive.RecursiveBeliefSnapshot
 import app.aaps.plugins.aps.openAPSAIMI.recursive.ReleaseAuthority
 import app.aaps.plugins.aps.openAPSAIMI.safety.InsulinStackingStance
+import app.aaps.plugins.aps.openAPSAIMI.patient.PatientMode
+import app.aaps.plugins.aps.openAPSAIMI.safety.PostHypoDeliveryAuthority
 import app.aaps.plugins.aps.openAPSAIMI.advisor.tuning.TuningStepTier
 import app.aaps.plugins.aps.openAPSAIMI.safety.SafetyDecision
 import app.aaps.plugins.aps.openAPSAIMI.tpo.InMemoryAimiStorage
@@ -699,6 +701,27 @@ class ShellDecisionTraceTest {
         assertEquals(0.225, rT.units ?: -1.0, 1e-6)
         assertEquals(rT.units, rT.insulinReq)
         assertEquals(FINALIZE_CAP_TRACE, trace)
+    }
+
+    @Test
+    fun postHypoAutomaticBlockClearsExistingSmbAndPreservesBasal() {
+        armFinalizeCapScene()
+        setField(tick, "lastPostHypoDeliveryAuthority", PostHypoDeliveryAuthority.Decision(
+            active = true,
+            forceMealInterpretationSuppressed = true,
+            suppressMealDelivery = true,
+            maxSmbU = 0.0,
+            reasonTag = "test",
+            patientModeSeen = PatientMode.POST_HYPO_RECOVERY,
+        ))
+        val result = RT(runningDynamicIsf = false, units = 0.4, insulinReq = 0.4, rate = 0.8, duration = 30)
+
+        invokeFinalize(result, proposedUnits = 0.4)
+
+        assertEquals(0.0, result.units)
+        assertEquals(0.0, result.insulinReq)
+        assertEquals(0.8, result.rate)
+        assertEquals(30, result.duration)
     }
 
     /**

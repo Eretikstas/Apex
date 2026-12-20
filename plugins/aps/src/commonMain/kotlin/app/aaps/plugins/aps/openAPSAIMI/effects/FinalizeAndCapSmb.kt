@@ -280,6 +280,11 @@ internal fun decideFinalizeAndCapSmb(
     if (postHypo.active && postHypo.suppressMealDelivery && !isExplicitUserAction) {
         consoleLog.add(PostHypoDeliveryAuthority.formatLogLine(postHypo))
         consoleLog.add("${PostHypoDeliveryAuthority.LOG_PREFIX}: smb_blocked source=$decisionSource")
+        // A prior stage may already have populated these command slots. The caller returns when
+        // this guard declines, and DetermineBasalResult.with() exports `units` as the SMB request.
+        // Clear only the bolus slots so the independently computed basal command is preserved.
+        rT.units = 0.0
+        rT.insulinReq = 0.0
         return null
     }
 
