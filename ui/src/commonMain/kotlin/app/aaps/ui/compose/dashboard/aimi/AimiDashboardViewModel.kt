@@ -275,7 +275,20 @@ class AimiDashboardViewModel(
             UiStrings.dashboard_glass_delta,
             deltaMgdl?.let { profileUtil.fromMgdlToSignedStringInUnits(it) } ?: rh.gs(CoreUiStrings.value_unavailable_short),
         )
-        val localIob = iobCobCalculator.profileDisplayedIob()
+        // Keep the AIMI dashboard in lockstep with the value written to openaps.iob by the
+        // current APS run.  profileDisplayedIob() is the unscaled overview ledger (bolus plus
+        // temp-basal IOB); the APS result may use the autosens-adjusted basal ledger.  Showing the
+        // former here while Nightscout shows request.iob made the master and Nightscout disagree
+        // by several tenths of a unit during autosens/zero-temp periods.
+        val apsTimestamp = if (config.AAPSCLIENT) {
+            processedDeviceStatusData.openApsTimestamp
+        } else {
+            loop.lastRun?.lastAPSRun ?: 0L
+        }
+        val apsIobIsCurrent = apsTimestamp > 0L && now - apsTimestamp in
+            -ApsResultSource.CLIENT_FUTURE_SLACK_MS..ApsResultSource.CLIENT_MAX_AGE_MS
+        val localIob = request?.iob?.takeIf { it.isFinite() && apsIobIsCurrent }
+            ?: iobCobCalculator.profileDisplayedIob()
         val totalIob = ApsResultSource.displayedIob(config, processedDeviceStatusData, now, localIob)
         val iobText = if (totalIob >= 0) rh.gs(InterfacesStrings.format_insulin_units, totalIob)
         else rh.gs(CoreUiStrings.format_insulin_units_signed, totalIob)

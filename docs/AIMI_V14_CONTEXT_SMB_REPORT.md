@@ -24,6 +24,10 @@ The V3 proposal is born in `rT.units`, while the authoritative one-shot path rea
 
 The Android shell traces were regenerated for the v14 diagnostics: raw/effective throttle fields, onset source, activity-cap wording, sport guard flags, terminal SMB values, and the parity fixture now describe the current implementation.
 
+## IOB display consistency
+
+The live Nightscout record exposed the cause of the reported mismatch: `openaps.iob.iob` was about `0.954 U`, while the AIMI dashboard calculated `profileDisplayedIob()` (the unscaled overview ledger) at about `0.58 U`. During autosens and zero-temp periods those are intentionally different ledgers, but presenting them as the same “IOB” is misleading. The AIMI dashboard now prefers the current APS result's `request.iob`, which is the same value serialized into `openaps.iob`; it falls back to the profile ledger only when no finite APS value is available. This changes presentation only, not dosing or the underlying safety calculation.
+
 ## Verification
 
 The following checks passed on `aimi-v14`:
