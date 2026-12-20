@@ -5454,6 +5454,7 @@ class ShellDecisionTraceTest {
             READ key=BooleanKey.AimiAuditorEnabled value=false
             READ key=DoubleKey.OApsAIMIMaxSMB value=0.40
             READ key=DoubleKey.OApsAIMIHighBGMaxSMB value=0.40
+            WRITE key=AimiLongKey.InsulinObserverEpisodeBolusAt value=1699989200000
             READ key=BooleanKey.AimiPhysioAssistantEnable value=false
             READ key=DoubleKey.OApsAIMIPkpdStateDiaH value=0.00
             READ key=DoubleKey.OApsAIMIweight value=0.00
@@ -5748,14 +5749,14 @@ class ShellDecisionTraceTest {
             GATE_MAXSMB cap=0.40 proposed=0.30
             GATE_ABSORPTION activity=0.000 threshold=0.188 factor=1.00
             GATE_PRED_MISSING fallback=OFF
-            SMB_CAP: Proposed=0.3 Allowed=0.18 Reason=phrase🧹 Drift Terminator: Plateau detected (Δ0.0 Avg0.0 Dev999) -> ENGAGED
+            SMB_CAP: Proposed=0.3 Allowed=0.27 Reason=phrase🧹 Drift Terminator: Plateau detected (Δ0.0 Avg0.0 Dev999) -> ENGAGED
             → Drift Terminator (Trigger +15.0): Micro-Tap 0.3U
 
               -> Limits: MaxSMB=0.4 MaxIOB=10.0 IOB=1.0
-            DECISION_FINAL[DRIFT_TERMINATOR]: smb=0.00U tbr=0.00U/h dur=0m bg=180 Δ=0.0 reason=phrasephrase🧹 Drift Terminator: Plateau detected (Δ0.0 Avg0.0 Dev999) -> ENGAGED | → Drift Terminator (Trigger +15.0): Micro-Tap 0.3U | phrase | 
+            DECISION_FINAL[DRIFT_TERMINATOR]: smb=0.27U tbr=0.00U/h dur=0m bg=180 Δ=0.0 reason=phrasephrase🧹 Drift Terminator: Plateau detected (Δ0.0 Avg0.0 Dev999) -> ENGAGED | → Drift Terminator (Trigger +15.0): Micro-Tap 0.3U | phrase |
             📦 CACHE TDD24H=MISSING reason=tdd24h_not_ready
-            🧭 BASAL_GOV[FINAL]: action=KEEP conf=0.00 n=0 hypo=0.00 hypoG=0.00 hypoAdj=0.00 ant=0.00 wMean=1.00 high=0.00 mae=0.0 latch=false floorB=- floorA=- wBolus=0.18U wCob=0g reason=trace
-            TICK ts=<clock> bg=180 d=0.0 iob=1.00 act=0.000 th=0.188 cob=0.0 mode=None autodriveState=ENGAGED pred=Y(sz=49 ev=180) safety=SafetyPass ref=NO maxIOB=10.00 maxSMB=0.40 smb=0.30->0.18->0.18 tbr=0.00 src=DriftTerminator
+            🧭 BASAL_GOV[FINAL]: action=KEEP conf=0.00 n=0 hypo=0.00 hypoG=0.00 hypoAdj=0.00 ant=0.00 wMean=1.00 high=0.00 mae=0.0 latch=false floorB=- floorA=- wBolus=0.27U wCob=0g reason=trace
+            TICK ts=<clock> bg=180 d=0.0 iob=1.00 act=0.000 th=0.188 cob=0.0 mode=None autodriveState=ENGAGED pred=Y(sz=49 ev=180) safety=SafetyPass ref=NO maxIOB=10.00 maxSMB=0.40 smb=0.30->0.27->0.27 tbr=0.00 src=DriftTerminator
             --
 
             🔮 SCENARIO: floor=180 best=173 Δ=-6
@@ -5782,6 +5783,7 @@ class ShellDecisionTraceTest {
             READ key=BooleanKey.AimiAuditorEnabled value=false
             READ key=DoubleKey.OApsAIMIMaxSMB value=0.40
             READ key=DoubleKey.OApsAIMIHighBGMaxSMB value=0.40
+            WRITE key=AimiLongKey.InsulinObserverEpisodeBolusAt value=1699989200000
             READ key=BooleanKey.AimiPhysioAssistantEnable value=false
             READ key=DoubleKey.OApsAIMIPkpdStateDiaH value=0.00
             READ key=DoubleKey.OApsAIMIweight value=0.00
@@ -7815,6 +7817,7 @@ LOG 📦 CACHE TDD24H=MISSING reason=tdd24h_not_ready
 READ key=BooleanKey.OApsAIMIRiseCeilingGuard value=false
 READ key=BooleanKey.OApsAIMIIobSurveillanceGuard value=false
 READ key=DoubleKey.OApsAIMIHighBg value=0.00
+LOG PKPD_THROTTLE smbFactor=0.60 rawSmbFactor=0.60 floor=none floorApplied=false intervalAdd=3 preferTbr=true reason=Onset unconfirmed, rising BG → TBR priority [NO_PRIORITY_FLOOR]
 LOG ⛔ RED_CARPET_DENIED: vital hypo safety zeroed SMB this tick — no restore (Proposed=0.80 Gated=0.00)
 LOG MEAL_DEBUG Need=0.00 MaxSMB=1.00 MaxSMBHB=0.50 Cap=1.00 MaxIOB=10.00 IOB=1.00 Space=9.00
 LOG GATE_REFRACTORY sinceLastBolus=999.0m window=7.5
@@ -7987,7 +7990,7 @@ READ key=DoubleKey.OApsAIMIweight value=70.00
 LOG 🧠 ATTN_MASK: auto=0.17 inflam=0.00 hormonal=0.00
 LOG 🧠 LATENT: meal=0.90 endo=0.00 siCirc=1.00 resist=0.12 sleep=0.00 sensor=0.11
 READ key=DoubleKey.OApsAIMIActivityBasalCapFactor value=1.30
-LOG 🏃 ACTIVITY_BASAL_CAP[AUTODRIVE_V3_DIRECT]: 2.40→1.30 U/h (cap 1.30 from factor) 1.30× profile 1.00
+LOG 🏃 ACTIVITY_BASAL_CAP[AUTODRIVE_V3_DIRECT]: 2.40→1.30 U/h (cap 1.30 from factor 1.30× profile 1.00)
 EFFECT SetTbr rate=1.30 dur=30 override=true forceExact=false adaptive=1.00
 READ key=BooleanKey.OApsAIMIautodriveAggressiveSmbFloor value=false
 READ key=DoubleKey.OApsAIMIautodrivesmallPrebolus value=0.50
