@@ -1,5 +1,7 @@
 package app.aaps.plugins.aps.openAPSAIMI.pkpd
 
+import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.plugins.aps.openAPSAIMI.keys.AimiLongKey
 import app.aaps.plugins.aps.openAPSAIMI.aimiFmt2
 import kotlin.math.abs
 
@@ -12,10 +14,25 @@ import kotlin.math.abs
  * - Time-to-peak et time-to-end
  * - Residual effect (aire restante)
  */
-class RealTimeInsulinObserver {
+class RealTimeInsulinObserver(private val preferences: Preferences? = null) {
+
+    companion object {
+        /**
+         * IOB needed to start an onset estimate, in hours of profile basal.
+         * At 1 U/h this gives the old 0.5 U threshold. It scales with the profile,
+         * not body weight. This scale is a model choice, not proof of absorption.
+         */
+        internal const val ONSET_IOB_BASAL_HOURS = 0.5
+
+        /** Keep the old 1:5 gap between the reset and start thresholds. */
+        internal const val RESET_IOB_BASAL_HOURS = 0.1
+    }
+
     
     // État interne
-    private var lastOnsetConfirmedAt: Long = 0L
+    private var lastOnsetConfirmedAt: Long = preferences?.get(AimiLongKey.InsulinObserverOnsetAt) ?: 0L
+    private var episodeBolusAtMs = preferences?.get(AimiLongKey.InsulinObserverEpisodeBolusAt) ?: 0L
+    private var onsetSource = if (lastOnsetConfirmedAt > 0L) "restored" else "none"
     private val bgSlopeHistory = ArrayDeque<Double>(4)
     private val correlationHistory = ArrayDeque<Double>(3)
     
@@ -23,7 +40,9 @@ class RealTimeInsulinObserver {
      * Reset l'observateur (ex: après un long gap sans insuline)
      */
     fun reset() {
-        lastOnsetConfirmedAt = 0L
+        saveOnset(0L)
+        saveEpisodeBolus(0L)
+        onsetSource = "none"
         bgSlopeHistory.clear()
         correlationHistory.clear()
     }
@@ -33,6 +52,9 @@ class RealTimeInsulinObserver {
      *
      * @param minutesToPeak minutes remaining until insulin activity peak (not absolute peak time).
      *   Prefer [InsulinActionProfiler] `peakMinutes` / state `timeToPeakMin`. Negative → past peak.
+     * @param profileBasalUPerHour scheduled profile basal before tick adjustments, in U/h.
+     * @param lastBolusAtMs time of the latest recorded bolus or SMB. Zero means unknown.
+     * @param insulinPeakMinutes absolute peak delay from the insulin profile, not time left to peak.
      */
     fun update(
         currentBg: Double,
@@ -43,15 +65,35 @@ class RealTimeInsulinObserver {
         minutesToPeak: Int,
         diaHours: Double,
         carbsActiveG: Double,
-        now: Long
+        now: Long,
+        profileBasalUPerHour: Double,
+        lastBolusAtMs: Long = 0L,
+        insulinPeakMinutes: Double = 0.0,
     ): InsulinActionState {
         
-        // Si IOB négligeable, reset et retourner état par défaut
-        if (iobTotal < 0.1) {
+        // Invalid inputs cannot confirm onset or keep a saved confirmation alive.
+        if (now <= 0L || !profileBasalUPerHour.isFinite() || profileBasalUPerHour <= 0.0 ||
+            !iobTotal.isFinite() || !bgDelta.isFinite() || !currentBg.isFinite() ||
+            !iobActivityNow.isFinite() || iobActivityNow < 0.0 ||
+            !diaHours.isFinite() || diaHours <= 0.0 ||
+            iobTotal <= profileBasalUPerHour * RESET_IOB_BASAL_HOURS
+        ) {
             reset()
             return InsulinActionState.default()
         }
         
+        // A saved mark cannot outlive DIA or survive a clock moving behind it.
+        if (lastOnsetConfirmedAt < 0L || lastOnsetConfirmedAt > now ||
+            (lastOnsetConfirmedAt > 0L && now - lastOnsetConfirmedAt >= diaHours * 3_600_000.0)
+        ) reset()
+        if (episodeBolusAtMs < 0L || episodeBolusAtMs > now ||
+            (episodeBolusAtMs > 0L && now - episodeBolusAtMs >= diaHours * 3_600_000.0)
+        ) reset()
+        // Keep the first known dose while this episode has IOB. New SMBs must not restart its timer.
+        if (episodeBolusAtMs == 0L && lastBolusAtMs > 0L && lastBolusAtMs <= now &&
+            now - lastBolusAtMs < diaHours * 3_600_000.0
+        ) saveEpisodeBolus(lastBolusAtMs)
+
         // 1. Calcul BG slope lissé (EMA)
         val bgSlope = computeSmoothedSlope(bgDelta)
         
@@ -64,7 +106,9 @@ class RealTimeInsulinObserver {
         val correlation = computeCorrelation(bgSlope, expectedDrive) * carbNeutralizer
         
         // 4. Détection onset
-        val onsetConfirmed = detectOnset(correlation, iobTotal, now)
+        val onsetConfirmed = detectOnset(
+            correlation, iobTotal, profileBasalUPerHour, now, lastBolusAtMs, insulinPeakMinutes, diaHours, iobActivityNow
+        )
         val onsetConfidence = correlation.coerceIn(0.0, 1.0)
         val timeSinceOnset = if (onsetConfirmed && lastOnsetConfirmedAt > 0L) {
             (now - lastOnsetConfirmedAt) / 60000.0
@@ -122,24 +166,48 @@ class RealTimeInsulinObserver {
         return (alignment * magnitude).coerceIn(-1.0, 1.0)
     }
     
-    private fun detectOnset(correlation: Double, iobTotal: Double, now: Long): Boolean {
+    private fun saveOnset(timestampMs: Long) {
+        if (lastOnsetConfirmedAt == timestampMs) return
+        lastOnsetConfirmedAt = timestampMs
+        preferences?.put(AimiLongKey.InsulinObserverOnsetAt, timestampMs)
+    }
+
+    private fun saveEpisodeBolus(timestampMs: Long) {
+        if (episodeBolusAtMs == timestampMs) return
+        episodeBolusAtMs = timestampMs
+        preferences?.put(AimiLongKey.InsulinObserverEpisodeBolusAt, timestampMs)
+    }
+
+    private fun detectOnset(
+        correlation: Double,
+        iobTotal: Double,
+        profileBasalUPerHour: Double,
+        now: Long,
+        lastBolusAtMs: Long,
+        insulinPeakMinutes: Double,
+        diaHours: Double,
+        activityNow: Double,
+    ): Boolean {
         correlationHistory.addLast(correlation)
         if (correlationHistory.size > 3) correlationHistory.removeFirst()
-        
-        // Onset confirmé si:
-        // 1. IOB > 0.5U (assez d'insuline pour effet mesurable)
-        // 2. Corrélation stable > 0.5 pendant 3 ticks (~15 min)
+
         val stableCorrelation = correlationHistory.size >= 3 && correlationHistory.all { it > 0.5 }
-        val sufficientIob = iobTotal > 0.5
-        
-        if (stableCorrelation && sufficientIob && lastOnsetConfirmedAt == 0L) {
-            lastOnsetConfirmedAt = now
-            return true
+        val sufficientIob = iobTotal > profileBasalUPerHour * ONSET_IOB_BASAL_HOURS
+        val doseAgeMinutes = (now - episodeBolusAtMs) / 60_000.0
+        // This is a timing estimate, not observed absorption. Missing history cannot enable it.
+        val pastDosePeak = episodeBolusAtMs > 0L && episodeBolusAtMs <= now && lastBolusAtMs <= now &&
+            insulinPeakMinutes.isFinite() && insulinPeakMinutes > 0.0 &&
+            insulinPeakMinutes < diaHours * 60.0 &&
+            doseAgeMinutes > insulinPeakMinutes && doseAgeMinutes < diaHours * 60.0 &&
+            activityNow > 0.0
+
+        if (sufficientIob && lastOnsetConfirmedAt == 0L && (stableCorrelation || pastDosePeak)) {
+            onsetSource = if (stableCorrelation) "slope_alignment" else "elapsed_peak"
+            saveOnset(now)
         }
-        
         return lastOnsetConfirmedAt > 0L
     }
-    
+
     private fun detectActivityStage(
         activityNow: Double, 
         timeToPeak: Int, 
@@ -177,6 +245,6 @@ class RealTimeInsulinObserver {
     
     private fun buildReason(onset: Boolean, stage: ActivityStage, corr: Double, residual: Double): String {
         val onsetStr = if (onset) "✓" else "✗"
-        return "onset=$onsetStr stage=$stage corr=${aimiFmt2(corr)} resid=${aimiFmt2(residual)}"
+        return "onset=$onsetStr source=$onsetSource stage=$stage corr=${aimiFmt2(corr)} resid=${aimiFmt2(residual)}"
     }
 }

@@ -27,7 +27,6 @@ import app.aaps.plugins.aps.openAPSAIMI.physio.thyroid.ThyroidEffects
 import app.aaps.plugins.aps.openAPSAIMI.physio.thyroid.ThyroidStatus
 import app.aaps.plugins.aps.openAPSAIMI.pkpd.InsulinActionState
 import app.aaps.plugins.aps.openAPSAIMI.pkpd.PkPdRuntime
-import app.aaps.plugins.aps.openAPSAIMI.pkpd.SmbTbrThrottleLogic
 import app.aaps.plugins.aps.openAPSAIMI.prediction.minPredictedAcrossCurves
 import app.aaps.plugins.aps.openAPSAIMI.quality.IobSurveillanceExport
 import app.aaps.plugins.aps.openAPSAIMI.quality.SmbBindingTrace
@@ -390,10 +389,9 @@ internal fun decideFinalizeAndCapSmb(
             carbsActiveG = cob.toDouble(),
             now = clock.nowMs(),
         )
-        val computed = SmbTbrThrottleLogic.computeThrottle(
+        val computed = throttleFromGlucoseTrend(
             actionState = actionState,
             bgDelta = delta.toDouble(),
-            bgRising = bg > targetBg,
             targetBg = targetBg.toDouble(),
             currentBg = bg,
         )

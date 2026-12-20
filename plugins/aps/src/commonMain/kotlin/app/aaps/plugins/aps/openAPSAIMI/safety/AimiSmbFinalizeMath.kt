@@ -283,11 +283,11 @@ internal object AimiSmbFinalizeMath {
         var pkpdPreferTbrBoost = 1.0
         var pkpdThrottleIntervalAdd = 0
         if (!input.isExplicitUserAction) {
-            val effectiveSmbFactor = if (smbDeliveryPriorityContext) {
-                input.throttle.smbFactor.coerceAtLeast(if (hyperTrajectoryPriorityContext) 0.88 else 0.80)
-            } else {
-                input.throttle.smbFactor
-            }
+            val smbFactorFloor = if (smbDeliveryPriorityContext) {
+                if (hyperTrajectoryPriorityContext) 0.88 else 0.80
+            } else null
+            val effectiveSmbFactor = smbFactorFloor?.let { input.throttle.smbFactor.coerceAtLeast(it) }
+                ?: input.throttle.smbFactor
             val effectiveIntervalAdd = if (smbDeliveryPriorityContext) {
                 min(input.throttle.intervalAddMin, 1)
             } else {
@@ -298,13 +298,14 @@ internal object AimiSmbFinalizeMath {
             val originalGated = gatedUnits
             gatedUnits = (gatedUnits * effectiveSmbFactor.toFloat()).coerceAtLeast(0f)
             if (effectiveSmbFactor < 1.0 || input.throttle.preferTbr) {
-                logs += "PKPD_THROTTLE smbFactor=${aimiFmt2(effectiveSmbFactor)} intervalAdd=$effectiveIntervalAdd " +
-                    "preferTbr=${input.throttle.preferTbr} reason=${input.throttle.reason}" +
-                    when {
-                        hyperTrajectoryPriorityContext -> " [HTR_PRIORITY_RELAX]"
-                        mealPriorityContext -> " [MEAL_PRIORITY_RELAX]"
-                        else -> ""
-                    }
+                val floorText = smbFactorFloor?.let { aimiFmt2(it) } ?: "none"
+                val floorApplied = smbFactorFloor != null && input.throttle.smbFactor < smbFactorFloor
+                val priorityTag = when {
+                    hyperTrajectoryPriorityContext -> "[HTR_PRIORITY_RELAX]"
+                    mealPriorityContext -> "[MEAL_PRIORITY_RELAX]"
+                    else -> "[NO_PRIORITY_FLOOR]"
+                }
+                logs += "PKPD_THROTTLE smbFactor=${aimiFmt2(effectiveSmbFactor)} rawSmbFactor=${aimiFmt2(input.throttle.smbFactor)} floor=$floorText floorApplied=$floorApplied intervalAdd=$effectiveIntervalAdd preferTbr=${input.throttle.preferTbr} reason=${input.throttle.reason} $priorityTag"
                 if (originalGated > 0f && gatedUnits < originalGated * 0.6f) {
                     logs += "  ⚠️ SMB reduced ${input.format2f(originalGated)} → ${aimiFmt2(gatedUnits)}U (PKPD throttle)"
                 }

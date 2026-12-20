@@ -19,6 +19,7 @@ class RealTimeInsulinObserverTest {
             diaHours = 6.0,
             carbsActiveG = 0.0,
             now = 1_000_000L,
+            profileBasalUPerHour = 0.25,
         )
         assertEquals(ActivityStage.RISING, state.activityStage)
     }
@@ -35,6 +36,7 @@ class RealTimeInsulinObserverTest {
             diaHours = 6.0,
             carbsActiveG = 0.0,
             now = 1_000_000L,
+            profileBasalUPerHour = 0.25,
         )
         assertEquals(ActivityStage.PEAK, state.activityStage)
     }
@@ -52,6 +54,7 @@ class RealTimeInsulinObserverTest {
             diaHours = 6.0,
             carbsActiveG = 0.0,
             now = 1_000_000L,
+            profileBasalUPerHour = 0.25,
         )
         assertEquals(ActivityStage.FALLING, state.activityStage)
     }

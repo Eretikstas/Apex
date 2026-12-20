@@ -1,30 +1,39 @@
 package app.aaps.plugins.aps.openAPSAIMI.context
 
-import app.aaps.core.keys.interfaces.StringPreferenceKey
-import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.keys.interfaces.BooleanPreferenceKey
+import app.aaps.core.data.model.TE
 import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.interfaces.BooleanPreferenceKey
+import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.StringPreferenceKey
 import app.aaps.plugins.aps.openAPSAIMI.context.ContextIntent.Activity
 import app.aaps.plugins.aps.openAPSAIMI.context.ContextIntent.Intensity
 import app.aaps.plugins.aps.openAPSAIMI.keys.AimiStringKey
 import app.aaps.plugins.aps.openAPSAIMI.ports.AimiContextLlm
-import app.aaps.core.interfaces.logging.AAPSLogger
-import app.aaps.core.interfaces.logging.LTag
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
-import kotlinx.coroutines.runBlocking
-import org.mockito.kotlin.any
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.whenever
+import app.aaps.plugins.aps.openAPSAIMI.report.ReportBodyMath
+import app.aaps.plugins.aps.openAPSAIMI.report.ReportContextInterval
+import app.aaps.plugins.aps.openAPSAIMI.report.ReportContextKind
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito.timeout
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 /**
  * Proves the two compound operations in `ContextManager` are now one step.
@@ -129,6 +138,77 @@ class ContextManagerAtomicityTest {
         override fun info(className: String, methodName: String, lineNumber: Int, tag: LTag, message: String) {}
         override fun warn(className: String, methodName: String, lineNumber: Int, tag: LTag, message: String) {}
         override fun error(className: String, methodName: String, lineNumber: Int, tag: LTag, message: String) {}
+    }
+
+    @Test
+    fun activityPresetWritesANoteForTheDailyReport() = runBlocking {
+        val (manager, event) = recordedPreset(PresetType.CARDIO)
+        val intent = manager.getAllIntents().values.single()
+        assertTrue(intent is Activity)
+        assertEquals(
+            listOf(ReportContextInterval(ReportContextKind.ACTIVITY, intent.startTimeMs, intent.endTimeMs)),
+            ReportBodyMath.contextsFrom(listOf(event, event), intent.startTimeMs, intent.endTimeMs)
+        )
+    }
+
+    @Test
+    fun everyPresetWritesItsOwnNote() = runBlocking {
+        for (preset in ContextPreset.ALL_PRESETS) recordedPreset(preset.type)
+    }
+
+    @Test
+    fun notePresetStillWritesANote() = runBlocking {
+        val (manager, _) = recordedPreset(PresetType.NOTE_SLEEP)
+        assertTrue(manager.getAllIntents().values.single() is ContextIntent.Note)
+    }
+
+    @Test
+    fun localPresetNoteCannotReturnEvenAfterRestart() = runBlocking {
+        val (manager, event) = recordedPreset(PresetType.CARDIO)
+        val before = manager.getAllIntents()
+        assertFalse(applyAimiContextNote(event.note!!, SilentLogger, manager::injectContextFromNS))
+        assertEquals(before, manager.getAllIntents())
+
+        // An empty manager has no matching id. The missing PIN alone must reject the note.
+        for (configuredPin in listOf(pin, "")) {
+            val fresh = newManager(FakePrefs(configuredPin))
+            assertFalse(applyAimiContextNote(event.note!!, SilentLogger, fresh::injectContextFromNS))
+            assertTrue(fresh.getAllIntents().isEmpty())
+        }
+    }
+
+    @Test
+    fun knownPresetIdIsRejectedEvenWithTheRightPin() = runBlocking {
+        val (manager, event) = recordedPreset(PresetType.CARDIO)
+        val before = manager.getAllIntents()
+        val parsed = AimiContextNote.parse(event.note!!)!!
+        val withPin = "AIMI_CONTEXT:${parsed.intentId}:PIN:$pin:${parsed.intentJson}"
+        assertFalse(applyAimiContextNote(withPin, SilentLogger, manager::injectContextFromNS))
+        assertEquals(before, manager.getAllIntents())
+    }
+
+    private suspend fun recordedPreset(type: PresetType): Pair<ContextManager, TE> {
+        val persistence: PersistenceLayer = mock()
+        whenever(persistence.insertOrUpdateTherapyEvent(any())).thenReturn(PersistenceLayer.TransactionResult())
+        val clock: DateUtil = mock()
+        whenever(clock.now()).thenAnswer { System.currentTimeMillis() }
+        val store = FakePrefs(pin)
+        val manager = ContextManager(mock(), ContextParser(SilentLogger), store.preferences, SilentLogger, persistence, clock)
+        val preset = ContextPreset.ALL_PRESETS.single { it.type == type }
+        val id = manager.addPreset(preset)
+        val event = argumentCaptor<TE>()
+        verify(persistence, timeout(5000)).insertOrUpdateTherapyEvent(event.capture())
+        val recorded = event.firstValue
+        val parsed = AimiContextNote.parse(recorded.note!!)!!
+        val intent = manager.getIntent(id)!!
+        assertEquals(id, parsed.intentId)
+        assertNull(parsed.pin)
+        assertEquals(TE.Type.NOTE, recorded.type)
+        assertEquals(intent.startTimeMs, recorded.timestamp)
+        assertEquals(intent.durationMs, recorded.duration)
+        assertEquals(intent, ContextIntentDeserializer.deserialize(parsed.intentJson, SilentLogger))
+        assertEquals(manager.getAllIntents(), newManager(store).getAllIntents())
+        return manager to recorded
     }
 
     private fun newManager(store: FakePrefs, parser: ContextParser = mock()): ContextManager {

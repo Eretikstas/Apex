@@ -77,6 +77,19 @@ class ControlBarrierShield @Inject constructor(
          * nothing in the arithmetic; it only makes the hole visible from the export.
          */
         val anchorIsDynamicIsf: Boolean,
+        val budget: BudgetDiagnostics? = null,
+    )
+
+    /** Dose terms for one five-minute step. These values never set a dose. */
+    data class BudgetDiagnostics(
+        val requestedSmbU: Double,
+        val requestedTbrU5m: Double,
+        val barrierTbrU5m: Double,
+        val remainingSmbBudgetU: Double?,
+        val barrierSmbU: Double,
+        val maxIobRoomU: Double,
+        val finalTbrU5m: Double,
+        val finalSmbU: Double,
     )
 
     /** Set on every [enforce] call. */
@@ -308,6 +321,11 @@ class ControlBarrierShield @Inject constructor(
             Pair(cbfTbr, cbfSmb)
         }
 
+        // Keep the barrier allocation separate from the later maxIOB cap.
+        val barrierTbrU5m = finalTbr / 12.0
+        val barrierSmbU = finalSmb
+        val remainingSmbBudgetU = diagnosticSafeU?.let { it - barrierTbrU5m }
+
         // --- 5. MaxIOB Enforcement (Phase 4 / Strict User Limit) ---
         val currentIob = state.iob
         
@@ -333,6 +351,25 @@ class ControlBarrierShield @Inject constructor(
                 "🛡️ [CBF SHIELD] MAX_IOB Violation. IOB=${currentIob.format(2)} Max=${state.maxIOB.format(2)} | Truncating Total=${currentProposedTotalU.format(2)} -> ${maxAllowedDose.format(2)}"
             )
         }
+
+        val budget = BudgetDiagnostics(
+            requestedSmbU = rawCommand.scheduledMicroBolus,
+            requestedTbrU5m = rawCommand.temporaryBasalRate / 12.0,
+            barrierTbrU5m = barrierTbrU5m,
+            remainingSmbBudgetU = remainingSmbBudgetU,
+            barrierSmbU = barrierSmbU,
+            maxIobRoomU = maxAllowedDose,
+            finalTbrU5m = finalTbr / 12.0,
+            finalSmbU = finalSmb,
+        )
+        lastDiagnostics = lastDiagnostics?.copy(budget = budget)
+        val mode = if (siMetabolicOverride == null) "production" else "shadow"
+        val safeText = diagnosticSafeU?.format(4) ?: "not_limited"
+        val smbBudgetText = remainingSmbBudgetU?.format(4) ?: "not_limited"
+        aapsLogger.debug(
+            LTag.AIMI,
+            "CBF_BUDGET tick=$observationId mode=$mode requestedSmbU=${budget.requestedSmbU.format(4)} requestedTbrU5m=${budget.requestedTbrU5m.format(4)} requestedTotalU=${totalProposedDose.format(4)} safeU=$safeText barrierTbrU5m=${budget.barrierTbrU5m.format(4)} remainingSmbBudgetU=$smbBudgetText barrierSmbU=${budget.barrierSmbU.format(4)} maxIobRoomU=${budget.maxIobRoomU.format(4)} finalTbrU5m=${budget.finalTbrU5m.format(4)} finalSmbU=${budget.finalSmbU.format(4)}",
+        )
 
         return AutoDriveCommand(
             temporaryBasalRate = finalTbr,

@@ -61,6 +61,18 @@ class AimiRemoteContextNoteTest {
     }
 
     @Test
+    fun savedActivityEndsAtItsOriginalEndWithoutAnExtraPhase() {
+        val activity = assertIs<ContextIntent.Activity>(ContextIntentDeserializer.deserialize(json, NoOpAapsLogger))
+        val end = 1_700_003_600_000L
+        assertEquals(end, activity.endTimeMs)
+        assertFalse(activity.isActiveAt(activity.startTimeMs - 1))
+        assertTrue(activity.isActiveAt(activity.startTimeMs))
+        assertTrue(activity.isActiveAt(end))
+        assertFalse(activity.isActiveAt(end + 1))
+        assertFalse(activity.isActiveAt(end + 4 * 3_600_000L))
+    }
+
+    @Test
     fun pinWithSpacesStillMatches() {
         val injector = RecordingInjector(" 4242 ")
         assertTrue(apply("AIMI_CONTEXT:CTX_9:PIN: 4242 :$json", injector))

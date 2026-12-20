@@ -233,8 +233,8 @@ class ContextManager @Inject constructor(
 
         aapsLogger.debug(LTag.APS, "[ContextManager] Stored preset $id: $intent")
 
-        // A label is a journal entry: it also goes to Nightscout as a note. It never changes the dose.
-        if (intent is Note) syncContextToNS(id, intent)
+        // Record every preset for the daily report and Nightscout audit.
+        syncContextToNS(id, intent)
 
         // Cleanup expired and SAVE
         cleanupExpired(aimiWallClockMs())

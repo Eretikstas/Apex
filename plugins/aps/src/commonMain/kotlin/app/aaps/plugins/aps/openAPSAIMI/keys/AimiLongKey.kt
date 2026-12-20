@@ -8,6 +8,10 @@ enum class AimiLongKey(
     override val exportable: Boolean = true
 ) : LongNonPreferenceKey {
 
+    /** Runtime observation. Do not copy it to another phone through a settings export. */
+    InsulinObserverOnsetAt("oa_aimi_insulin_observer_onset_at_ms", 0L, exportable = false),
+    /** First recorded dose in the observer's current IOB episode. */
+    InsulinObserverEpisodeBolusAt("oa_aimi_insulin_observer_episode_bolus_at_ms", 0L, exportable = false),
     LastPrebolusTime("oa_aimi_last_prebolus_time_ms", 0L),
     LastLegacyPrebolusTime("oa_aimi_last_legacy_prebolus_time_ms", 0L),
     PendingLegacyPrebolusUnitMilli("oa_aimi_pending_legacy_prebolus_unit_milli", 0L),

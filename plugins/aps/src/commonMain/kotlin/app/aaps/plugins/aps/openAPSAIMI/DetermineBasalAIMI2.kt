@@ -600,6 +600,7 @@ import app.aaps.plugins.aps.openAPSAIMI.advisor.tuning.TuningContextEngine
 import app.aaps.plugins.aps.openAPSAIMI.pkpd.AdvancedPredictionEngine
 import app.aaps.plugins.aps.openAPSAIMI.pkpd.AdvancedPredictionCurves
 import app.aaps.plugins.aps.openAPSAIMI.pkpd.InsulinActionProfiler
+import app.aaps.plugins.aps.openAPSAIMI.pkpd.RealTimeInsulinObserver
 import app.aaps.plugins.aps.openAPSAIMI.pkpd.InsulinActionState
 import app.aaps.plugins.aps.openAPSAIMI.trajectory.PhaseSpaceState
 import app.aaps.plugins.aps.openAPSAIMI.pkpd.PkpdAbsorptionGuard
@@ -1744,7 +1745,10 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             minutesToPeak = minutesToPeak,
             diaHours = observerDiaHours,
             carbsActiveG = work.cob.toDouble(),
-            now = dateUtil.now()
+            now = dateUtil.now(),
+            profileBasalUPerHour = ctx.basalAtTickStart ?: ctx.profile.current_basal,
+            lastBolusAtMs = ctx.iobDataArray.firstOrNull()?.lastBolusTime ?: 0L,
+            insulinPeakMinutes = ctx.profile.peakTime,
         )
         work.consoleLog.add("PKPD_OBS ${insulinActionState.reason}")
         work.tickInsulinActionState = insulinActionState
@@ -9752,7 +9756,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         }
     private val nightGrowthResistanceMode = NightGrowthResistanceMode()
     private val MAX_ZERO_BASAL_DURATION = 60  // Durée maximale autorisée en minutes à 0 basal
-    private val insulinObserver = app.aaps.plugins.aps.openAPSAIMI.pkpd.RealTimeInsulinObserver()  // 🚀 Real-Time Insulin Observer
+    private val insulinObserver = RealTimeInsulinObserver(preferences)  // 🚀 Real-Time Insulin Observer
 
     private fun sanitizeForJson(input: String): String =
         AimiTickPolicyMath.sanitizeForJson(input)
@@ -11667,6 +11671,8 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                     diaHours = diaHours,
                     carbsActiveG = carbsActiveG,
                     now = now,
+                    profileBasalUPerHour = lastProfile?.current_basal ?: 0.0,
+                    // No dose history in this fallback. Only slope evidence can confirm onset here.
                 )
             },
             tdd = AimiFinalizeTdd { fallback -> resolveTdd24hForLoop(fallback) },

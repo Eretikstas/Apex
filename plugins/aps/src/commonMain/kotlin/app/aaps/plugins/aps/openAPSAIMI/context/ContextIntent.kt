@@ -73,8 +73,7 @@ sealed class ContextIntent : ContextIntentStrategy {
         override val durationMs: Long,
         override val intensity: Intensity,
         override val confidence: Float = 1.0f,
-        val activityType: ActivityType = ActivityType.CARDIO,
-        val expectedDurationPostEffect: Duration = 4.hours  // Effet résiduel
+        val activityType: ActivityType = ActivityType.CARDIO
     ) : ContextIntent() {
         init {
             require(confidence in 0.0f..1.0f) { "Confidence must be between 0.0 and 1.0: $confidence" }

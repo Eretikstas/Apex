@@ -248,6 +248,8 @@ internal object AimiSettingsManifest {
         StringKey.OApsAIMIContextStorage.key,
         // Step S3b: when the declared pain flare started, so it ends by itself (EndometriosisFlareClock).
         AimiLongKey.EndometriosisFlareStartedAt.key,
+        AimiLongKey.InsulinObserverOnsetAt.key,
+        AimiLongKey.InsulinObserverEpisodeBolusAt.key,
     )
 
     /**

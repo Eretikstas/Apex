@@ -279,6 +279,8 @@ class AimiSettingsManifestTest {
                 AimiLongKey.PendingLegacyPrebolusExpiry.key,
                 StringKey.OApsAIMIContextStorage.key,
                 AimiLongKey.EndometriosisFlareStartedAt.key,
+                AimiLongKey.InsulinObserverOnsetAt.key,
+                AimiLongKey.InsulinObserverEpisodeBolusAt.key,
             ),
             AimiSettingsManifest.INTERNAL_STATE,
         )
