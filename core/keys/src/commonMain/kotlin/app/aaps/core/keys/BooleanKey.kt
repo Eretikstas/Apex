@@ -221,10 +221,11 @@ enum class BooleanKey(
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
 
-    // Off until the user turns it on. A client does not publish a device status, so the switch is hidden there.
+    // Publish the unscaled IOB ledger as `openaps.iob.displayed`; the APS IOB remains in `iob`.
+    // A client does not publish a device status, so the switch is hidden there.
     ApsPublishDisplayedIob(
         "aps_publish_displayed_iob",
-        false,
+        true,
         KeysStrings.pref_title_aps_publish_displayed_iob,
         KeysStrings.pref_summary_aps_publish_displayed_iob,
         showInNsClientMode = false,
