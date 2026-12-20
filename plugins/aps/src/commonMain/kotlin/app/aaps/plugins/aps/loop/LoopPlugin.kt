@@ -67,7 +67,9 @@ import app.aaps.core.objects.extensions.convertedToAbsolute
 import app.aaps.core.objects.extensions.convertedToPercent
 import app.aaps.core.objects.extensions.jsonObject
 import app.aaps.core.objects.extensions.plannedRemainingMinutes
-import app.aaps.core.objects.extensions.profileDisplayedIob
+import app.aaps.core.interfaces.aps.IobTotal
+import app.aaps.core.objects.extensions.combine
+import app.aaps.core.objects.extensions.round
 import app.aaps.core.objects.extensions.with
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcLoopClosed
@@ -1097,13 +1099,15 @@ class LoopPlugin(
                 }
                 val apsIob = lastRun.request?.iob
                 val displayedIob = if (apsIob != null && preferences.get(BooleanKey.ApsPublishDisplayedIob)) {
-                    activePlugin.activeIobCobCalculator.profileDisplayedIob().takeIf { it.isFinite() }
+                    activePlugin.activeIobCobCalculator.run {
+                        IobTotal.combine(calculateIobFromBolus().copy().round(), calculateIobFromTempBasalsIncludingConvertedExtended().copy().round())
+                    }.takeIf { it.iob.isFinite() }
                 } else {
                     null
                 }
-                iob = apsIob?.jsonObject(dateUtil)?.with {
+                iob = (displayedIob ?: apsIob)?.jsonObject(dateUtil)?.with {
                     put("time", dateUtil.toISOString(lastRun.lastAPSRun))
-                    displayedIob?.let { put(ProcessedDeviceStatusData.DISPLAYED_IOB_KEY, it) }
+                    displayedIob?.let { put(ProcessedDeviceStatusData.DISPLAYED_IOB_KEY, it.iob) }
                 }
                 // Snapshot the mutable field once: the APS loop (invoke()) can null/reassign
                 // lastRun.tbrSetByPump concurrently, so re-dereferencing it with !! below raced and

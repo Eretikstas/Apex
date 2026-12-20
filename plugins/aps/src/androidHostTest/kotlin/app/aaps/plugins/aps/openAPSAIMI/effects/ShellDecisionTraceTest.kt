@@ -5753,7 +5753,7 @@ class ShellDecisionTraceTest {
             → Drift Terminator (Trigger +15.0): Micro-Tap 0.3U
 
               -> Limits: MaxSMB=0.4 MaxIOB=10.0 IOB=1.0
-            DECISION_FINAL[DRIFT_TERMINATOR]: smb=0.27U tbr=0.00U/h dur=0m bg=180 Δ=0.0 reason=phrasephrase🧹 Drift Terminator: Plateau detected (Δ0.0 Avg0.0 Dev999) -> ENGAGED | → Drift Terminator (Trigger +15.0): Micro-Tap 0.3U | phrase |
+            DECISION_FINAL[DRIFT_TERMINATOR]: smb=0.27U tbr=0.00U/h dur=0m bg=180 Δ=0.0 reason=phrasephrase🧹 Drift Terminator: Plateau detected (Δ0.0 Avg0.0 Dev999) -> ENGAGED | → Drift Terminator (Trigger +15.0): Micro-Tap 0.3U | phrase |${' '}
             📦 CACHE TDD24H=MISSING reason=tdd24h_not_ready
             🧭 BASAL_GOV[FINAL]: action=KEEP conf=0.00 n=0 hypo=0.00 hypoG=0.00 hypoAdj=0.00 ant=0.00 wMean=1.00 high=0.00 mae=0.0 latch=false floorB=- floorA=- wBolus=0.27U wCob=0g reason=trace
             TICK ts=<clock> bg=180 d=0.0 iob=1.00 act=0.000 th=0.188 cob=0.0 mode=None autodriveState=ENGAGED pred=Y(sz=49 ev=180) safety=SafetyPass ref=NO maxIOB=10.00 maxSMB=0.40 smb=0.30->0.27->0.27 tbr=0.00 src=DriftTerminator
@@ -6865,7 +6865,7 @@ class ShellDecisionTraceTest {
 
             LOG   -> Limits: MaxSMB=0.4 MaxIOB=10.0 IOB=1.0
             READ key=BooleanKey.OApsAIMIIobSurveillanceGuard value=false
-            LOG DECISION_FINAL[DRIFT_TERMINATOR]: smb=0.18U tbr=0.00U/h dur=0m bg=180 Δ=0.0 reason= | 💡 TBR recommended (Onset unconfirmed, rising BG → TBR priority)🧹 Drift Terminator: Plateau detected (Δ0.0 Avg0.0 Dev999) -> ENGAGED |  [Drift Override]→ Drift Terminator (Trig
+            LOG DECISION_FINAL[DRIFT_TERMINATOR]: smb=0.18U tbr=0.00U/h dur=0m bg=180 Δ=0.0 reason=🧹 Drift Terminator: Plateau detected (Δ0.0 Avg0.0 Dev999) -> ENGAGED |  [Drift Override]→ Drift Terminator (Trigger +15.0): Micro-Tap 0.3U | phrase |${' '}
             LOG 📦 CACHE TDD24H=MISSING reason=tdd24h_not_ready
             LOG 🧭 BASAL_GOV[FINAL]: action=KEEP conf=0.00 n=0 hypo=0.00 hypoG=0.00 hypoAdj=0.00 ant=0.00 wMean=1.00 high=0.00 mae=0.0 latch=false floorB=- floorA=- wBolus=0.18U wCob=?g reason=trace
             LOG TICK ts=<clock> bg=180 d=0.0 iob=1.00 act=0.000 th=0.188 cob=0.0 mode=None autodriveState=IDLE pred=N(sz=0 ev=0) safety=NONE ref=NO maxIOB=10.00 maxSMB=0.40 smb=0.30->0.18->0.18 tbr=0.00 src=DriftTerminator
@@ -7829,7 +7829,7 @@ LOG SMB_CAP: Proposed=0.8 Allowed=0.0 Reason=Autodrive V3: meal-rise
 LOG   -> Limits: MaxSMB=1.0 MaxIOB=10.0 IOB=1.0
 READ key=BooleanKey.OApsAIMIIobSurveillanceGuard value=false
 LOG 🚀 🚀 V3 ENGAGED [Meal-aware rise] (BG=54.0, Trend=0.4000000059604645, COB=0.0, UAM=0.0) intent=0.8 actual=0.0 tbr=2.4
-LOG DECISION_FINAL[AUTODRIVE_V3]: smb=0.00U tbr=0.00U/h dur=0m bg=54 Δ=0.4 reason=🛑 phrase → SMB=0 | Autodrive V3: meal-risephrase | 
+LOG DECISION_FINAL[AUTODRIVE_V3]: smb=0.00U tbr=0.00U/h dur=0m bg=54 Δ=0.4 reason=🛑 phrase → SMB=0 |  | 💡 TBR recommended (Onset unconfirmed, rising BG → TBR priority)Autodrive V3: meal-risephrase |${' '}
 LOG 📦 CACHE TDD24H=MISSING reason=tdd24h_not_ready
 LOG 🧭 BASAL_GOV[FINAL]: action=KEEP conf=0.00 n=0 hypo=0.00 hypoG=0.00 hypoAdj=0.00 ant=0.00 wMean=1.00 high=0.00 mae=0.0 latch=false floorB=- floorA=- wBolus=0.00U wCob=?g reason=trace
 LOG TICK ts=<clock> bg=54 d=0.4 iob=1.00 act=0.000 th=0.188 cob=0.0 mode=Meal autodriveState=ENGAGED pred=N(sz=0 ev=54) safety=NONE ref=NO maxIOB=10.00 maxSMB=2.00 smb=0.80->0.00->0.00 tbr=0.00 src=AutodriveV3
@@ -7947,7 +7947,7 @@ LOG   -> Limits: MaxSMB=0.7999999999999998 MaxIOB=10.0 IOB=1.0
 LOG 🍽️ MEAL_PRIORITY_CHAIN proposed=0.80 baseLimit=0.80 safety=0.80 refr=0.80 throttle=0.64 tf=0.80 iAdd=+1 final=0.64
 READ key=BooleanKey.OApsAIMIIobSurveillanceGuard value=false
 LOG 🚀 🚀 V3 ENGAGED [Meal-aware rise] (BG=160.0, Trend=3.0, COB=0.0, UAM=0.0) intent=0.8 actual=0.64000004529953 tbr=2.4
-LOG DECISION_FINAL[AUTODRIVE_V3]: smb=0.00U tbr=0.00U/h dur=0m bg=160 Δ=3.0 reason=phrase | Autodrive V3: meal-risephrase |  | 🍽️ MEAL_PRIORITY_CHAIN proposed=0.80 baseLimit=0.80 safety=0.80 refr=0.80 throttle=0.64 tf=0.80 iAdd=+1 final=0.64
+LOG DECISION_FINAL[AUTODRIVE_V3]: smb=0.64U tbr=0.00U/h dur=0m bg=160 Δ=3.0 reason=phrase | Autodrive V3: meal-risephrase |  | 🍽️ MEAL_PRIORITY_CHAIN proposed=0.80 baseLimit=0.80 safety=0.80 refr=0.80 throttle=0.64 tf=0.80 iAdd=+1 final=0.64
 LOG 📦 CACHE TDD24H=MISSING reason=tdd24h_not_ready
 LOG 🧭 BASAL_GOV[FINAL]: action=KEEP conf=0.00 n=0 hypo=0.00 hypoG=0.00 hypoAdj=0.00 ant=0.00 wMean=1.00 high=0.00 mae=0.0 latch=false floorB=- floorA=- wBolus=0.64U wCob=?g reason=trace
 LOG TICK ts=<clock> bg=160 d=3.0 iob=1.00 act=0.000 th=0.188 cob=0.0 mode=Meal autodriveState=ENGAGED pred=N(sz=0 ev=160) safety=NONE ref=NO maxIOB=10.00 maxSMB=2.00 smb=0.80->0.64->0.64 tbr=0.00 src=AutodriveV3
@@ -8060,7 +8060,7 @@ LOG   -> Limits: MaxSMB=0.7999999999999998 MaxIOB=10.0 IOB=1.0
 LOG 🍽️ MEAL_PRIORITY_CHAIN proposed=0.80 baseLimit=0.80 safety=0.80 refr=0.80 throttle=0.64 tf=0.80 iAdd=+1 final=0.64
 READ key=BooleanKey.OApsAIMIIobSurveillanceGuard value=false
 LOG 🚀 🚀 V3 ENGAGED [Meal-aware rise] (BG=160.0, Trend=3.0, COB=0.0, UAM=0.0) intent=0.8 actual=0.64000004529953 tbr=2.4
-LOG DECISION_FINAL[AUTODRIVE_V3]: smb=0.00U tbr=0.00U/h dur=0m bg=160 Δ=3.0 reason=phrase | Autodrive V3: meal-risephrase |  | 🍽️ MEAL_PRIORITY_CHAIN proposed=0.80 baseLimit=0.80 safety=0.80 refr=0.80 throttle=0.64 tf=0.80 iAdd=+1 final=0.64
+LOG DECISION_FINAL[AUTODRIVE_V3]: smb=0.64U tbr=0.00U/h dur=0m bg=160 Δ=3.0 reason=phrase | Autodrive V3: meal-risephrase |  | 🍽️ MEAL_PRIORITY_CHAIN proposed=0.80 baseLimit=0.80 safety=0.80 refr=0.80 throttle=0.64 tf=0.80 iAdd=+1 final=0.64
 LOG 📦 CACHE TDD24H=MISSING reason=tdd24h_not_ready
 LOG 🧭 BASAL_GOV[FINAL]: action=KEEP conf=0.00 n=0 hypo=0.00 hypoG=0.00 hypoAdj=0.00 ant=0.00 wMean=1.00 high=0.00 mae=0.0 latch=false floorB=- floorA=- wBolus=0.64U wCob=?g reason=trace
 LOG TICK ts=<clock> bg=160 d=3.0 iob=1.00 act=0.000 th=0.188 cob=0.0 mode=Meal autodriveState=ENGAGED pred=N(sz=0 ev=160) safety=NONE ref=NO maxIOB=10.00 maxSMB=2.00 smb=0.80->0.64->0.64 tbr=0.00 src=AutodriveV3

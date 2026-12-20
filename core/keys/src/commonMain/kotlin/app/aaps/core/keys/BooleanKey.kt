@@ -221,7 +221,7 @@ enum class BooleanKey(
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
 
-    // Publish the unscaled IOB ledger as `openaps.iob.displayed`; the APS IOB remains in `iob`.
+    // Publish the master's local ledger as the primary device-status IOB.
     // A client does not publish a device status, so the switch is hidden there.
     ApsPublishDisplayedIob(
         "aps_publish_displayed_iob",

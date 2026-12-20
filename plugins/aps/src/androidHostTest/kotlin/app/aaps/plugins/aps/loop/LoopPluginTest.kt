@@ -977,13 +977,14 @@ class LoopPluginTest : TestBaseWithProfile() {
         val stored = storedDeviceStatus()
 
         val displayed = displayedIobUnits(IobTotal(time = now, iob = 0.0014), IobTotal(time = now, basaliob = 0.0014))
-        val expectedIob = apsIob.jsonObject(dateUtil).with {
+        val expectedIob = IobTotal(time = now, iob = displayed, basaliob = 0.001).jsonObject(dateUtil).with {
             put("time", dateUtil.toISOString(loopPlugin.lastRun!!.lastAPSRun))
             put(ProcessedDeviceStatusData.DISPLAYED_IOB_KEY, displayed)
         }.toString()
         assertThat(stored.iob).isEqualTo(expectedIob)
         val iob = JSONObject(stored.iob!!)
-        assertThat(iob.getDouble("iob")).isWithin(0.0001).of(0.692)
+        assertThat(iob.getDouble("iob")).isWithin(0.0001).of(displayed)
+        assertThat(apsIob.iob).isEqualTo(0.692)
         assertThat(iob.getDouble("displayed")).isWithin(0.0000001).of(0.002)
         assertThat(stored.suggested).doesNotContain("displayed")
     }

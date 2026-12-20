@@ -4942,7 +4942,7 @@
     <string name="pref_title_alert_cgm_second_sensor_ready">Уведомить, что запасной сенсор готов</string>
     <string name="pref_summary_alert_cgm_second_sensor_ready">Уведомить, когда заранее поставленный сенсор готов и на него можно переключиться. Только для источников, которые это поддерживают.</string>
     <string name="pref_title_aps_publish_displayed_iob">Отправлять показанный IOB</string>
-    <string name="pref_summary_aps_publish_displayed_iob">Добавить IOB, который показан на этом телефоне, в статус устройства. IOB алгоритма не меняется.</string>
+    <string name="pref_summary_aps_publish_displayed_iob">Передавать IOB с этого телефона как основной IOB в статусе устройства.</string>
     <string name="pref_title_ns_upload_daily_physio">Отправлять дневную сводку физиологии</string>
     <string name="pref_summary_ns_upload_daily_physio">Раз в день, после 10:00, отправлять в Nightscout сводку за прошлый день: пульс ночью, шаги, сон и HRV. Это данные о здоровье. По умолчанию выключено.</string>
     <string name="pref_title_ns_accept_treatment_corrections">Принимать исправления записей из NS</string>
