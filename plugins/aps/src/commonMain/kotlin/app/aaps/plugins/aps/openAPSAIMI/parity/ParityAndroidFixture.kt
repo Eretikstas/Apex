@@ -64,7 +64,7 @@ object ParityAndroidFixture {
         scenario=hypo-rebound
         tbrRate=absent
         tbrMinutes=absent
-        smb=3fc70a3d80000000
+        smb=3fd147ae20000000
         eventual=4066800000000000
         isf=absent
         virtualCob=absent

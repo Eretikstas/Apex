@@ -18,6 +18,12 @@ The observer stores its onset mark and the first dose timestamp of the current I
 
 Throttle logs now contain the raw SMB factor, the applied factor, the floor, and whether the floor changed the value. The Control Barrier Shield now logs the requested SMB, requested five-minute TBR, barrier TBR share, remaining SMB budget, barrier SMB, maxIOB room, and final values. These are diagnostics only. The CBF allocation formula remains `safeU - tbr / 12`; no second subtraction was found in the production call chain, so the dose arithmetic was not changed.
 
+## V3 terminal dose visibility
+
+The V3 proposal is born in `rT.units`, while the authoritative one-shot path reads `rT.insulinReq`. `FinalizeAndCapSmb` now copies the final, capped AIMI delivery into both fields. This is the delivered AIMI value in units; it deliberately does not use the OpenAPS `insulinReq / 2` convention. RBT and advisor proposals therefore report the same terminal SMB that the cap actually allowed, instead of producing an apparent `SMB 0.00 U` after a non-zero proposal.
+
+The Android shell traces were regenerated for the v14 diagnostics: raw/effective throttle fields, onset source, activity-cap wording, sport guard flags, terminal SMB values, and the parity fixture now describe the current implementation.
+
 ## Verification
 
 The following checks passed on `aimi-v14`:
@@ -25,6 +31,8 @@ The following checks passed on `aimi-v14`:
 * `:plugins:aps:jvmTest`: 2476 tests, 0 failures, 0 errors, 2 existing skips.
 * `:plugins:aps:compileAndroidMain`: successful.
 * `:plugins:aps:testAndroidHostTest --tests '*ContextManagerAtomicityTest' --tests '*RealTimeInsulinObserver*'`: successful.
+
+The focused `ShellDecisionTraceTest` was run during the update. A subsequent rerun was blocked by the managed runner losing permission to enumerate network interfaces; that is an environment limitation, not a product assertion. The source and fixture changes are kept together so the same test can be rerun in CI or on a normal Android build host.
 
 The tests cover the old failure modes: activity preset delivery, Note delivery, local echo rejection, duplicate-ID rejection, relative IOB, elapsed-peak confirmation, missing-data rejection, persisted state, glucose trend direction, raw versus floored throttle logging, and the CBF five-minute budget terms.
 

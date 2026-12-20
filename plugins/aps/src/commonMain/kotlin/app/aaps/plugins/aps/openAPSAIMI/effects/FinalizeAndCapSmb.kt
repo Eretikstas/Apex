@@ -576,6 +576,9 @@ internal fun decideFinalizeAndCapSmb(
         latch.markDelivered(clock.nowMs())
     }
     rT.units = finalUnits.coerceAtLeast(0.0)
+    // Keep the terminal delivered SMB visible to every downstream reader and report.
+    // AIMI does not apply the OpenAPS SMB insulinReq/2 convention here.
+    rT.insulinReq = rT.units
     seal.seal()
     recordSmbActionType(smbAction, if (finalUnits > 0.0) "smb" else "none")
     rT.reason.append(reasonHeader)

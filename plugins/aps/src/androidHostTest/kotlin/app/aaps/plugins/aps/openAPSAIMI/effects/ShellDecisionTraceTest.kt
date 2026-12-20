@@ -696,7 +696,8 @@ class ShellDecisionTraceTest {
         val trace = capture {
             invokeFinalize(rT, proposedUnits = 3.0)
         }.replace(Regex("(?<![A-Za-z])ts=\\d+"), "ts=<clock>")
-        assertEquals(0.15, rT.units ?: -1.0, 1e-6)
+        assertEquals(0.225, rT.units ?: -1.0, 1e-6)
+        assertEquals(rT.units, rT.insulinReq)
         assertEquals(FINALIZE_CAP_TRACE, trace)
     }
 
@@ -748,7 +749,8 @@ class ShellDecisionTraceTest {
         val trace = capture {
             invokeFinalize(rT, proposedUnits = 3.0)
         }.replace(Regex("(?<![A-Za-z])ts=\\d+"), "ts=<clock>")
-        assertEquals(0.15, rT.units ?: -1.0, 1e-6)
+        assertEquals(0.225, rT.units ?: -1.0, 1e-6)
+        assertEquals(rT.units, rT.insulinReq)
         assertEquals(FINALIZE_CAP_TRACE, trace)
         assertTrue(adjuster.valueRequests.isEmpty())
         assertTrue(adjuster.adjustRequests.isEmpty())
@@ -3568,7 +3570,7 @@ class ShellDecisionTraceTest {
                 ),
             ) as RT?
         }.replace(Regex("(?<![A-Za-z])ts=\\d+"), "ts=<clock>")
-        assertEquals(0.12, returned?.units ?: -2.0, 1e-4)
+        assertEquals(0.18, returned?.units ?: -2.0, 1e-4)
         assertEquals(0.40, getField(tick, "maxSMB") as Double, 1e-9)
         assertEquals(DRIFT_TERMINATOR_TAP_TRACE, trace)
     }
@@ -3802,7 +3804,7 @@ class ShellDecisionTraceTest {
     @Test
     fun zzPostHypoAtFourteenReturnsTheDriftMicroSmb() {
         val slice = postHypoTick(localHour = 14, armPump = false)
-        assertEquals(0.18, slice.returned.units ?: -1.0, 1e-4)
+        assertEquals(0.27, slice.returned.units ?: -1.0, 1e-4)
         assertEquals(POST_HYPO_DAY_TRACE, slice.trace)
     }
 
@@ -5686,7 +5688,7 @@ class ShellDecisionTraceTest {
             ═══════════════════════════════
             PHYSIO_RT Steps=0 HR=0bpm
             PAI: Peak in <clock>m | Activity Now=0%, in 30m=0%
-            PKPD_OBS onset=✗ stage=TAIL corr=-0.00 resid=0.20
+            PKPD_OBS onset=✗ source=none stage=TAIL corr=-0.00 resid=0.20
             GATE_PKPD_MISSING: injected fallback prediction @180mg/dL
             RBT g6Sensor failed (UninitializedPropertyAccessException): lateinit property activePlugin has not been initialized — value null
             PKPD Debug: Config ENABLED is FALSE. Check OApsAIMIPkpdEnabled preference.
@@ -5740,7 +5742,7 @@ class ShellDecisionTraceTest {
             AD_EARLY_TBR_TRIGGER rate=0.0 duration=0 reason=DriftTerminator_Tap
             AD_SMALL_PREBOLUS_TRIGGER amount=0.3 reason=DriftTerminator
             📦 CACHE TDD24H=MISSING reason=tdd24h_not_ready
-            PKPD_THROTTLE smbFactor=0.60 intervalAdd=3 preferTbr=true reason=Onset unconfirmed, rising BG → TBR priority
+            PKPD_THROTTLE smbFactor=0.90 rawSmbFactor=0.90 floor=none floorApplied=false intervalAdd=0 preferTbr=true reason=High BG override → SMB permitted [NO_PRIORITY_FLOOR]
             GATE_REFRACTORY sinceLastBolus=180.0m window=1.0
             GATE_MAXIOB allowed=10.00 current=1.00
             GATE_MAXSMB cap=0.40 proposed=0.30
@@ -6056,7 +6058,7 @@ class ShellDecisionTraceTest {
             ═══════════════════════════════
             PHYSIO_RT Steps=0 HR=0bpm
             PAI: Peak in <clock>m | Activity Now=0%, in 30m=0%
-            PKPD_OBS onset=✗ stage=TAIL corr=-0.00 resid=0.20
+            PKPD_OBS onset=✗ source=none stage=TAIL corr=-0.00 resid=0.20
             GATE_PKPD_MISSING: injected fallback prediction @180mg/dL
             RBT g6Sensor failed (NullPointerException): Cannot invoke "Object.getClass()" because the return value of "app.aaps.core.interfaces.plugin.ActivePlugin.getActiveBgSource()" is null — value null
             PKPD Debug: Config ENABLED is FALSE. Check OApsAIMIPkpdEnabled preference.
@@ -6317,7 +6319,7 @@ class ShellDecisionTraceTest {
             ═══════════════════════════════
             PHYSIO_RT Steps=0 HR=0bpm
             PAI: Peak in <clock>m | Activity Now=0%, in 30m=0%
-            PKPD_OBS onset=✗ stage=TAIL corr=-1.00 resid=0.20
+            PKPD_OBS onset=✗ source=none stage=TAIL corr=-1.00 resid=0.20
             GATE_PKPD_MISSING: injected fallback prediction @160mg/dL
             RBT g6Sensor failed (UninitializedPropertyAccessException): lateinit property activePlugin has not been initialized — value null
             PKPD Debug: Config ENABLED is FALSE. Check OApsAIMIPkpdEnabled preference.
@@ -6498,7 +6500,7 @@ class ShellDecisionTraceTest {
             ═══════════════════════════════
             PHYSIO_RT Steps=0 HR=0bpm
             PAI: Peak in <clock>m | Activity Now=0%, in 30m=0%
-            PKPD_OBS onset=✗ stage=TAIL corr=-1.00 resid=0.20
+            PKPD_OBS onset=✗ source=none stage=TAIL corr=-1.00 resid=0.20
             GATE_PKPD_MISSING: injected fallback prediction @80mg/dL
             RBT g6Sensor failed (UninitializedPropertyAccessException): lateinit property activePlugin has not been initialized — value null
             PKPD Debug: Config ENABLED is FALSE. Check OApsAIMIPkpdEnabled preference.
@@ -6601,7 +6603,7 @@ class ShellDecisionTraceTest {
             ═══════════════════════════════
             PHYSIO_RT Steps=0 HR=0bpm
             PAI: Peak in <clock>m | Activity Now=0%, in 30m=0%
-            PKPD_OBS onset=✗ stage=TAIL corr=-0.00 resid=0.20
+            PKPD_OBS onset=✗ source=none stage=TAIL corr=-0.00 resid=0.20
             GATE_PKPD_MISSING: injected fallback prediction @100mg/dL
             RBT g6Sensor failed (UninitializedPropertyAccessException): lateinit property activePlugin has not been initialized — value null
             PKPD Debug: Config ENABLED is FALSE. Check OApsAIMIPkpdEnabled preference.
@@ -6766,7 +6768,7 @@ class ShellDecisionTraceTest {
             ═══════════════════════════════
             PHYSIO_RT Steps=0 HR=0bpm
             PAI: Peak in <clock>m | Activity Now=0%, in 30m=0%
-            PKPD_OBS onset=✗ stage=TAIL corr=-1.00 resid=0.20
+            PKPD_OBS onset=✗ source=none stage=TAIL corr=-1.00 resid=0.20
             GATE_PKPD_MISSING: injected fallback prediction @180mg/dL
             RBT g6Sensor failed (UninitializedPropertyAccessException): lateinit property activePlugin has not been initialized — value null
             PKPD Debug: Config ENABLED is FALSE. Check OApsAIMIPkpdEnabled preference.
@@ -6849,22 +6851,22 @@ class ShellDecisionTraceTest {
             READ key=BooleanKey.OApsAIMIPredictionAuthorityEnabled value=false
             READ key=BooleanKey.OApsAIMIIobSurveillanceGuard value=false
             READ key=DoubleKey.OApsAIMIHighBg value=0.00
-            LOG PKPD_THROTTLE smbFactor=0.60 intervalAdd=3 preferTbr=true reason=Onset unconfirmed, rising BG → TBR priority
+            LOG PKPD_THROTTLE smbFactor=0.90 rawSmbFactor=0.90 floor=none floorApplied=false intervalAdd=0 preferTbr=true reason=High BG override → SMB permitted [NO_PRIORITY_FLOOR]
             WRITE key=AimiLongKey.LastPrebolusTime value=1700000000000
             LOG GATE_REFRACTORY sinceLastBolus=999.0m window=5.0
             LOG GATE_MAXIOB allowed=10.00 current=1.00
             LOG GATE_MAXSMB cap=0.40 proposed=0.30
             LOG GATE_ABSORPTION activity=0.000 threshold=0.188 factor=1.00
             LOG GATE_PRED_MISSING fallback=ON
-            LOG SMB_CAP: Proposed=0.3 Allowed=0.120000005 Reason=🧹 Drift Terminator: Plateau detected (Δ0.0 Avg0.0 Dev999) -> ENGAGED
+            LOG SMB_CAP: Proposed=0.3 Allowed=0.17999999 Reason=🧹 Drift Terminator: Plateau detected (Δ0.0 Avg0.0 Dev999) -> ENGAGED
              [Drift Override]→ Drift Terminator (Trigger +15.0): Micro-Tap 0.3U
 
             LOG   -> Limits: MaxSMB=0.4 MaxIOB=10.0 IOB=1.0
             READ key=BooleanKey.OApsAIMIIobSurveillanceGuard value=false
-            LOG DECISION_FINAL[DRIFT_TERMINATOR]: smb=0.00U tbr=0.00U/h dur=0m bg=180 Δ=0.0 reason= | 💡 TBR recommended (Onset unconfirmed, rising BG → TBR priority)🧹 Drift Terminator: Plateau detected (Δ0.0 Avg0.0 Dev999) -> ENGAGED |  [Drift Override]→ Drift Terminator (Trig
+            LOG DECISION_FINAL[DRIFT_TERMINATOR]: smb=0.18U tbr=0.00U/h dur=0m bg=180 Δ=0.0 reason= | 💡 TBR recommended (Onset unconfirmed, rising BG → TBR priority)🧹 Drift Terminator: Plateau detected (Δ0.0 Avg0.0 Dev999) -> ENGAGED |  [Drift Override]→ Drift Terminator (Trig
             LOG 📦 CACHE TDD24H=MISSING reason=tdd24h_not_ready
-            LOG 🧭 BASAL_GOV[FINAL]: action=KEEP conf=0.00 n=0 hypo=0.00 hypoG=0.00 hypoAdj=0.00 ant=0.00 wMean=1.00 high=0.00 mae=0.0 latch=false floorB=- floorA=- wBolus=0.12U wCob=?g reason=trace
-            LOG TICK ts=<clock> bg=180 d=0.0 iob=1.00 act=0.000 th=0.188 cob=0.0 mode=None autodriveState=IDLE pred=N(sz=0 ev=0) safety=NONE ref=NO maxIOB=10.00 maxSMB=0.40 smb=0.30->0.12->0.12 tbr=0.00 src=DriftTerminator
+            LOG 🧭 BASAL_GOV[FINAL]: action=KEEP conf=0.00 n=0 hypo=0.00 hypoG=0.00 hypoAdj=0.00 ant=0.00 wMean=1.00 high=0.00 mae=0.0 latch=false floorB=- floorA=- wBolus=0.18U wCob=?g reason=trace
+            LOG TICK ts=<clock> bg=180 d=0.0 iob=1.00 act=0.000 th=0.188 cob=0.0 mode=None autodriveState=IDLE pred=N(sz=0 ev=0) safety=NONE ref=NO maxIOB=10.00 maxSMB=0.40 smb=0.30->0.18->0.18 tbr=0.00 src=DriftTerminator
             READ key=BooleanKey.OApsAIMIT3cBrittleMode value=false
             READ key=BooleanKey.OApsAIMIT3cAdaptiveBasalEnabled value=false
             READ key=BooleanKey.OApsAIMIUnifiedReactivityEnabled value=false
@@ -7087,7 +7089,7 @@ class ShellDecisionTraceTest {
         private val SPORT_MEAL_SMB_TRACE = """
             READ key=BooleanKey.OApsAIMIhoneymoon value=false
             READ key=BooleanKey.OApsAIMIHyperDroppingExemptEnabled value=false
-            LOG SPORT_GUARD ACTIVITY_NOW manual=true burst=false steps5=0 steps10=0 steps30=0 steps60=0 steps180=0 hr=0 hr10=0 target=100
+            LOG SPORT_GUARD ACTIVITY_NOW manual=true burst=false steps5=0 steps10=0 steps30=0 steps60=0 steps180=0 hr=0 hr10=0 target=100 manualOnly=true hyperRise=false
             READ key=BooleanKey.OApsAIMIhoneymoon value=false
             READ key=BooleanKey.OApsAIMIMealAdvisorTrigger value=false
             READ key=BooleanKey.OApsAIMIPkpdPragmaticReliefEnabled value=false
@@ -7655,14 +7657,14 @@ READ key=BooleanKey.OApsAIMIRiseCeilingGuard value=false
 READ key=BooleanKey.OApsAIMIPredictionAuthorityEnabled value=false
 READ key=BooleanKey.OApsAIMIIobSurveillanceGuard value=false
 READ key=DoubleKey.OApsAIMIHighBg value=0.00
-LOG PKPD_THROTTLE smbFactor=0.60 intervalAdd=3 preferTbr=true reason=Onset unconfirmed, rising BG → TBR priority
+LOG PKPD_THROTTLE smbFactor=0.90 rawSmbFactor=0.90 floor=none floorApplied=false intervalAdd=0 preferTbr=true reason=High BG override → SMB permitted [NO_PRIORITY_FLOOR]
 WRITE key=AimiLongKey.LastPrebolusTime value=1700000000000
 LOG GATE_REFRACTORY sinceLastBolus=999.0m window=5.0
 LOG GATE_MAXIOB allowed=10.00 current=1.00
 LOG GATE_MAXSMB cap=0.50 proposed=3.00
 LOG GATE_ABSORPTION activity=0.000 threshold=0.188 factor=1.00
 LOG GATE_PRED_MISSING fallback=ON
-LOG SMB_CAP: Proposed=3.0 Allowed=0.15 Reason=micro
+LOG SMB_CAP: Proposed=3.0 Allowed=0.225 Reason=micro
 LOG   -> Limits: MaxSMB=0.5 MaxIOB=10.0 IOB=1.0
 READ key=BooleanKey.OApsAIMIIobSurveillanceGuard value=false
 """.trimIndent()
@@ -7929,7 +7931,7 @@ LOG 📦 CACHE TDD24H=MISSING reason=tdd24h_not_ready
 READ key=BooleanKey.OApsAIMIRiseCeilingGuard value=false
 READ key=BooleanKey.OApsAIMIIobSurveillanceGuard value=false
 READ key=DoubleKey.OApsAIMIHighBg value=0.00
-LOG PKPD_THROTTLE smbFactor=0.80 intervalAdd=1 preferTbr=true reason=Onset unconfirmed, rising BG → TBR priority [MEAL_PRIORITY_RELAX]
+LOG PKPD_THROTTLE smbFactor=0.80 rawSmbFactor=0.60 floor=0.80 floorApplied=true intervalAdd=1 preferTbr=true reason=Onset unconfirmed, rising BG → TBR priority [MEAL_PRIORITY_RELAX]
 LOG MEAL_DEBUG Need=0.64 MaxSMB=0.80 MaxSMBHB=0.50 Cap=0.80 MaxIOB=10.00 IOB=1.00 Space=9.00
 WRITE key=AimiLongKey.LastPrebolusTime value=1700000000000
 LOG GATE_REFRACTORY sinceLastBolus=999.0m window=5.0
@@ -7985,7 +7987,7 @@ READ key=DoubleKey.OApsAIMIweight value=70.00
 LOG 🧠 ATTN_MASK: auto=0.17 inflam=0.00 hormonal=0.00
 LOG 🧠 LATENT: meal=0.90 endo=0.00 siCirc=1.00 resist=0.12 sleep=0.00 sensor=0.11
 READ key=DoubleKey.OApsAIMIActivityBasalCapFactor value=1.30
-LOG 🏃 ACTIVITY_BASAL_CAP[AUTODRIVE_V3_DIRECT]: 2.40→1.30 U/h (≤ 1.30× profile 1.00)
+LOG 🏃 ACTIVITY_BASAL_CAP[AUTODRIVE_V3_DIRECT]: 2.40→1.30 U/h (cap 1.30 from factor) 1.30× profile 1.00
 EFFECT SetTbr rate=1.30 dur=30 override=true forceExact=false adaptive=1.00
 READ key=BooleanKey.OApsAIMIautodriveAggressiveSmbFloor value=false
 READ key=DoubleKey.OApsAIMIautodrivesmallPrebolus value=0.50
@@ -8042,7 +8044,7 @@ LOG 📦 CACHE TDD24H=MISSING reason=tdd24h_not_ready
 READ key=BooleanKey.OApsAIMIRiseCeilingGuard value=false
 READ key=BooleanKey.OApsAIMIIobSurveillanceGuard value=false
 READ key=DoubleKey.OApsAIMIHighBg value=0.00
-LOG PKPD_THROTTLE smbFactor=0.80 intervalAdd=1 preferTbr=true reason=Onset unconfirmed, rising BG → TBR priority [MEAL_PRIORITY_RELAX]
+LOG PKPD_THROTTLE smbFactor=0.80 rawSmbFactor=0.60 floor=0.80 floorApplied=true intervalAdd=1 preferTbr=true reason=Onset unconfirmed, rising BG → TBR priority [MEAL_PRIORITY_RELAX]
 LOG MEAL_DEBUG Need=0.64 MaxSMB=0.80 MaxSMBHB=0.50 Cap=0.80 MaxIOB=10.00 IOB=1.00 Space=9.00
 WRITE key=AimiLongKey.LastPrebolusTime value=1700000000000
 LOG GATE_REFRACTORY sinceLastBolus=999.0m window=5.0
