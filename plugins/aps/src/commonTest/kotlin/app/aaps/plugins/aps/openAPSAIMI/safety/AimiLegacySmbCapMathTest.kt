@@ -23,11 +23,29 @@ class AimiLegacySmbCapMathTest {
             bg = 90.0,
             honeymoon = true,
             slopeFromMinDeviation = 0.0,
+            shortAvgDeltaMgdl5m = 0.0,
             mealLunchDinnerOrHc = false,
             maxSmb = 1.0,
             maxSmbHb = 3.0,
         )
         assertNear(10.0, maxSmb)
+    }
+
+    @Test
+    fun `a rise that is over does not take the high BG max`() {
+        fun max(shortAvgDelta: Double) = AimiLegacySmbCapMath.currentMaxSmb(
+            isExplicitAdvisorRun = false,
+            bg = 170.0,
+            honeymoon = false,
+            slopeFromMinDeviation = 1.5,
+            shortAvgDeltaMgdl5m = shortAvgDelta,
+            mealLunchDinnerOrHc = false,
+            maxSmb = 1.0,
+            maxSmbHb = 3.0,
+        )
+        assertNear(1.0, max(-1.8))
+        assertNear(3.0, max(0.0))
+        assertNear(3.0, max(4.0))
     }
 
     @Test

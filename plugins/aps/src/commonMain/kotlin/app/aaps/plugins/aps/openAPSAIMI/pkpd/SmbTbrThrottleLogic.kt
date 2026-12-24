@@ -89,6 +89,18 @@ object SmbTbrThrottleLogic {
             )
         }
         
+        // Rule 3b: onset not confirmed, above target, not rising → SMB kept low.
+        // Without this rule a flat or falling BG gets the full factor 1.0 from the default below,
+        // while a rising BG gets 0.6 from rule 2. A falling BG must never get the larger SMB.
+        if (!actionState.onsetConfirmed && currentBg > targetBg) {
+            return SmbTbrThrottle(
+                smbFactor = 0.6,
+                intervalAddMin = 3,
+                preferTbr = true,
+                reason = "Onset unconfirmed, BG not rising → SMB kept low"
+            )
+        }
+
         // Règle 4: Tail (résiduel faible) + BG monte → SMB permissif
         // Rationale: Fin d'action, peu de risque d'empilement
         if (actionState.activityStage == ActivityStage.TAIL && 

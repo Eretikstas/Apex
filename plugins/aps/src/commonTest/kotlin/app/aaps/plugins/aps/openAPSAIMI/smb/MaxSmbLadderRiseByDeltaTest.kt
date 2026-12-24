@@ -137,4 +137,22 @@ class MaxSmbLadderRiseByDeltaTest {
             }
         }
     }
+
+    @Test
+    fun `a falling 15 minute average is not a confirmed rise`() {
+        val high = decide(bg = 170.0, combinedDelta = 1.0, slope = 1.54, shortAvgDelta = -1.76)
+        assertEquals(MaxSmbLadder.LADDER_STANDARD, high.branch)
+        assertEquals(maxSmb, high.ceilingU, absoluteTolerance = 1e-9)
+
+        val nearTarget = decide(bg = 130.0, combinedDelta = 1.0, slope = 1.54, shortAvgDelta = -1.76)
+        assertEquals(MaxSmbLadder.LADDER_STANDARD, nearTarget.branch)
+    }
+
+    @Test
+    fun `a rise that is starting keeps the high ceiling`() {
+        for (shortAvgDelta in listOf(0.0, 0.5, Double.NaN)) {
+            val decision = decide(bg = 170.0, combinedDelta = 2.0, slope = 1.2, shortAvgDelta = shortAvgDelta)
+            assertEquals(MaxSmbLadder.LADDER_CONFIRMED_RISE_HIGH, decision.branch)
+        }
+    }
 }

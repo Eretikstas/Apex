@@ -174,7 +174,10 @@ internal fun decideSmbAdvisorOneShot(
     val pkpdDiaMinutesOverride: Double? = pkpdRuntime?.params?.diaHrs?.let { it * 60.0 }
 
     val smbExecution = if (skipLegacySmbBlender) {
-        val v3SmbUnits = (rT.insulinReq ?: 0.0).coerceAtLeast(0.0)
+        // V3 has already sent its SMB through the final guards, and the result is in `rT.units`.
+        // The proposal here stays zero, so the final stage does not run the same guards on it a
+        // second time. A second pass multiplies the throttle factors again and loses part of the dose.
+        val v3SmbUnits = (rT.units ?: 0.0).coerceAtLeast(0.0)
         rT.reason.appendLine(calls.authoritativePhrase())
         consoleLog.add(
             "AUTODRIVE_V3_AUTHORITATIVE: SMB ${aimiFmt2(v3SmbUnits)} U from V3 (legacy blender skipped)"
@@ -182,7 +185,7 @@ internal fun decideSmbAdvisorOneShot(
         AimiSmbExecution(
             predictedSmb = calls.predictedSmb(),
             basal = basal,
-            finalSmb = v3SmbUnits.toFloat(),
+            finalSmb = 0f,
             highBgOverrideUsed = highBgOverrideUsed,
             newSmbInterval = intervalSmb,
         )

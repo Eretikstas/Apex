@@ -227,7 +227,7 @@ internal object AimiSmbFinalizeMath {
             input.baseRefractoryMinutes
         }
         val sinceBolus = if (input.lastBolusAgeMinutes.isNaN()) 999.0 else input.lastBolusAgeMinutes
-        // Same 6 s tolerance as the loop's SMB interval rule (SmbIntervalGate), so the refractory window
+        // Same tolerance as the loop's SMB interval rule (SmbIntervalGate), so the refractory window
         // does not hold back an SMB the interval check above has just allowed.
         val refractoryBlocked = sinceBolus < refractoryWindow - REFRACTORY_TOLERANCE_MIN &&
             !input.isExplicitUserAction && !input.bypassSmbRefractory

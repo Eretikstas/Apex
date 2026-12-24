@@ -3505,9 +3505,9 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 } else {
                     "AutodriveV3"
                 },
-                hyperReleaseFloorU = if (effectiveHtr.active) {
-                    UndeclaredEvidenceCap.capSmb(effectiveHtr.smbFloorU, lastEvidenceLimits)
-                } else 0.0,
+                // No floor here: `v3SmbAfterU` is already max(V3 SMB, floor), so the floor is in
+                // `proposedUnits`. A second floor after the guards undid the cuts they had made.
+                hyperReleaseFloorU = 0.0,
             )
         } else if (effectiveHtr.active) {
             work.consoleLog.add("🚀 HTR active but lifted SMB=0 (IOB/headroom); floor=${aimiFmt2(effectiveHtr.smbFloorU)}U")
@@ -13157,7 +13157,8 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 sens = sens, tp = tp.toInt(), variableSensitivity = variableSensitivity,
                 targetBg = target_bg, predictedBg = predictedBg, eventualBg = eventualBG,
                 maxSmb = if (isMealAdvisorOneShot) max(work.maxSMBHB, 10.0)
-                    else if ((bg > 120 && !honeymoon && mealData.slopeFromMinDeviation >= 1.0) ||
+                    else if ((bg > 120 && !honeymoon && mealData.slopeFromMinDeviation >= 1.0 &&
+                        !MaxSmbLadder.riseIsOver(shortAvgDelta.toDouble())) ||
                         ((mealTime || lunchTime || dinnerTime || highCarbTime) && bg > 100)) work.maxSMBHB
                     else work.maxSMB,
                 maxIob = preferences.get(DoubleKey.ApsSmbMaxIob),

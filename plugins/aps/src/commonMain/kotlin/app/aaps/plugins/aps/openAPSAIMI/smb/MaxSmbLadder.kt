@@ -77,6 +77,17 @@ internal object MaxSmbLadder {
     const val RISE_SHORT_DELTA_THRESHOLD = 8.0
 
     /**
+     * True when the 15 minute average delta says the rise is over.
+     *
+     * `slopeFromMinDeviation` is smoothed over 20 to 40 minutes, so it stays above 1.0 for several
+     * ticks after glucose has stopped climbing. Alone it can call a falling glucose a confirmed rise.
+     * Only a value strictly below zero refuses the branch: exactly 0.0 can be a rise that is starting.
+     * A delta that is not a usable number refuses nothing.
+     */
+    internal fun riseIsOver(shortAvgDeltaMgdl5m: Double): Boolean =
+        shortAvgDeltaMgdl5m.isFinite() && shortAvgDeltaMgdl5m < 0.0
+
+    /**
      * The ceiling this ladder picked, and the name of the branch that picked it.
      *
      * @property ceilingU maxSMB ceiling for the tick, in units.
@@ -125,10 +136,11 @@ internal object MaxSmbLadder {
         // The combinedDelta check confirms the rise is real.
         // Two ways in, on purpose: the deviation slope, and the plain 15 min average delta. See
         // [RISE_SHORT_DELTA_THRESHOLD] for why the slope alone is not enough.
-        (bgMgdl >= 140 && !honeymoon &&
+        (bgMgdl >= 140 && !honeymoon && !riseIsOver(shortAvgDeltaMgdl5m) &&
             (slopeFromMinDeviation >= 1.0 || shortAvgDeltaMgdl5m >= RISE_SHORT_DELTA_THRESHOLD) &&
             combinedDelta > 0.5) ||
-            (bgMgdl >= 180 && honeymoon && slopeFromMinDeviation >= 1.4 && combinedDelta > 0.5) -> {
+            (bgMgdl >= 180 && honeymoon && !riseIsOver(shortAvgDeltaMgdl5m) &&
+                slopeFromMinDeviation >= 1.4 && combinedDelta > 0.5) -> {
             // Attribution must be exact: only the ticks the new criterion opened may carry the new
             // tag, or the next support package cannot measure what the change did.
             val openedByDeltaOnly = !honeymoon && slopeFromMinDeviation < 1.0
@@ -140,7 +152,8 @@ internal object MaxSmbLadder {
 
         // ACTIVE RISE SENSITIVE: BG 120-140 (near target zone).
         // 85 % of the high-BG ceiling for extra caution close to target.
-        bgMgdl >= 120 && bgMgdl < 140 && !honeymoon && slopeFromMinDeviation >= 1.0 && combinedDelta > 0.5 ->
+        bgMgdl >= 120 && bgMgdl < 140 && !honeymoon && !riseIsOver(shortAvgDeltaMgdl5m) &&
+            slopeFromMinDeviation >= 1.0 && combinedDelta > 0.5 ->
             Decision(max(maxSmb, maxSmbHighBg * 0.85), LADDER_SENSITIVE_85)
 
         // MODERATE PLATEAU: BG 200-250, stable delta.

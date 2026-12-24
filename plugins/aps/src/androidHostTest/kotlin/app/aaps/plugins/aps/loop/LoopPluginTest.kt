@@ -14,6 +14,7 @@ import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.IobTotal
 import app.aaps.core.interfaces.aps.Loop
+import app.aaps.core.interfaces.aps.SmbIntervalGate
 import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -238,7 +239,7 @@ class LoopPluginTest : TestBaseWithProfile() {
         verify(commandQueue, never()).bolus(any())
     }
 
-    // #5362: the APS allows an SMB 6 s before the full interval, and this check runs later. It must allow the same.
+    // #5362: the APS allows an SMB a few seconds before the full interval (SmbIntervalGate), and this check runs later. It must allow the same.
     @Test
     fun `SMB is queued when the last bolus is 5 s short of the interval`() = runTest {
         whenever(preferences.get(IntKey.ApsMaxSmbFrequency)).thenReturn(3)
@@ -259,9 +260,9 @@ class LoopPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `no SMB and no SMB log entry when the last bolus is 7 s short of the interval`() = runTest {
+    fun `no SMB and no SMB log entry when the last bolus is 2 s outside the tolerance`() = runTest {
         whenever(preferences.get(IntKey.ApsMaxSmbFrequency)).thenReturn(3)
-        val lastBolusTime = dateUtil.now() - T.mins(3).msecs() + T.secs(7).msecs()
+        val lastBolusTime = dateUtil.now() - T.mins(3).msecs() + SmbIntervalGate.TOLERANCE_MS + T.secs(2).msecs()
         whenever(persistenceLayer.getNewestBolus()).thenReturn(BS(timestamp = lastBolusTime, type = BS.Type.SMB, amount = 0.3, iCfg = someICfg))
 
         val result = loopPlugin.applySMBRequest(mock<APSResult> { on { smb } doReturn 0.5 })

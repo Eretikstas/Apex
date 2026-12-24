@@ -3,6 +3,7 @@ package app.aaps.plugins.aps.openAPSAIMI.safety
 import app.aaps.plugins.aps.openAPSAIMI.aimiFmt0
 import app.aaps.plugins.aps.openAPSAIMI.aimiFmt1
 import app.aaps.plugins.aps.openAPSAIMI.aimiFmt2
+import app.aaps.plugins.aps.openAPSAIMI.smb.MaxSmbLadder
 import kotlin.math.max
 import kotlin.math.min
 
@@ -21,12 +22,14 @@ internal object AimiLegacySmbCapMath {
         bg: Double,
         honeymoon: Boolean,
         slopeFromMinDeviation: Double,
+        shortAvgDeltaMgdl5m: Double,
         mealLunchDinnerOrHc: Boolean,
         maxSmb: Double,
         maxSmbHb: Double,
     ): Double = if (isExplicitAdvisorRun) {
         max(maxSmbHb, 10.0)
-    } else if ((bg > 120 && !honeymoon && slopeFromMinDeviation >= 1.0) || (mealLunchDinnerOrHc && bg > 100)) {
+    } else if ((bg > 120 && !honeymoon && slopeFromMinDeviation >= 1.0 &&
+            !MaxSmbLadder.riseIsOver(shortAvgDeltaMgdl5m)) || (mealLunchDinnerOrHc && bg > 100)) {
         maxSmbHb
     } else {
         maxSmb

@@ -40,4 +40,16 @@ class SmbThrottleFromTrendTest {
             assertEquals(0.3, throttleFromGlucoseTrend(peak, delta, 100.0, 140.0).smbFactor)
         }
     }
+
+    @Test
+    fun aFlatOrFallingGlucoseNeverGetsMoreThanARisingOne() {
+        for (stage in ActivityStage.entries) for (activity in listOf(0.0, 0.3, 0.8)) for (bg in listOf(101.0, 140.0, 160.0, 200.0)) {
+            val state = InsulinActionState.default().copy(onsetConfirmed = false, activityStage = stage, activityNow = activity)
+            val rising = throttleFromGlucoseTrend(state, 2.0, targetBg = 100.0, currentBg = bg).smbFactor
+            for (delta in listOf(0.0, -0.1, -4.0)) {
+                val other = throttleFromGlucoseTrend(state, delta, targetBg = 100.0, currentBg = bg).smbFactor
+                assertTrue(other <= rising, "stage=$stage activity=$activity bg=$bg delta=$delta: $other > $rising")
+            }
+        }
+    }
 }

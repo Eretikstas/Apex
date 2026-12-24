@@ -120,6 +120,7 @@ internal fun decidePkpdGuardEndoDampenRedCarpetAndCapSmb(
         bg = bg,
         honeymoon = honeymoon,
         slopeFromMinDeviation = ctx.mealData.slopeFromMinDeviation,
+        shortAvgDeltaMgdl5m = shortAvgDelta.toDouble(),
         mealLunchDinnerOrHc = mealTime || lunchTime || dinnerTime || highCarbTime,
         maxSmb = state.maxSmb(),
         maxSmbHb = state.maxSmbHb(),

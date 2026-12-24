@@ -10,13 +10,17 @@ import app.aaps.core.data.time.T
  * that comes exactly one interval after the last SMB (1-minute CGM, or an interval equal to the CGM
  * interval) finds the bolus a second too young and the SMB waits for the next run (#3426).
  *
+ * The tolerance must be longer than the delay between the loop run that orders a bolus and the time
+ * on the bolus record (7 to 9 s measured upstream). With 6 s the next run could find the bolus a few
+ * seconds too young, so the loop gave an SMB on every second run only.
+ *
  * All checks must use this same rule. A later check reads the clock later, so with the same rule it
  * can only refuse what the APS allowed when a new bolus came in. With a stricter rule it threw away
  * SMBs the APS had allowed (#5362).
  */
 object SmbIntervalGate {
 
-    const val TOLERANCE_MS = 6_000L
+    const val TOLERANCE_MS = 15_000L
 
     /** True when the last bolus is too recent for another SMB. */
     fun tooSoon(lastBolusTime: Long, intervalMinutes: Int, now: Long): Boolean =

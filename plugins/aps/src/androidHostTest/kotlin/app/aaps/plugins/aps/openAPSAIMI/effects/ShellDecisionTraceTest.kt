@@ -1983,10 +1983,11 @@ class ShellDecisionTraceTest {
         setField(tick, "maxSMBHB", 0.5)
         setField(tick, "predictedSMB", 0.0f)
         val profile = profileStub()
-        val rT = RT(runningDynamicIsf = false, insulinReq = 1.5)
+        val rT = RT(runningDynamicIsf = false, units = 1.5, insulinReq = 1.5)
         val glucose = GlucoseStatusAIMI(glucose = 180.0, delta = 2.0, shortAvgDelta = 1.0, longAvgDelta = 1.0, date = now, combinedDelta = 2.0)
+        var stage: Any? = null
         val trace = capture {
-            invokeNamed(
+            stage = invokeNamed(
                 "runSmbDecisionLogAdvisorOneShotAndExecuteInstruction",
                 listOf(
                     tickContext(profile, 180.0),
@@ -2030,6 +2031,10 @@ class ShellDecisionTraceTest {
         }
         assertEquals(30.0, getField(tick, "maxSMB") as Double, 0.001)
         assertEquals(SMB_ONESHOT_TRACE, trace)
+        // V3 already sent its SMB through the final guards. A proposal here would run them twice.
+        val execution = getField(stage!!, "smbExecution")!!
+        assertEquals(0f, getField(execution, "finalSmb") as Float, 0f)
+        assertEquals(1.5, rT.units!!, 0.0)
     }
 
     @Test
