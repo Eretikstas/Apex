@@ -136,6 +136,7 @@ class RealTimeInsulinObserver(private val preferences: Preferences? = null) {
         
         return InsulinActionState(
             onsetConfirmed = onsetConfirmed,
+            onsetFromMeasurement = onsetConfirmed && onsetSource == "slope_alignment",
             onsetConfidenceScore = onsetConfidence,
             timeSinceOnsetMin = timeSinceOnset,
             activityNow = iobActivityNow,

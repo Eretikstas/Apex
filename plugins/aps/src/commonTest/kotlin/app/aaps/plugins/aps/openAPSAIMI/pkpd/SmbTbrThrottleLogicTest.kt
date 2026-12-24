@@ -20,6 +20,7 @@ class SmbTbrThrottleLogicTest {
         residualEffect: Double = 0.5,
     ) = InsulinActionState(
         onsetConfirmed = onsetConfirmed,
+        onsetFromMeasurement = onsetConfirmed,
         onsetConfidenceScore = 0.0,
         timeSinceOnsetMin = 20.0,
         activityNow = activityNow,
@@ -98,5 +99,22 @@ class SmbTbrThrottleLogicTest {
         )
         assertEquals(0.3, throttle.smbFactor)
         assertEquals(5, throttle.intervalAddMin)
+    }
+
+    @Test
+    fun anOnsetKnownOnlyFromTheTimeSinceTheDoseDoesNotRaiseTheSmb() {
+        // Same tick twice: a tail stage on a rise, which the permissive rule would answer with 1.0.
+        val measured = state(stage = ActivityStage.TAIL, activityNow = 0.1, onsetConfirmed = true, residualEffect = 0.1)
+        val timedOnly = measured.copy(onsetFromMeasurement = false)
+        fun factor(s: InsulinActionState) = SmbTbrThrottleLogic.computeThrottle(
+            actionState = s,
+            bgDelta = 2.0,
+            bgRising = true,
+            targetBg = 100.0,
+            currentBg = 135.0,
+        )
+        assertEquals(1.0, factor(measured).smbFactor)
+        assertEquals(0.6, factor(timedOnly).smbFactor)
+        assertTrue("not measured" in factor(timedOnly).reason)
     }
 }

@@ -15,6 +15,15 @@ enum class ActivityStage {
  */
 data class InsulinActionState(
     val onsetConfirmed: Boolean,
+    /**
+     * True only when the glucose itself agreed with the insulin for three ticks.
+     *
+     * [onsetConfirmed] can also come from the time since the dose, which is a timing estimate and
+     * no proof that the insulin is working. The rules that raise the SMB above the cautious factor
+     * ask for this field, so a rise that is only old enough does not open them. A mark restored
+     * from the settings counts as not measured, because its source is not stored with it.
+     */
+    val onsetFromMeasurement: Boolean = false,
     val onsetConfidenceScore: Double,
     val timeSinceOnsetMin: Double,
     val activityNow: Double,
@@ -28,6 +37,7 @@ data class InsulinActionState(
     companion object {
         fun default() = InsulinActionState(
             onsetConfirmed = false,
+            onsetFromMeasurement = false,
             onsetConfidenceScore = 0.0,
             timeSinceOnsetMin = 0.0,
             activityNow = 0.0,

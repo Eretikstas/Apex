@@ -89,15 +89,19 @@ object SmbTbrThrottleLogic {
             )
         }
         
-        // Rule 3b: onset not confirmed, above target, not rising → SMB kept low.
-        // Without this rule a flat or falling BG gets the full factor 1.0 from the default below,
-        // while a rising BG gets 0.6 from rule 2. A falling BG must never get the larger SMB.
-        if (!actionState.onsetConfirmed && currentBg > targetBg) {
+        // Rule 3b: the rules below raise the SMB (0.7 falling, 1.0 tail, 1.0 by default), and they
+        // ask for an onset the glucose itself confirmed. An onset confirmed only because the dose is
+        // older than the insulin peak is a timing estimate, not proof that the insulin is working,
+        // and on a small profile basal it is confirmed on nearly every tick with insulin on board.
+        // Without this rule such a tick jumps from the cautious 0.6 of rule 2 to 1.0 while glucose
+        // is still climbing. It also keeps a flat or falling glucose from taking more than a rising
+        // one, which the default below did.
+        if (!actionState.onsetFromMeasurement) {
             return SmbTbrThrottle(
                 smbFactor = 0.6,
                 intervalAddMin = 3,
                 preferTbr = true,
-                reason = "Onset unconfirmed, BG not rising → SMB kept low"
+                reason = "Onset not measured → SMB kept low"
             )
         }
 

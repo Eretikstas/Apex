@@ -95,8 +95,12 @@ class InsulinObserverOnsetReplayTest {
         val before = throttleFromGlucoseTrend(unconfirmed, 2.0, targetBg = 110.0, currentBg = 135.0)
         val after = throttleFromGlucoseTrend(confirmed, 2.0, targetBg = 110.0, currentBg = 135.0)
         assertEquals(0.6, before.smbFactor)
-        assertTrue(after.smbFactor > before.smbFactor, "factor stayed at ${after.smbFactor}")
-        assertEquals(1.0, after.smbFactor)
+        // The elapsed-peak onset is a timing estimate, so the cautious factor stays.
+        assertTrue(!confirmed.onsetFromMeasurement, confirmed.reason)
+        assertEquals(0.6, after.smbFactor)
+        // With the glucose itself confirming the onset, the same tick takes the permissive rule.
+        val measured = confirmed.copy(onsetFromMeasurement = true)
+        assertEquals(1.0, throttleFromGlucoseTrend(measured, 2.0, targetBg = 110.0, currentBg = 135.0).smbFactor)
     }
 
     @Test
