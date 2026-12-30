@@ -1,5 +1,6 @@
 package app.aaps.plugins.aps.openAPSAIMI.utils
 
+import org.junit.jupiter.api.Assumptions.assumeFalse
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -69,6 +70,7 @@ class AndroidAimiStorageTest {
         // first can never be created there - a deterministic, permission-based write failure that
         // never touches the target file at all.
         assertThat(lockedDir.setWritable(false)).isTrue()
+        assumeTheDirectoryIsReallyLocked(lockedDir)
         try {
             val ok = storage.replaceText(pathOf(file), "new model")
 
@@ -78,6 +80,21 @@ class AndroidAimiStorageTest {
             // JUnit's @TempDir cleanup needs write access back to delete the tree.
             lockedDir.setWritable(true)
         }
+    }
+
+    /**
+     * A process that may ignore the permission bits of a directory cannot show this failure.
+     *
+     * Root is such a process, and the test container runs as root: there `setWritable(false)`
+     * succeeds and the write goes through all the same, so the test would fail on a storage that
+     * is perfectly correct. The probe asks the file system itself rather than guessing from the
+     * user name.
+     */
+    private fun assumeTheDirectoryIsReallyLocked(dir: File) {
+        val probe = File(dir, "probe")
+        val created = runCatching { probe.createNewFile() }.getOrDefault(false)
+        if (created) probe.delete()
+        assumeFalse(created, "this process writes into a directory with no write permission (root), nothing to test")
     }
 
     // --- replaceKeepingBackup ---------------------------------------------------------------------
@@ -126,6 +143,7 @@ class AndroidAimiStorageTest {
         // directory means the sibling ".tmp" file can never be created, so the rotate-to-.bak step
         // never runs and the target is never touched.
         assertThat(lockedDir.setWritable(false)).isTrue()
+        assumeTheDirectoryIsReallyLocked(lockedDir)
         try {
             val ok = storage.replaceKeepingBackup(pathOf(file), "new model")
 

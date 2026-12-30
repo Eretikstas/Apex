@@ -640,8 +640,11 @@ class DexcomOnePlusPlugin @Inject constructor(
             bleRadioPriority.owner.collect { owner ->
                 val lentOut = owner != null
                 aapsLogger.info(LTag.BGSOURCE, "DEXCOM_ONEPLUS_SESSION: radio lease owner=$owner, backing off=$lentOut")
-                runCatching { driver.setRadioBackOff(lentOut) }
-                runCatching { stagingDriver.setRadioBackOff(lentOut) }
+                // Only the instances that exist, as in onStop: asking the registry for "the driver"
+                // would build one just to tell it to use less radio, and a driver that was never built
+                // holds no link to back off.
+                runCatching { host.existingProductionDriver()?.setRadioBackOff(lentOut) }
+                runCatching { host.existingStagingDriver()?.setRadioBackOff(lentOut) }
             }
         }
     }
