@@ -25,6 +25,8 @@ import app.aaps.core.data.format.NumberFormat
 import app.aaps.shared.tests.AAPSLoggerTest
 import app.aaps.plugins.aps.openAPS.DeltaCalculator
 import app.aaps.plugins.aps.openAPSAIMI.AIMIAdaptiveBasal
+import app.aaps.plugins.aps.openAPSAIMI.aimiFmt0
+import app.aaps.plugins.aps.openAPSAIMI.aimiFmt2
 import app.aaps.plugins.aps.openAPSAIMI.GlucoseStatusCalculatorAimi
 import app.aaps.plugins.aps.openAPSAIMI.autodrive.estimator.ContinuousStateEstimator
 import app.aaps.plugins.aps.openAPSAIMI.autodrive.controller.MpcController
@@ -93,6 +95,7 @@ import org.mockito.Mockito
 import org.mockito.invocation.InvocationOnMock
 import org.mockito.stubbing.Answer
 import java.io.File
+import kotlin.math.exp
 
 /**
  * Runs the whole AIMI tick over a recorded day of glucose and insulin, and prints what it would
@@ -102,19 +105,32 @@ import java.io.File
  * It answers "what would the loop do in these fifteen hours", and it is skipped unless the
  * environment names a file to replay, so a normal test run does not touch it.
  *
- * The glucose is what the sensor really saw and the insulin on board is what the pump really gave,
- * so a dose this bench prints did NOT change the next glucose. It shows the intent of the tick at a
- * real state, not a closed loop.
+ * Two ways to run it.
  *
- * Input CSV: `ts,mgdl,iob,activity,basal`, one line per reading, oldest first.
+ * Open loop, `ts,mgdl,iob,activity,basal`: the glucose is what the sensor really saw and the insulin
+ * on board is what the pump really gave, so a dose this bench prints did NOT change the next
+ * glucose. It shows the intent of a tick at a real state.
+ *
+ * Closed loop, `ts,mgdl,iob,drift,basal`: only the first glucose is read from the file, and from
+ * there the loop runs on its own. Every dose it asks for is given, by a bolus or by the temp basal
+ * it set, and the glucose answers them. `drift` is what moved the glucose on the recorded day apart
+ * from insulin - the meals, the night rise, the illness - taken out of the record by subtracting
+ * the insulin the pump really gave. The pump's own doses are then gone: the loop meets the day's
+ * food and its own insulin, and nothing else.
  */
 class AimiTickReplayBench {
+
+    /** Readings before the first decision: the engine needs a past to read a trend from. */
+    private val WARMUP = 12
+
 
     @Test
     fun replayARecordedDay() {
         val path = System.getenv("AIMI_REPLAY_CSV")
         assumeTrue(path != null, "set AIMI_REPLAY_CSV to a recorded day to run this bench")
-        val rows = File(path!!).readLines().drop(1).filter { it.isNotBlank() }.map { line ->
+        val lines = File(path!!).readLines().filter { it.isNotBlank() }
+        val closedLoop = lines.first().contains("drift")
+        val rows = lines.drop(1).map { line ->
             val p = line.split(",")
             Row(p[0].toLong(), p[1].toDouble(), p[2].toDouble(), p[3].toDouble(), p[4].toDouble())
         }
@@ -127,10 +143,152 @@ class AimiTickReplayBench {
             // governors, the prediction authority, the anticipation floors, the hyper release.
             Config("allMechanisms", childCaps, allAimiOn = true),
         )
-        for (c in configs) runConfig(c, rows, path)
+        for (c in configs) if (closedLoop) runClosedLoop(c, rows, path) else runConfig(c, rows, path)
     }
 
     private class Config(val label: String, val overrides: Map<String, Any>, val allAimiOn: Boolean)
+
+    /**
+     * The loop on its own: it gives the insulin, and the glucose answers it.
+     *
+     * Each tick the pump of this bench carries out what the tick asked - the bolus, and the temp
+     * basal until the next decision - and the glucose moves by the day's own drift minus what that
+     * insulin took away. Nothing of the pump's real doses is left in the record the engine reads,
+     * so the loop never meets insulin it did not give.
+     */
+    private fun runClosedLoop(config: Config, rows: List<Row>, path: String) {
+        val label = config.label
+        val history = History(File(path), simulated = true)
+        val tick = newTick(config, history)
+        val pharmacy = Pharmacy()
+        val out = StringBuilder("ts,mgdl,iob,rate,dur,smb,reason\n")
+        // The hour before the first decision is the real one, so the engine starts with a past.
+        for (i in 0 until WARMUP) history.pushReading(rows[i].ts, rows[i].mgdl)
+        var bg = rows[WARMUP].mgdl
+        var runningRate = rows[WARMUP].basal
+        var runningSince = rows[WARMUP].ts
+        var smbCount = 0
+        var smbSum = 0.0
+        var basalSum = 0.0
+        var holds = 0
+        var errors = 0
+        for (i in WARMUP until rows.size - 1) {
+            val r = rows[i]
+            val stepMs = rows[i + 1].ts - r.ts
+            history.now = r.ts
+            history.iob = pharmacy.iobAt(r.ts)
+            history.activity = pharmacy.activityAt(r.ts)
+            history.pushReading(r.ts, bg)
+            val minutesRunning = ((r.ts - runningSince) / 60_000L).toInt()
+            val rt = try {
+                tick.determine_basal(
+                    glucose_status = history.statusNow(),
+                    currenttemp = CurrentTemp(duration = 30, rate = runningRate, minutesrunning = minutesRunning),
+                    iob_data_array = iobArray(Row(r.ts, bg, history.iob, history.activity, r.basal)),
+                    profile = profileFor(r),
+                    autosens_data = AutosensResult(ratio = 1.0),
+                    mealData = MealData(),
+                    microBolusAllowed = true,
+                    currentTime = r.ts,
+                    flatBGsDetected = false,
+                    dynIsfMode = true,
+                    uiInteraction = Mockito.mock(UiInteraction::class.java),
+                    effective_dia_hours = 6.0,
+                    effective_peak_minutes = 55.0,
+                )
+            } catch (t: Throwable) {
+                errors++
+                null
+            }
+            if (rt != null && rt.reason.toString().contains("safe hold")) holds++
+            val smb = rt?.units ?: 0.0
+            if (smb > 0.0) {
+                smbCount++
+                smbSum += smb
+                pharmacy.add(r.ts, smb)
+                history.addBolus(r.ts, smb)
+            }
+            rt?.rate?.let { asked ->
+                runningRate = asked
+                runningSince = r.ts
+                history.addTempBasal(r.ts, asked, (rt.duration ?: 30).toLong())
+            }
+            // What the temp basal adds or takes away against the profile, over this step.
+            val basalDelta = (runningRate - r.basal) * stepMs / 3_600_000.0
+            basalSum += basalDelta
+            pharmacy.add(r.ts + stepMs / 2, basalDelta)
+            out.append(r.ts).append(',').append(aimiFmt0(bg)).append(',').append(aimiFmt2(history.iob)).append(',')
+                .append(rt?.rate ?: -1.0).append(',').append(rt?.duration ?: -1).append(',')
+                .append(smb).append(',').append('"')
+                .append((rt?.reason?.toString() ?: "").replace("\"", "'").replace("\n", " | ").take(2000))
+                .append('"').append('\n')
+            // The glucose answers: the day's own drift, less what this insulin took away.
+            bg = (bg + r.drift - isfAt(r.ts) * pharmacy.absorbed(r.ts, rows[i + 1].ts)).coerceIn(39.0, 600.0)
+        }
+        val report = File("$path.$label.loop.csv")
+        report.writeText(out.toString())
+        val trace = history.simulatedReadings()
+        val inRange = trace.count { it in 70.0..180.0 } * 100.0 / trace.size
+        val low = trace.count { it < 70.0 } * 100.0 / trace.size
+        val high = trace.count { it > 250.0 } * 100.0 / trace.size
+        println(
+            "LOOP[$label] ticks=${rows.size - WARMUP - 1} errors=$errors holds=$holds boluses=$smbCount " +
+                "bolusU=${aimiFmt2(smbSum)} basalDeltaU=${aimiFmt2(basalSum)} " +
+                "bg mean=${aimiFmt0(trace.average())} min=${aimiFmt0(trace.min())} max=${aimiFmt0(trace.max())} " +
+                "inRange=${aimiFmt0(inRange)}% low=${aimiFmt0(low)}% over14=${aimiFmt0(high)}% -> ${report.absolutePath}"
+        )
+    }
+
+    /** Her own sensitivity: 7.5 mmol/L per unit until ten in the morning, 8.5 after. */
+    private fun isfAt(ms: Long): Double {
+        val hour = ((ms / 3_600_000L + 3) % 24).toInt()
+        return if (hour < 10) 7.5 * 18.018 else 8.5 * 18.018
+    }
+
+    /**
+     * The insulin this bench gave, and what it is doing now.
+     *
+     * One exponential curve per dose, peak at 55 minutes and six hours of action - the insulin in
+     * her pump. A temp basal enters it as a small dose per step, for what it adds to or takes from
+     * the profile, so a zero temp really is less insulin and not simply a smaller number in a log.
+     */
+    private class Pharmacy {
+
+        private val doses = mutableListOf<Pair<Long, Double>>()
+
+        fun add(atMs: Long, units: Double) {
+            if (units != 0.0) doses += atMs to units
+        }
+
+        fun iobAt(ms: Long): Double = doses.sumOf { (at, u) -> u * remaining((ms - at) / 60_000.0) }
+
+        fun activityAt(ms: Long): Double = doses.sumOf { (at, u) -> u * action((ms - at) / 60_000.0) }
+
+        /** The units that acted between the two moments: what the glucose answers to. */
+        fun absorbed(fromMs: Long, toMs: Long): Double {
+            val delivered = doses.filter { it.first > fromMs && it.first <= toMs }.sumOf { it.second }
+            return iobAt(fromMs) + delivered - iobAt(toMs)
+        }
+
+        private fun remaining(minutes: Double): Double {
+            if (minutes < 0.0 || minutes > TD) return if (minutes < 0.0) 0.0 else 0.0
+            return 1.0 - S * (1.0 - A) * ((minutes * minutes / (TAU * TD * (1.0 - A)) - minutes / TAU - 1.0) * exp(-minutes / TAU) + 1.0)
+        }
+
+        private fun action(minutes: Double): Double {
+            if (minutes < 0.0 || minutes > TD) return 0.0
+            return (S / (TAU * TAU)) * minutes * (1.0 - minutes / TD) * exp(-minutes / TAU)
+        }
+
+        private companion object {
+
+            const val TD = 360.0
+            const val TP = 55.0
+            val TAU = TP * (1 - TP / TD) / (1 - 2 * TP / TD)
+            val A = 2 * TAU / TD
+            val S = 1 / (1 - A + (1 + A) * exp(-TD / TAU))
+        }
+    }
 
     private fun runConfig(config: Config, rows: List<Row>, path: String) {
         val label = config.label
@@ -143,7 +301,7 @@ class AimiTickReplayBench {
         var errors = 0
         var holds = 0
         for ((i, r) in rows.withIndex()) {
-            if (i < 12) continue
+            if (i < WARMUP) continue
             history.now = r.ts
             history.iob = r.iob
             history.activity = r.activity
@@ -191,7 +349,15 @@ class AimiTickReplayBench {
         println("REPLAY[$label] ticks=${rows.size - 12} errors=$errors holds=$holds smb=$smbCount sum=${"%.2f".format(smbSum)} zeroTemp=$zeroTemp -> ${report.absolutePath}")
     }
 
-    private class Row(val ts: Long, val mgdl: Double, val iob: Double, val activity: Double, val basal: Double)
+    /**
+     * One line of the file. The fourth column is the insulin activity of the recorded day in an open
+     * loop, and the drift of the day - everything that moved the glucose apart from insulin - in a
+     * closed one.
+     */
+    private class Row(val ts: Long, val mgdl: Double, val iob: Double, val activity: Double, val basal: Double) {
+
+        val drift: Double get() = activity
+    }
 
     private fun statusFor(rows: List<Row>, i: Int): GlucoseStatusAIMI {
         val now = rows[i]
@@ -236,7 +402,7 @@ class AimiTickReplayBench {
      * [now] is moved to each reading before the tick runs, so every "how long ago" the engines ask
      * is the real one of that moment, not the wall clock of the test machine.
      */
-    private class History(csv: File) {
+    private class History(csv: File, private val simulated: Boolean = false) {
 
         var now: Long = 0L
         var iob: Double = 0.0
@@ -254,9 +420,47 @@ class AimiTickReplayBench {
         private val tempBasals = mutableListOf<TB>()
         val readings = mutableListOf<GV>()
 
+        /** The glucose this run has lived through: the real past, then what the loop itself made. */
+        private val simulatedTrace = mutableListOf<Double>()
+
+        fun pushReading(atMs: Long, mgdl: Double) {
+            readings += GV(
+                timestamp = atMs, raw = null, value = mgdl,
+                trendArrow = TrendArrow.NONE, noise = null, sourceSensor = SourceSensor.UNKNOWN,
+            )
+            simulatedTrace += mgdl
+        }
+
+        fun simulatedReadings(): List<Double> = simulatedTrace
+
+        fun addBolus(atMs: Long, units: Double) {
+            boluses += BS(timestamp = atMs, amount = units, type = BS.Type.SMB, iCfg = insulin)
+        }
+
+        fun addTempBasal(atMs: Long, rate: Double, minutes: Long) {
+            tempBasals += TB(
+                timestamp = atMs, type = TB.Type.NORMAL, isAbsolute = true,
+                rate = rate, duration = (if (minutes > 0) minutes else 30L) * 60_000L,
+            )
+        }
+
+        /** The trend the engine reads, built from the glucose this run has made. */
+        fun statusNow(): GlucoseStatusAIMI {
+            val last = readings.takeLast(10).reversed()
+            val head = last.first()
+            fun back(n: Int) = last.getOrNull(n)?.value ?: head.value
+            return GlucoseStatusAIMI(
+                glucose = head.value, noise = 0.0,
+                delta = head.value - back(1),
+                shortAvgDelta = (head.value - back(3)) / 3.0,
+                longAvgDelta = (head.value - back(9)) / 9.0,
+                date = head.timestamp,
+            )
+        }
+
         init {
             val events = File(csv.path + ".events")
-            if (events.exists()) for (line in events.readLines().drop(1).filter { it.isNotBlank() }) {
+            if (!simulated && events.exists()) for (line in events.readLines().drop(1).filter { it.isNotBlank() }) {
                 val p = line.split(",")
                 val ts = p[1].toLong()
                 when (p[0]) {
@@ -274,7 +478,7 @@ class AimiTickReplayBench {
                     }
                 }
             }
-            for (line in csv.readLines().drop(1).filter { it.isNotBlank() }) {
+            if (!simulated) for (line in csv.readLines().drop(1).filter { it.isNotBlank() }) {
                 val p = line.split(",")
                 readings += GV(
                     timestamp = p[0].toLong(), raw = null, value = p[1].toDouble(),
