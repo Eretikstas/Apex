@@ -537,40 +537,6 @@ class BasalNeuralLearner @Inject constructor(
 
     fun getGovernanceSnapshot(): GovernanceSnapshot = stateLock.withLock { lastGovernanceSnapshot }
 
-    /**
-     * CSV header: legacy columns, then the physio-context columns (mirror of the SMB schema), then the
-     * causal columns of [BasalCsvSchema]. New columns are always appended at the end so an old row
-     * stays readable: the parser matches by name, and a name it cannot find is "unknown", not zero.
-     */
-    private val basalCsvHeader: String =
-        "timestamp,bg,eventualBg,basal,target,accel,duraMin,duraAvg,iob,t3cAgg,basalScale," +
-            (SmbRefinementFeatureSchema.latentFeatureNames +
-                SmbRefinementFeatureSchema.modeFeatureNames +
-                SmbRefinementFeatureSchema.causalFeatureNames +
-                BasalCsvSchema.causalColumns).joinToString(",")
-
-    /**
-     * Ensure the CSV header is the current one. Fresh file → write it. Existing file with an older
-     * header → replace the header line in place. Old data rows keep their own width; the parser reads
-     * by column name, so a column they do not have is read as absent (schema versioning + backfill).
-     */
-    private fun ensureCsvSchema(file: AimiPath) {
-        if (!storage.exists(file)) {
-            storage.writeText(file, basalCsvHeader + "\n")
-            return
-        }
-        val firstLine = storage.readFirstLine(file) ?: ""
-        if (firstLine != basalCsvHeader) {
-            val lines = storage.readLines(file).toMutableList()
-            if (lines.isEmpty()) {
-                storage.writeText(file, basalCsvHeader + "\n")
-            } else {
-                lines[0] = basalCsvHeader
-                storage.writeText(file, lines.joinToString("\n") + "\n")
-            }
-        }
-    }
-
     private fun trainingRow(
         bg: Double,
         eventualBg: Double,
@@ -590,10 +556,10 @@ class BasalNeuralLearner @Inject constructor(
             "$bolusInsulinU,$cobGrams\n"
     }
 
+    private val recordsCsv = BasalAdaptiveRecordsCsv(storage)
+
     internal fun appendTrainingRow(row: String) {
-        val file = storage.file("basal_adaptive_records.csv")
-        ensureCsvSchema(file)
-        storage.appendText(file, row)
+        recordsCsv.append(row)
     }
 
     private fun updateGovernanceWindow(

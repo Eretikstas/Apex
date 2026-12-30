@@ -273,6 +273,11 @@ enum class NotificationId(
     // same reason as above.
     BLUETOOTH_PERMISSION_MISSING(IMPORTANT, PUMP),
 
+    // The settings file cannot be written, so settings and pump data are in memory only, and a restart goes back
+    // to the old ones (#5828). It removes itself once a save works. IMPORTANT, not URGENT: AAPS and the pump work
+    // until then. Appended at the END of the upstream block for the same reason as above.
+    SETTINGS_NOT_SAVED(IMPORTANT, SYSTEM),
+
     // ---- Fork entries (ONE+/Libre 3 native, AIMI, calibration) ----
     // Kept after the upstream block on purpose: upstream keeps appending at its end, so a future
     // merge renumbers only these, which this fork controls, rather than any upstream id.

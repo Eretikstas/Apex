@@ -234,6 +234,17 @@ alert_sound_low_glucose|StringKey|true
 alert_sound_other_alarms|StringKey|true
 allow_hardware_pump|BooleanNonKey|true
 always_use_shortavg|BooleanKey|true
+apex_address|ApexStringKey|true
+apex_alarm_duration|ApexIntNonKey|true
+apex_bt_password_alternate|ApexStringKey|false
+apex_bt_password|ApexStringKey|true
+apex_driver_trace|ApexBooleanKey|true
+apex_exact_basal|ApexStringKey|true
+apex_heartbeat_period|ApexIntKey|true
+apex_hold_link|ApexBooleanKey|true
+apex_refill_event|ApexBooleanKey|true
+apex_serial_number|ApexStringKey|true
+apex_told_driver_version|ApexStringNonKey|false
 app_expiration_%s|LongComposedKey|true
 application_password|StringKey|true
 application_pin|StringKey|true
@@ -456,6 +467,7 @@ key_aimi_auditor_profile_factors|BooleanKey|true
 key_aimi_autodrive_aggressive_smb_floor|BooleanKey|true
 key_aimi_autodrive_v3_authoritative|BooleanKey|true
 key_aimi_basal_channel_safety_guards|BooleanKey|true
+key_aimi_basal_prediction_brake|BooleanKey|true
 key_aimi_basal_projected_error|BooleanKey|true
 key_aimi_basal_slew_limit|BooleanKey|true
 key_aimi_basal_stack_terminal_cap|BooleanKey|true
@@ -746,6 +758,8 @@ nsclient_token|StringKey|true
 nsclientinternal_api_secret|StringKey|true
 nsclientinternal_url|StringKey|true
 oa_aimi_endo_flare_started_at_ms|AimiLongKey|true
+oa_aimi_insulin_observer_episode_bolus_at_ms|AimiLongKey|false
+oa_aimi_insulin_observer_onset_at_ms|AimiLongKey|false
 oa_aimi_last_legacy_prebolus_time_ms|AimiLongKey|true
 oa_aimi_last_prebolus_time_ms|AimiLongKey|true
 oa_aimi_pending_legacy_prebolus_expiry_ms|AimiLongKey|true
