@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 sealed interface MaintenanceEvent {
@@ -104,13 +105,23 @@ class MaintenanceViewModel(
     private val _directoryPath = MutableStateFlow<String?>(null)
     val directoryPath: StateFlow<String?> = _directoryPath.asStateFlow()
 
+    // Where the slow part of every action on this screen runs: file work, the preference store, the
+    // database. Not a constructor parameter because the graph builds this class and CoroutineDispatcher
+    // has no binding; internal so a test can run it in virtual time, the same seam as
+    // [ImportViewModel.applyDispatcher].
+    //
+    // Without it the work of a finished test was still on a real IO thread when the class ended and
+    // `Dispatchers.resetMain()` ran. Its continuation then asked for a main dispatcher that was gone,
+    // and the failure surfaced in whichever test happened to start next in that JVM.
+    internal var ioDispatcher: CoroutineDispatcher = aapsIoDispatcher
+
     init {
         refreshExportConfig()
     }
 
     fun refreshExportConfig() {
         viewModelScope.launch {
-            val (config, accessGranted, path) = withContext(aapsIoDispatcher) {
+            val (config, accessGranted, path) = withContext(ioDispatcher) {
                 Triple(importExportPrefs.getExportConfig(), fileListProvider.isDirectoryAccessGranted(), fileListProvider.directoryPath())
             }
             _exportConfig.value = config
@@ -207,7 +218,7 @@ class MaintenanceViewModel(
 
     fun sendLogs() {
         maintenanceAction("sending logs") {
-            val result = withContext(aapsIoDispatcher) {
+            val result = withContext(ioDispatcher) {
                 maintenance.executeSendLogs()
             }
             val message = buildResultMessage(
@@ -221,7 +232,7 @@ class MaintenanceViewModel(
 
     fun deleteLogs() {
         maintenanceAction("deleting logs", onError = { e -> fabricPrivacy.logException(e) }) {
-            withContext(aapsIoDispatcher) { maintenance.deleteLogs(5) }
+            withContext(ioDispatcher) { maintenance.deleteLogs(5) }
             uel.log(Action.DELETE_LOGS, Sources.Maintenance)
             _events.emit(MaintenanceEvent.Snackbar(rh.gs(CoreUiStrings.logs_deleted)))
         }
@@ -231,7 +242,7 @@ class MaintenanceViewModel(
 
     fun resetApsResults() {
         maintenanceAction("clearing aps results") {
-            withContext(aapsIoDispatcher) { persistenceLayer.clearApsResults() }
+            withContext(ioDispatcher) { persistenceLayer.clearApsResults() }
             aapsLogger.debug("Aps results cleared")
         }
         uel.log(Action.RESET_APS_RESULTS, Sources.Maintenance)
@@ -239,7 +250,7 @@ class MaintenanceViewModel(
 
     fun cleanupDatabases() {
         maintenanceAction("cleaning up databases") {
-            val result = withContext(aapsIoDispatcher) {
+            val result = withContext(ioDispatcher) {
                 persistenceLayer.cleanupDatabase(dateUtil.now() - T.days(93).msecs(), deleteTrackedChanges = true)
             }
             if (result.isNotEmpty()) {
@@ -252,7 +263,7 @@ class MaintenanceViewModel(
 
     fun resetDatabases() {
         maintenanceAction("clearing databases") {
-            withContext(aapsIoDispatcher) {
+            withContext(ioDispatcher) {
                 persistenceLayer.clearDatabases()
                 for (plugin in activePlugin.getSpecificPluginsListByInterface(OwnDatabasePlugin::class)) {
                     (plugin as OwnDatabasePlugin).clearAllTables()
@@ -294,7 +305,7 @@ class MaintenanceViewModel(
     fun exportCsv() {
         uel.log(Action.EXPORT_CSV, Sources.Maintenance)
         maintenanceAction("exporting csv") {
-            val result = withContext(aapsIoDispatcher) {
+            val result = withContext(ioDispatcher) {
                 importExportPrefs.executeCsvExport()
             }
             val message = buildResultMessage(
@@ -329,7 +340,7 @@ class MaintenanceViewModel(
 
     fun connectGoogleDrive() {
         val info = cloudDirectoryManager.getCloudDirectoryInfo()
-        viewModelScope.launch(aapsIoDispatcher) {
+        viewModelScope.launch(ioDispatcher) {
             try {
                 if (info.hasCredentials) {
                     if (cloudDirectoryManager.testConnection()) {
@@ -394,7 +405,7 @@ class MaintenanceViewModel(
 
     fun reauthorize() {
         cloudDirectoryManager.clearCloudSettings()
-        viewModelScope.launch(aapsIoDispatcher) {
+        viewModelScope.launch(ioDispatcher) {
             startAuthAndComplete()
         }
     }
@@ -525,7 +536,7 @@ class MaintenanceViewModel(
         viewModelScope.launch {
             // Stop first: from here on this phone sends nothing to the pump or the sensor.
             aapsStop.stop(Sources.Maintenance)
-            val (result, devices) = withContext(aapsIoDispatcher) {
+            val (result, devices) = withContext(ioDispatcher) {
                 val devices = deviceHandovers.collect()
                 importExportPrefs.executeExport(password, devices) to devices
             }
@@ -556,7 +567,7 @@ class MaintenanceViewModel(
 
     private fun doExport(password: String) {
         viewModelScope.launch {
-            val result = withContext(aapsIoDispatcher) {
+            val result = withContext(ioDispatcher) {
                 importExportPrefs.executeExport(password)
             }
             val message = buildExportResultMessage(result)

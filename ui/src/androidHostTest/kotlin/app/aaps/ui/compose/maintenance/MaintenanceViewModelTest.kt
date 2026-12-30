@@ -107,6 +107,10 @@ internal class MaintenanceViewModelTest {
             activePlugin, persistenceLayer, fabricPrivacy, uel, dataSyncSelectorXdrip, pumpSync,
             iobCobCalculator, overviewData, overviewDataCache, nsClient, dateUtil, aapsStop, deviceHandovers
         )
+        // Keep the slow half of every action in virtual time too. On the real IO dispatcher it ran on
+        // a real thread, and work still in flight when this class ended resumed on a main dispatcher
+        // that `tearDown` had already reset - the failure then landed on the next test of the JVM.
+        sut.ioDispatcher = UnconfinedTestDispatcher()
     }
 
     @AfterEach
