@@ -228,7 +228,7 @@ dependencies {
     // also what the iOS driver links. Nothing to exclude any more.
     //  - :pump:apex is the Apex v4 driver (russoturisto2026-create, vendored, see pump/apex/UPSTREAM.md).
     //    It replaces our ATC3 driver in the app (user 21.11); :pump:atc3 stays only for its tests.
-    val pumpExclusions = setOf(":pump:virtual", ":pump:atc3-emulator", ":pump:atc3")
+    val pumpExclusions = setOf(":pump:apex:emulator", ":pump:virtual", ":pump:atc3-emulator", ":pump:atc3")
     rootProject.subprojects
         .filter { it.path.startsWith(":pump:") && it.path !in pumpExclusions && it.buildFile.exists() }
         .forEach { pump ->

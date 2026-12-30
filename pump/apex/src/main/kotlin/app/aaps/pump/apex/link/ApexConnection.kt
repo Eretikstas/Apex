@@ -14,6 +14,7 @@ import app.aaps.pump.apex.R
 import app.aaps.pump.apex.keys.ApexBooleanKey
 import app.aaps.pump.apex.keys.ApexStringKey
 import app.aaps.pump.apex.protocol.ApexFrame
+import app.aaps.pump.apex.pulse.HeartbeatOverdue
 import app.aaps.pump.apex.trace.ApexTrace
 import app.aaps.pump.apex.trace.ApexTraceCat
 import dev.zacsweers.metro.Inject
@@ -23,7 +24,7 @@ import dev.zacsweers.metro.SingleIn
 /**
  * The link to the pump: bringing it up and letting it go, and the Bluetooth password it is brought up
  * under. What travels over it is the [Listener]'s. A held link that went quiet is found by the watch
- * over the heartbeat, see `HeartbeatOverdueDeep`.
+ * over the heartbeat, see `HeartbeatOverdue`.
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -31,7 +32,7 @@ class ApexConnection(
     private val aapsLogger: AAPSLogger,
     private val rxBus: RxBus,
     private val preferences: Preferences,
-    private val apexBLE: ApexBLE,
+    private val apexBLE: ApexBleTransport,
     private val trace: ApexTrace,
     private val notificationManager: NotificationManager,
     private val rh: ResourceHelper,
@@ -294,19 +295,19 @@ class ApexConnection(
     }
 
     /**
-     * After a password change, try the other reading once rather than give up: the pump can have
-     * taken the payload literally, and the password cannot be read back. The second reading is
-     * cleared either way.
+     * After a password change, try the other passwords the pump may hold, each once, rather than give
+     * up: the pump can have taken the payload literally or, when its answer was lost, kept the old
+     * one; the password cannot be read back. See `ApexPumpSetup.changeBtPassword`.
      *
      * @return true when a new value was stored and the next connection is to try it
      */
     private fun tryAlternatePassword(): Boolean {
-        val alternate = preferences.get(ApexStringKey.ApexBtPasswordAlternate)
-        preferences.put(ApexStringKey.ApexBtPasswordAlternate, "")
-        if (alternate.isBlank() || alternate == preferences.get(ApexStringKey.ApexBtPassword)) return false
-        aapsLogger.warn(LTag.PUMP, "Apex: the pump refused the password its last change asked for, presenting the payload read literally instead")
+        val next = ApexBtPassword.nextAlternate(preferences.get(ApexStringKey.ApexBtPasswordAlternate), preferences.get(ApexStringKey.ApexBtPassword))
+        preferences.put(ApexStringKey.ApexBtPasswordAlternate, next?.second ?: "")
+        if (next == null) return false
+        aapsLogger.warn(LTag.PUMP, "Apex: the pump refused the password its last change may have left, presenting the next one it may hold")
         trace.event(ApexTraceCat.SESS, "auth_alternate")
-        preferences.put(ApexStringKey.ApexBtPassword, alternate)
+        preferences.put(ApexStringKey.ApexBtPassword, next.first)
         rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
         return true
     }
