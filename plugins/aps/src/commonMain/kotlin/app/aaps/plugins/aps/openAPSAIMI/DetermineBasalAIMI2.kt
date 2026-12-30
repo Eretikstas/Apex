@@ -9207,6 +9207,9 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 v.isfUsedMgdlPerU?.let { put("hyper_clamp_isf_mgdl_per_u", it) }
                 v.stackCanBreachFloor?.let { put("hyper_clamp_stack_can_breach", it) }
                 v.physicalMinDoseIsfMgdl?.let { put("hyper_clamp_physical_min_dose_isf_mgdl", it) }
+                // The floor-artefact lift needs `!hyper_clamp_applied`, so a clamped tick can never
+                // be lifted however the key is set. Counted here instead of inferred from two fields.
+                put("veto_lift_blocked_by_clamp", v.applied && work.lastTubeFloorArtefactStrict)
             }
             put("hypo_floor_mgdl", outcome.hypoFloorMgdl)
             put("kappa_mgdl_per_u", outcome.kappaMgdlPerU)
