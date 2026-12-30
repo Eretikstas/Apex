@@ -53,6 +53,7 @@ import app.aaps.plugins.aps.openAPSAIMI.wcycle.WCycleInfo
  * See `_docs/kmp/annex-8-state-replay-and-extraction-contract.md`, lot E2.
  */
 internal class AimiTickWorkingState {
+    val basalTraining = BasalTrainingTick()
     /**
      * The AIMI ML plugin tick of this run, or null (simulations, replays, tests). Set by
      * `determine_basal`, read by `calculateSMBFromModel`. Never carried to the next tick.

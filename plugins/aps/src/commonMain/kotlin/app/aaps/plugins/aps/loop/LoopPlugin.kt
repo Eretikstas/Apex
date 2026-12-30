@@ -731,9 +731,10 @@ class LoopPlugin(
                             lastRun.lastTBRRequest = lastRun.lastAPSRun
                             if (tbrResult.enacted || tbrResult.success) {
                                 lastRun.lastTBREnact = dateUtil.now()
-                                // deliverAt is used to prevent executing too old SMB request (older than 1 min)
-                                // executing TBR may take some time thus give more time to SMB
-                                resultAfterConstraints.deliverAt = lastRun.lastTBREnact
+                                // Keep the APS decision timestamp. Refreshing deliverAt after the TBR
+                                // would make an old SMB look fresh and bypass CommandSMBBolus' age
+                                // guard when the pump is slow. The queue applies the one-minute grace
+                                // window to the original decision, including time spent programming TBR.
                                 rxBus.send(EventLoopUpdateGui())
                                 if (resultAfterConstraints.isBolusRequested) {
                                     val smbResult = applySMBRequest(resultAfterConstraints)

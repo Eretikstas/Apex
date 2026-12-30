@@ -260,6 +260,27 @@ class LoopPluginTest : TestBaseWithProfile() {
     }
 
     @Test
+    fun `SMB queue receives the original APS decision timestamp`() = runTest {
+        whenever(preferences.get(IntKey.ApsMaxSmbFrequency)).thenReturn(3)
+        whenever(persistenceLayer.getNewestBolus()).thenReturn(null)
+        whenever(virtualPumpPlugin.isInitialized()).thenReturn(true)
+        whenever(persistenceLayer.getRunningModeActiveAt(anyLong())).thenReturn(RM(timestamp = 0, mode = RM.Mode.CLOSED_LOOP, duration = 0))
+        val decisionTime = dateUtil.now() - T.secs(75).msecs()
+        val result = mock<APSResult> {
+            on { smb } doReturn 0.5
+            on { deliverAt } doReturn decisionTime
+        }
+        val queued = pumpEnactResultProvider().success(true).enacted(true)
+        commandQueue.stub { onBlocking { bolus(any()) } doReturn queued }
+
+        loopPlugin.applySMBRequest(result)
+
+        val captor = argumentCaptor<DetailedBolusInfo>()
+        verify(commandQueue).bolus(captor.capture())
+        assertThat(captor.firstValue.deliverAtTheLatest).isEqualTo(decisionTime)
+    }
+
+    @Test
     fun `no SMB and no SMB log entry when the last bolus is 2 s outside the tolerance`() = runTest {
         whenever(preferences.get(IntKey.ApsMaxSmbFrequency)).thenReturn(3)
         val lastBolusTime = dateUtil.now() - T.mins(3).msecs() + SmbIntervalGate.TOLERANCE_MS + T.secs(2).msecs()

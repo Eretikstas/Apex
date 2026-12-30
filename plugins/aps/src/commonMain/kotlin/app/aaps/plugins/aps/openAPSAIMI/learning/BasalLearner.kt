@@ -174,7 +174,8 @@ class BasalLearner @Inject constructor(
         currentDelta: Double,
         tdd7Days: Double,
         tdd30Days: Double,
-        isFastingTime: Boolean
+        isFastingTime: Boolean,
+        insulinBlocked: Boolean = false,
     ) {
         val now = aimiWallClockMs()
         val observation = TimestampedBg(now, currentBg, currentDelta)
@@ -190,11 +191,15 @@ class BasalLearner @Inject constructor(
         // Les échantillons de la fenêtre sont écartés des buffers moyen/long ; le terme court continue de
         // les voir, car c'est lui qui doit réagir vite à l'hypo.
         val inPostHypoWindow = now - lastHypoDetectedAt < POST_HYPO_EXCLUSION_MS
-        shortTermBuffer.add(observation)
-        if (inPostHypoWindow) {
-            postHypoExcludedSamples++
-        } else {
-            mediumTermBuffer.add(observation)
+        // During exercise lockout glucose reflects the forced restriction on insulin.
+        // Keep ageing the buffers, but exclude these samples from all three windows.
+        if (!insulinBlocked) {
+            shortTermBuffer.add(observation)
+            if (inPostHypoWindow) {
+                postHypoExcludedSamples++
+            } else {
+                mediumTermBuffer.add(observation)
+            }
         }
 
         // Prune old data
@@ -216,7 +221,7 @@ class BasalLearner @Inject constructor(
         }
 
         // === LONG-TERM UPDATE (every 24 hours, fasting-based) ===
-        if (isFastingTime && currentBg > 70.0 && !inPostHypoWindow) {
+        if (!insulinBlocked && isFastingTime && currentBg > 70.0 && !inPostHypoWindow) {
             fastingSamples++
             fastingSlopeSum += currentDelta
             fastingBgSum += currentBg

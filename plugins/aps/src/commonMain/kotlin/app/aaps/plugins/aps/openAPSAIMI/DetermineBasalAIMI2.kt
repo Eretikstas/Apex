@@ -6591,7 +6591,8 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             currentDelta = delta.toDouble(),
             tdd7Days = b.tdd7Days,
             tdd30Days = resolveTdd30DaysForLearner(b.tdd7Days),
-            isFastingTime = isNight && !anyMealActive
+            isFastingTime = isNight && !anyMealActive,
+            insulinBlocked = work.exerciseInsulinLockoutActive,
         )
         notifyBasalLearnerHypoIfNeeded(b.ctx.currentTime)
         notifyBasalLearnerPersistentHyperIfNeeded(b.ctx.currentTime)
@@ -13844,6 +13845,17 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             } catch (e: Exception) {
                 inner.addConsoleError("AIMI Ra observation failed, decision kept: ${e::class.simpleName}: ${e.message?.takeWholeChars(200).orEmpty()}")
             }
+            try {
+                work.basalTraining.flush(
+                    blocked = work.exerciseInsulinLockoutActive,
+                    write = { basalNeuralLearner.appendTrainingRow(it) },
+                    train = ::triggerBasalMlTrainingIfNeeded,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                inner.addConsoleError("Basal training skipped: ${e::class.simpleName}")
+            }
             inner
         } finally {
             // One training row per tick, written after the dose is decided rather than in the middle
@@ -15373,8 +15385,8 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             physioFeatures = currentBasalPhysioFeatures(),
             bolusInsulinU = windowBolusU,
             cobGrams = windowCobG,
+            recordRow = work.basalTraining::stage,
         )
-        triggerBasalMlTrainingIfNeeded()
         work.consoleLog.add(
             basalGovLine(
                 govTag = govTag,

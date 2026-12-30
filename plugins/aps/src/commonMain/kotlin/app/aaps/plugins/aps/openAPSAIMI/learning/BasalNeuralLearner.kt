@@ -471,6 +471,7 @@ class BasalNeuralLearner @Inject constructor(
         bolusInsulinU: Double = Double.NaN,
         /** Carbs on board at this tick, in grams. `NaN` means "not reported". */
         cobGrams: Double = Double.NaN,
+        recordRow: (String) -> Unit = ::appendTrainingRow,
     ) {
         val isT3cActive = preferences.get(BooleanKey.OApsAIMIT3cBrittleMode)
         val isAdaptiveBasalActive = preferences.get(BooleanKey.OApsAIMIT3cAdaptiveBasalEnabled)
@@ -516,7 +517,7 @@ class BasalNeuralLearner @Inject constructor(
 
         // 4. Data logging (best-effort, feeds background training): a file error here never affects governance.
         try {
-            logRecord(
+            recordRow(trainingRow(
                 bg = bgBefore,
                 eventualBg = bgAfter,
                 basal = basalDelivered,
@@ -528,7 +529,7 @@ class BasalNeuralLearner @Inject constructor(
                 physioFeatures = physioFeatures,
                 bolusInsulinU = bolusInsulinU,
                 cobGrams = cobGrams,
-            )
+            ))
         } catch (e: Exception) {
             log.error("LEARNER_LOG", "Failed to log records: ${e.message}")
         }
@@ -570,7 +571,7 @@ class BasalNeuralLearner @Inject constructor(
         }
     }
 
-    private fun logRecord(
+    private fun trainingRow(
         bg: Double,
         eventualBg: Double,
         basal: Double,
@@ -582,14 +583,16 @@ class BasalNeuralLearner @Inject constructor(
         physioFeatures: FloatArray,
         bolusInsulinU: Double,
         cobGrams: Double,
-    ) {
-        val file = storage.file("basal_adaptive_records.csv")
-        ensureCsvSchema(file)
-
+    ): String {
         val physio = if (physioFeatures.size == neutralPhysioFeatures.size) physioFeatures else neutralPhysioFeatures
-        val row = "${aimiWallClockMs()},$bg,$eventualBg,$basal,$target,$accel,$duraMin,$duraAvg,$iob," +
+        return "${aimiWallClockMs()},$bg,$eventualBg,$basal,$target,$accel,$duraMin,$duraAvg,$iob," +
             "$internalAggressivenessFactor,$internalBasalScalingFactor,${physio.joinToString(",")}," +
             "$bolusInsulinU,$cobGrams\n"
+    }
+
+    internal fun appendTrainingRow(row: String) {
+        val file = storage.file("basal_adaptive_records.csv")
+        ensureCsvSchema(file)
         storage.appendText(file, row)
     }
 
