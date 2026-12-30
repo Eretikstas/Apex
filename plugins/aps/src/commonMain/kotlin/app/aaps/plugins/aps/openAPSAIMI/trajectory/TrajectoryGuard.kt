@@ -74,7 +74,22 @@ class TrajectoryGuard @Inject constructor(
 
         /** `basalPreference` value that favours neither channel. */
         const val BASAL_PREFERENCE_NEUTRAL = 0.5
-        const val ENERGY_STACKING = 2.0         // Accumulation risk
+        // Insulin stacking limits in units, for a child. The adult values were 2.0, 3.0, 4.0 for the
+        // warnings and 1.0, 3.0, 2.5, 3.5 for the brake. A child with a basal near 0.13 U/h never
+        // reached them.
+        const val ENERGY_STACKING = 0.7         // Accumulation risk
+        const val ENERGY_WARN_HIGH = 1.0
+        const val ENERGY_WARN_CRITICAL = 1.35
+        const val ENERGY_SPIRAL_CURVED = 0.35   // Spiral, when the path also turns sharply
+        const val ENERGY_SPIRAL = 1.0           // Spiral, whatever the path
+        const val ENERGY_SPIRAL_STRONG = 0.85
+        const val ENERGY_SPIRAL_SEVERE = 1.2
+
+        // SMB limit boosts, cut for a child. The adult values were 1.4, 1.3, 1.25 and 1.15.
+        const val BOOST_LOW_COHERENCE = 1.15
+        const val BOOST_VERY_OPEN = 1.10
+        const val BOOST_OPEN = 1.10
+        const val BOOST_SLOW_DRIFT = 1.05
         const val OPENNESS_DIVERGING = 0.7      // Wide open trajectory
         
         // Minimum history requirements (reduced for faster activation)
@@ -166,8 +181,8 @@ class TrajectoryGuard @Inject constructor(
         
         // Priority 1: Tight spiral (High Risk)
         // High curvature AND significant energy accumulation
-        if ((metrics.curvature > 0.4 && metrics.energyBalance > 1.0) || 
-            metrics.energyBalance > 3.0) {
+        if ((metrics.curvature > 0.4 && metrics.energyBalance > ENERGY_SPIRAL_CURVED) ||
+            metrics.energyBalance > ENERGY_SPIRAL) {
             return TrajectoryType.TIGHT_SPIRAL
         }
         
@@ -215,9 +230,9 @@ class TrajectoryGuard @Inject constructor(
             TrajectoryType.OPEN_DIVERGING -> {
                 // Trajectory not closing despite insulin → permit stronger action
                 val dampingBoost = when {
-                    metrics.coherence < COHERENCE_LOW -> 1.4  // Very poor response, likely resistance
-                    metrics.openness > 0.85 -> 1.3            // Extremely open
-                    else -> 1.25                              // Moderately open
+                    metrics.coherence < COHERENCE_LOW -> BOOST_LOW_COHERENCE  // Very poor response, likely resistance
+                    metrics.openness > 0.85 -> BOOST_VERY_OPEN            // Extremely open
+                    else -> BOOST_OPEN                              // Moderately open
                 }
                 
                 // Below target and still falling: "diverging" then means the glucose is running
@@ -244,9 +259,9 @@ class TrajectoryGuard @Inject constructor(
             
             TrajectoryType.SLOW_DRIFT -> {
                 // Drifting away slowly - gentle correction needed, but only when the drift is
-                // upward. Drifting away below target is a fall, not a case for +15 % of bolus.
+                // upward. Drifting away below target is a fall, not a case for a bigger bolus.
                 TrajectoryModulation(
-                    smbDamping = if (metrics.isDivergingDownward) 1.0 else 1.15,
+                    smbDamping = if (metrics.isDivergingDownward) 1.0 else BOOST_SLOW_DRIFT,
                     intervalStretch = 1.1,           // Slight wait to observe effect
                     basalPreference = 0.4,           // Slight preference for SMB
                     safetyMarginExpand = 1.0,
@@ -258,8 +273,8 @@ class TrajectoryGuard @Inject constructor(
             TrajectoryType.TIGHT_SPIRAL -> {
                 // High curvature + energy accumulation → HIGH RISK
                 val dampingStrength = when {
-                    metrics.energyBalance > 3.5 -> 0.3   // SEVERE stacking
-                    metrics.energyBalance > 2.5 -> 0.5   // Strong stacking
+                    metrics.energyBalance > ENERGY_SPIRAL_SEVERE -> 0.3   // SEVERE stacking
+                    metrics.energyBalance > ENERGY_SPIRAL_STRONG -> 0.5   // Strong stacking
                     else -> 0.7                          // Moderate correction risk
                 }
                 
@@ -285,7 +300,7 @@ class TrajectoryGuard @Inject constructor(
                     smbDamping = dampingLevel,
                     intervalStretch = 1.3,           // Slightly longer wait
                     basalPreference = 0.5,           // Neutral
-                    safetyMarginExpand = 1.1,        // Slight caution
+                    safetyMarginExpand = 1.0,        // Was 1.1, which raised maxIOB
                     relevanceScore = 0.7,            // Moderate relevance for closure
                     reason = "Closing naturally (v=${signedFmt2(metrics.convergenceVelocity)})"
                 )
@@ -310,7 +325,7 @@ class TrajectoryGuard @Inject constructor(
                 // no reason for this guard to push the wrong way while they work.
                 val stuckLow = metrics.targetDeviation < 0.0
                 TrajectoryModulation(
-                    smbDamping = if (stuckLow) 1.0 else 1.05,
+                    smbDamping = 1.0,                // Was 1.05 when stuck high
                     intervalStretch = 1.0,
                     basalPreference = if (stuckLow) BASAL_PREFERENCE_NEUTRAL else 0.8,
                     safetyMarginExpand = 1.0,
@@ -344,8 +359,8 @@ class TrajectoryGuard @Inject constructor(
         // Warning 1: Insulin stacking detected
         if (metrics.energyBalance > ENERGY_STACKING && metrics.curvature > 0.2) {
             val severity = when {
-                metrics.energyBalance > 4.0 -> WarningSeverity.CRITICAL
-                metrics.energyBalance > 3.0 -> WarningSeverity.HIGH
+                metrics.energyBalance > ENERGY_WARN_CRITICAL -> WarningSeverity.CRITICAL
+                metrics.energyBalance > ENERGY_WARN_HIGH -> WarningSeverity.HIGH
                 else -> WarningSeverity.MEDIUM
             }
             

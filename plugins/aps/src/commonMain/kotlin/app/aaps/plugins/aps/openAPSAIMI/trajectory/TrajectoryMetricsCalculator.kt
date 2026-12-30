@@ -199,8 +199,9 @@ object TrajectoryMetricsCalculator {
             // Energy OUT: BG descent when above target
             if (previous.bg > targetBg + 10) {
                 val bgDrop = max(0.0, previous.bg - current.bg)
-                // Convert to "insulin equivalent" using rough ISF ~40 mg/dL/U
-                energyOut += bgDrop / 40.0
+                // Convert to "insulin equivalent" using a rough ISF. 80 mg/dL/U is
+                // for a child, the adult value was 40.
+                energyOut += bgDrop / 80.0
             }
         }
         
