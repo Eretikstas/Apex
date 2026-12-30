@@ -13,6 +13,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.plugins.aps.ApsStrings
 import app.aaps.plugins.aps.openAPSAIMI.aimiFmt2
 import app.aaps.plugins.aps.openAPSAIMI.basal.FclMealBasal
+import app.aaps.plugins.aps.openAPSAIMI.safety.CorrectionAggressionGate
 import app.aaps.plugins.aps.openAPSAIMI.safety.PostHypoDeliveryAuthority
 
 /**
@@ -42,7 +43,28 @@ internal class LegacyMealTickState(
     /** Glucose change over the last 5 min, mg/dL. Used by the FCL stand-down. */
     val delta: Double,
     val hasHypoRecovery: Boolean,
+    /**
+     * The lowest glucose of the recent lookback, mg/dL, or null when the history cannot answer.
+     *
+     * [hasHypoRecovery] is a typed note: it is set by the words the person writes, by the preset
+     * button or by the LLM, and by nothing else. A real low followed by rescue carbs never sets it,
+     * so a prebolus can go out soon after a treated low with `has_hypo_recovery` false, while the
+     * same tick carries a measured post-hypo probability near 1.0 that nothing on this path reads.
+     *
+     * This is that measurement. It is reported on every tick and acts only when
+     * [CorrectionAggressionGate.POST_HYPO_MEAL_GUARD_APPLIED] says so, which is where that one
+     * decision lives.
+     */
+    val recentLowMgdl: Double?,
+    /** Glucose at or under this in the lookback counts as a recent low. */
+    val recentLowThresholdMgdl: Double,
     val postHypo: PostHypoDeliveryAuthority.Decision,
+    /**
+     * The dose-facing terminal of the tick before, or null when there is none. The meal modes run
+     * before the prediction stage of their own tick, so this is the only prediction they can see.
+     * See [LegacyPrebolusStandDown].
+     */
+    val previousTerminal: LegacyPrebolusStandDown.Previous?,
     var lastBolusSmbUnit: Float,
     var lastSmbCapped: Double,
     var lastSmbFinal: Double,
@@ -83,12 +105,31 @@ internal fun applyLegacyMealModes(
         }
     }
 
+    // The glucose is falling hard now and the last prediction that drove a dose ends under the
+    // low-glucose-suspend line. Hold, do not cancel: nothing is latched, so the next tick of the
+    // window proposes the same prebolus again.
+    val prebolusStandsDown = LegacyPrebolusStandDown.held(
+        deltaMgdl = state.delta,
+        previous = state.previousTerminal,
+        nowMs = dateUtil.now(),
+        lgsThresholdMgdl = (profile.lgsThreshold ?: 0).toDouble(),
+    )
+
     fun setLegacyPrebolusUnits(
         units: Double,
         logTag: String,
         runtimeMin: Long,
         onAllowed: (Double) -> Unit,
     ) {
+        if (prebolusStandsDown) {
+            log.add(
+                "🛡️ PREBOLUS_HELD tag=$logTag: delta=${aimiFmt2(state.delta)} and the terminal of the tick before " +
+                    "(${aimiFmt2(state.previousTerminal?.eventualMgdl ?: 0.0)} mg/dL) is under the LGS line — " +
+                    "proposed again next tick",
+            )
+            rT.units = 0.0
+            return
+        }
         if (prebolusAlreadyFiredThisActivation(logTag, runtimeMin)) {
             log.add("🔒 LEGACY prebolus tag=$logTag déjà délivré cette activation — TBR seul")
             rT.units = 0.0
@@ -107,6 +148,17 @@ internal fun applyLegacyMealModes(
             log.add("🍬 CTX_HYPO_RECOVERY: legacy prebolus suppressed tag=$logTag (was ${aimiFmt2(units)}U)")
             rT.units = 0.0
             return
+        }
+        val measuredLow = state.recentLowMgdl?.takeIf { it <= state.recentLowThresholdMgdl }
+        if (measuredLow != null) {
+            log.add(
+                "🍬 MEASURED_HYPO_RECOVERY[${if (CorrectionAggressionGate.POST_HYPO_MEAL_GUARD_APPLIED) "applied" else "would"}] tag=$logTag: " +
+                    "lowest ${aimiFmt2(measuredLow)} mg/dL in the lookback, prebolus ${aimiFmt2(units)}U",
+            )
+            if (CorrectionAggressionGate.POST_HYPO_MEAL_GUARD_APPLIED) {
+                rT.units = 0.0
+                return
+            }
         }
         effects.applySmbUnits(rT, units, "LegacyMealModes")
         rT.deliverAt = dateUtil.now()
@@ -168,7 +220,14 @@ internal fun applyLegacyMealModes(
         if (fclCarryStandsDown) {
             log.add("🛡️ FCL_STAND_DOWN: carry of the FCL prebolus held, bg=${aimiFmt2(state.bg)} delta=${aimiFmt2(state.delta)}")
         }
-        if (activeModeRuntime != null && !fclCarryStandsDown) {
+        if (prebolusStandsDown) {
+            log.add(
+                "🛡️ PREBOLUS_HELD carry: delta=${aimiFmt2(state.delta)} and the terminal of the tick before " +
+                    "(${aimiFmt2(state.previousTerminal?.eventualMgdl ?: 0.0)} mg/dL) is under the LGS line — " +
+                    "proposed again next tick",
+            )
+        }
+        if (activeModeRuntime != null && !fclCarryStandsDown && !prebolusStandsDown) {
             manualMealModeTbr(activeModeRuntime, "MAINT_PB1_PRIORITY", overrideSafetyLimits = false)
             if (state.iob > state.maxIob) {
                 log.add("🛡️ LEGACY_PB1_PRIORITY_CARRY: IOB ${aimiFmt2(state.iob)}U > MaxIOB — TBR seul")

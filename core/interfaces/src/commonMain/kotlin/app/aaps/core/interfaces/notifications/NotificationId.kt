@@ -380,7 +380,13 @@ enum class NotificationId(
     AIMI_SAFE_START(NORMAL, LOOP),
 
     /** Glucose is current and the loop is closed, but there is no new loop result. Appended last on purpose. */
-    LOOP_RESULT_DELAYED(IMPORTANT, LOOP);
+    LOOP_RESULT_DELAYED(IMPORTANT, LOOP),
+
+    /**
+     * Spec 7 D7-19: the AIMI ML direct trial stopped by itself (low, time below 70 or time in range);
+     * AIMI is back to its usual value. Appended last on purpose.
+     */
+    AIMI_ML_TRIAL_STOPPED(IMPORTANT, LOOP);
 
     companion object {
 

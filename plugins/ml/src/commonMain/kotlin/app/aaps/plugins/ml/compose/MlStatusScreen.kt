@@ -48,8 +48,10 @@ import app.aaps.plugins.aimilearning.progress.ProgressCounter
 import app.aaps.plugins.aimilearning.registry.ModelState
 import app.aaps.plugins.aimilearning.training.TrainRunConstants
 import app.aaps.plugins.ml.MlStrings
+import app.aaps.plugins.ml.aimi.MlAimiTrial
 import app.aaps.plugins.ml.serving.ModelGestureResult
 import app.aaps.plugins.ml.training.MlTrainingLogEntry
+import kotlinx.datetime.LocalDate
 
 @Composable
 internal fun MlStatusScreen(
@@ -335,6 +337,12 @@ private enum class ModelTexts(
     val activeNoEngine: TextRef,
     val activeNotServed: TextRef,
     val noneInUse: TextRef,
+    /** The sentences for a direct trial. Null for a host that has no trial. */
+    val directTrial: TextRef?,
+    val directTrialNoRun: TextRef?,
+    val directTrialSilent: TextRef?,
+    /** Every setting is right, but the model did not answer the last loop run. */
+    val notAnswering: TextRef,
     val runsTitle: TextRef,
     val runsNone: TextRef,
     val runsUsual: TextRef,
@@ -367,6 +375,10 @@ private enum class ModelTexts(
         activeNoEngine = MlStrings.ml_model_active_no_engine,
         activeNotServed = MlStrings.ml_model_active_not_served,
         noneInUse = MlStrings.ml_model_none_in_use,
+        directTrial = MlStrings.ml_model_direct_trial,
+        directTrialNoRun = MlStrings.ml_model_direct_trial_no_run,
+        directTrialSilent = MlStrings.ml_model_direct_trial_silent,
+        notAnswering = MlStrings.ml_model_not_answering,
         runsTitle = MlStrings.ml_model_runs_title,
         runsNone = MlStrings.ml_model_runs_none,
         runsUsual = MlStrings.ml_model_runs_usual,
@@ -398,6 +410,11 @@ private enum class ModelTexts(
         activeNoEngine = MlStrings.ml_smb_model_active_no_engine,
         activeNotServed = MlStrings.ml_smb_model_active_not_served,
         noneInUse = MlStrings.ml_smb_model_none_in_use,
+        // The OpenAPS SMB path has no direct trial: MlResidualPath never asks one.
+        directTrial = null,
+        directTrialNoRun = null,
+        directTrialSilent = null,
+        notAnswering = MlStrings.ml_smb_model_not_answering,
         runsTitle = MlStrings.ml_smb_model_runs_title,
         runsNone = MlStrings.ml_smb_model_runs_none,
         runsUsual = MlStrings.ml_smb_model_runs_usual,
@@ -445,12 +462,12 @@ private fun ModelCard(
 
             SubTitle(MlStrings.ml_model_list_title)
             ModelList(
-                registry = model.registry,
+                section = model,
                 texts = texts,
-                kernelAvailable = model.kernelAvailable,
                 gestureRunning = gestureRunning,
                 onModelAction = { action, row -> onModelAction(model.host, action, row) }
             )
+            model.trial?.takeIf { it.allowed }?.let { trial -> TrialPart(trial, formatDateTime) }
             if (gestureRunning) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 SmallText(stringResource(MlStrings.ml_model_gesture_running))
@@ -485,12 +502,13 @@ private fun ModelCard(
 
 @Composable
 private fun ModelList(
-    registry: MlRegistryView,
+    section: MlModelSection,
     texts: ModelTexts,
-    kernelAvailable: Boolean,
     gestureRunning: Boolean,
     onModelAction: (MlModelAction, MlModelRow) -> Unit
 ) {
+    val registry = section.registry
+    val kernelAvailable = section.kernelAvailable
     when (registry) {
         MlRegistryView.NotReadable -> Text(
             text = stringResource(texts.listNotReadable),
@@ -499,22 +517,35 @@ private fun ModelList(
         )
         MlRegistryView.NoModel     -> BodyText(stringResource(texts.listEmpty))
         is MlRegistryView.Models   -> {
-            val active = registry.activeModelId
+            // `activeUse` already carries the whole decision, trial included, so there is no
+            // second test on `activeModelId` here: it is null exactly when the branch is NONE.
+            val active = registry.activeModelId.orEmpty()
             BodyText(
-                if (active == null) stringResource(texts.noneInUse)
-                else when (registry.activeUse) {
-                    MlActiveUse.NONE       -> stringResource(texts.noneInUse)
-                    MlActiveUse.NOT_BOUND  -> stringResource(texts.inUseNotBound, active)
-                    MlActiveUse.SWITCH_OFF -> stringResource(texts.activeSwitchOff, active)
-                    MlActiveUse.PLUGIN_OFF -> stringResource(texts.activePluginOff, active)
-                    MlActiveUse.NO_ENGINE  -> stringResource(texts.activeNoEngine, active)
-                    MlActiveUse.NOT_SERVED -> stringResource(texts.activeNotServed, active)
-                    MlActiveUse.IN_USE     -> stringResource(texts.inUse, active)
+                when (registry.activeUse) {
+                    MlActiveUse.DIRECT_TRIAL        -> trialText(texts.directTrial, texts, registry)
+                    MlActiveUse.DIRECT_TRIAL_NO_RUN -> trialText(texts.directTrialNoRun, texts, registry)
+                    MlActiveUse.DIRECT_TRIAL_SILENT -> trialText(texts.directTrialSilent, texts, registry)
+                    MlActiveUse.NONE                -> stringResource(texts.noneInUse)
+                    MlActiveUse.NOT_BOUND           -> stringResource(texts.inUseNotBound, active)
+                    MlActiveUse.SWITCH_OFF          -> stringResource(texts.activeSwitchOff, active)
+                    MlActiveUse.PLUGIN_OFF          -> stringResource(texts.activePluginOff, active)
+                    MlActiveUse.NO_ENGINE           -> stringResource(texts.activeNoEngine, active)
+                    MlActiveUse.NOT_SERVED          -> stringResource(texts.activeNotServed, active)
+                    MlActiveUse.NOT_ANSWERING       -> stringResource(texts.notAnswering, active)
+                    MlActiveUse.IN_USE              -> stringResource(texts.inUse, active)
                 }
             )
             registry.rows.forEach { row ->
-                BodyText(stringResource(MlStrings.ml_model_row, row.shortId, stringResource(row.state.label(texts))))
-                val action = modelAction(row.state)
+                // The row of the trial model must not read its registry state: that state is SHADOW
+                // or READY and says "its value is not used", which is the opposite of what a trial
+                // does.
+                val state = when {
+                    row.onTrial && registry.activeUse == MlActiveUse.DIRECT_TRIAL -> MlStrings.ml_model_state_direct_trial
+                    row.onTrial                                                   -> MlStrings.ml_model_state_direct_trial_silent
+                    else                                                          -> row.state.label(texts)
+                }
+                BodyText(stringResource(MlStrings.ml_model_row, row.shortId, stringResource(state)))
+                val action = rowAction(row, section)
                 if (action != null) {
                     OutlinedButton(
                         onClick = { onModelAction(action, row) },
@@ -524,10 +555,35 @@ private fun ModelList(
                     }
                 }
             }
-            if (!kernelAvailable && registry.rows.any { modelAction(it.state) == MlModelAction.TURN_ON }) {
+            if (!kernelAvailable && registry.rows.any { rowAction(it, section).let { a -> a == MlModelAction.TURN_ON || a == MlModelAction.USE_NOW } }) {
                 SmallText(stringResource(MlStrings.ml_model_turn_on_needs_engine))
             }
         }
+    }
+}
+
+/** Spec 7 D7-19: the direct trial of AIMI: what runs, the automatic stops and the per-day errors. */
+@Composable
+private fun TrialPart(trial: MlTrialView, formatDateTime: (Long) -> String) {
+    SubTitle(MlStrings.aimi_ml_aimi_direct_trial_title)
+    val start = trial.startMs
+    if (trial.shortId != null && start != null) BodyText(stringResource(MlStrings.ml_trial_running, trial.shortId, formatDateTime(start)))
+    else BodyText(stringResource(MlStrings.ml_trial_none))
+    SmallText(stringResource(MlStrings.ml_trial_stops, trial.stops.toInt()))
+    val stopMs = trial.lastStopMs
+    val reason = trial.lastStopReason
+    if (stopMs != null && reason != null) SmallText(stringResource(MlStrings.ml_trial_last_stop, formatDateTime(stopMs), stringResource(reason)))
+    trial.vetoEvents?.let { SmallText(stringResource(MlStrings.ml_trial_veto_events, it)) }
+    trial.daily.forEach { day ->
+        SmallText(
+            stringResource(
+                MlStrings.ml_trial_day_error,
+                LocalDate.fromEpochDays(day.day.toInt()).toString(),
+                MlAimiTrial.fmt2(day.modelMaeU),
+                MlAimiTrial.fmt2(day.referenceMaeU),
+                day.ticks,
+            )
+        )
     }
 }
 
@@ -570,6 +626,12 @@ private fun TrainingPart(training: MlTrainingSection, texts: TrainingTexts, form
         is MlLastTraining.Done     -> {
             last.startedAtMs?.let { BodyText(stringResource(MlStrings.ml_training_last_time, formatDateTime(it))) }
             BodyText(stringResource(MlStrings.ml_training_last_result, stringResource(last.result.label())))
+            // The number the engine decided on, before every number that passed its own minimum.
+            if (last.keptRows != null && last.keptNeeded != null) {
+                BodyText(stringResource(MlStrings.ml_training_kept, last.keptRows, last.keptNeeded))
+            }
+            // One cause, in words. The whole list stays below, for support.
+            last.mainReason?.let { BodyText(stringResource(it.label())) }
             last.code?.let { SmallText(it) }
             last.modelShortId?.let { SmallText(stringResource(MlStrings.ml_training_model_id, it)) }
             val samples = last.samples
@@ -581,15 +643,18 @@ private fun TrainingPart(training: MlTrainingSection, texts: TrainingTexts, form
                 )
             }
             last.split?.let { split ->
+                val tooLittle = last.result == MlTrainingResult.NOT_ENOUGH_DATA
                 SmallText(
-                    stringResource(
+                    if (tooLittle) stringResource(
                         MlStrings.ml_training_split,
                         split.trainRows, TrainRunConstants.MIN_TRAIN_ROWS,
                         split.validationRows, TrainRunConstants.MIN_VALIDATION_ROWS,
                         split.heldoutRows,
                     )
+                    else stringResource(MlStrings.ml_training_corpus, split.trainRows, split.validationRows, split.heldoutRows)
                 )
-                SmallText(stringResource(MlStrings.ml_training_split_why))
+                if (tooLittle) SmallText(stringResource(MlStrings.ml_training_split_why))
+                SmallText(stringResource(MlStrings.ml_training_profiles, split.regimeCount, split.currentRegimeRows))
                 split.currentRegimeSinceMs?.let { since ->
                     SmallText(stringResource(MlStrings.ml_training_profile_change, formatDateTime(since), split.oldRegimeTrainRows))
                     if (split.oldRegimeLeftOutRows > 0) SmallText(stringResource(MlStrings.ml_training_profile_change_not_used, split.oldRegimeLeftOutRows))
@@ -606,6 +671,7 @@ private fun TrainingPart(training: MlTrainingSection, texts: TrainingTexts, form
             MlTrainingNext.NoEngine        -> stringResource(MlStrings.ml_training_next_no_engine)
             is MlTrainingNext.HeldUntil    -> stringResource(texts.held, formatDateTime(next.atMs))
             is MlTrainingNext.NotBefore    -> stringResource(MlStrings.ml_training_next_not_before, formatDateTime(next.atMs))
+            MlTrainingNext.TrialRunning    -> stringResource(MlStrings.ml_training_next_trial)
             MlTrainingNext.ListNotReadable -> stringResource(MlStrings.ml_training_next_list_not_readable)
             MlTrainingNext.CanStartNow     -> stringResource(texts.canStartNow)
         }
@@ -642,6 +708,7 @@ private fun MlTrainNowResult.label(): TextRef = when (this) {
     MlTrainNowResult.NO_ENGINE       -> MlStrings.ml_train_now_skipped_no_engine
     MlTrainNowResult.HELD            -> MlStrings.ml_train_now_skipped_held
     MlTrainNowResult.ALREADY_RUNNING -> MlStrings.ml_train_now_skipped_running
+    MlTrainNowResult.TRIAL_RUNNING   -> MlStrings.ml_train_now_skipped_trial
 }
 
 /** The training log of both hosts, newest first. The text can be selected, so the user can copy it for support. */
@@ -707,6 +774,16 @@ private fun ModelDialog(
                 stringResource(MlStrings.ml_model_turn_off_no_way_back)
             )
             confirm = MlStrings.ml_model_turn_off
+        }
+        is MlModelDialog.UseNow -> {
+            title = stringResource(MlStrings.ml_trial_warning_title)
+            paragraphs = listOf(stringResource(MlStrings.ml_trial_warning_text))
+            confirm = MlStrings.ml_trial_confirm
+        }
+        is MlModelDialog.StopTrial -> {
+            title = stringResource(MlStrings.ml_trial_turn_off)
+            paragraphs = listOf(stringResource(MlStrings.ml_trial_stop_text))
+            confirm = MlStrings.ml_trial_turn_off
         }
     }
     AlertDialog(
@@ -830,6 +907,17 @@ private fun MlSwitchState.label(texts: ModelTexts): TextRef = when (this) {
     MlSwitchState.ON_PLUGIN_OFF -> texts.switchOnPluginOff
 }
 
+/**
+ * One of the three trial sentences, with the short id of the model on trial.
+ *
+ * The fallback is dead by construction - only the AIMI host is ever given a trial, and only that
+ * host has these texts - and is there so a host without them renders its ordinary sentence rather
+ * than nothing.
+ */
+@Composable
+private fun trialText(text: TextRef?, texts: ModelTexts, registry: MlRegistryView.Models): String =
+    if (text != null) stringResource(text, registry.trialModelId.orEmpty()) else stringResource(texts.noneInUse)
+
 private fun ModelState.label(texts: ModelTexts): TextRef = when (this) {
     ModelState.SHADOW      -> MlStrings.ml_model_state_shadow
     ModelState.READY       -> MlStrings.ml_model_state_ready
@@ -840,7 +928,9 @@ private fun ModelState.label(texts: ModelTexts): TextRef = when (this) {
 }
 
 private fun MlOutcomeKind.label(texts: ModelTexts): TextRef = when (this) {
+    MlOutcomeKind.ANSWERED_TRIAL   -> MlStrings.ml_outcome_answered_trial
     MlOutcomeKind.ANSWERED_ACTIVE  -> texts.answeredActive
+    MlOutcomeKind.TRIAL_NOT_LOADED -> MlStrings.ml_outcome_trial_not_loaded
     MlOutcomeKind.ANSWERED_SHADOW  -> MlStrings.ml_outcome_answered_shadow
     MlOutcomeKind.SWITCH_OFF       -> MlStrings.ml_outcome_switch_off
     MlOutcomeKind.NO_MODEL         -> MlStrings.ml_outcome_no_model
@@ -873,15 +963,43 @@ private fun MlTrainingResult.label(): TextRef = when (this) {
     MlTrainingResult.OTHER                 -> MlStrings.ml_outcome_other
 }
 
+/**
+ * One plain sentence per reason rows were left out. Exhaustive on purpose: a reason added to a
+ * corpus builder must get a sentence here before it can reach a person.
+ */
+private fun MlLeftOutReason.label(): TextRef = when (this) {
+    MlLeftOutReason.NoBaseline         -> MlStrings.ml_left_out_no_baseline
+    MlLeftOutReason.NoOutcome          -> MlStrings.ml_left_out_no_outcome
+    MlLeftOutReason.NoPrediction       -> MlStrings.ml_left_out_no_prediction
+    MlLeftOutReason.WindowDisturbed    -> MlStrings.ml_left_out_window_disturbed
+    MlLeftOutReason.Pending            -> MlStrings.ml_left_out_pending
+    MlLeftOutReason.NoIsf              -> MlStrings.ml_left_out_no_isf
+    MlLeftOutReason.LabelNotComputable -> MlStrings.ml_left_out_no_isf
+    MlLeftOutReason.LoopNotClosed      -> MlStrings.ml_left_out_loop_not_closed
+    MlLeftOutReason.SensorWarmup       -> MlStrings.ml_left_out_sensor_warmup
+    MlLeftOutReason.CgmGap             -> MlStrings.ml_left_out_cgm_gap
+    MlLeftOutReason.TddNotReliable     -> MlStrings.ml_left_out_tdd_not_reliable
+    MlLeftOutReason.OutOfRange         -> MlStrings.ml_left_out_out_of_range
+    MlLeftOutReason.OtherEngine        -> MlStrings.ml_left_out_other_engine
+    MlLeftOutReason.OtherSchema        -> MlStrings.ml_left_out_other_schema
+    MlLeftOutReason.ImportedTwin       -> MlStrings.ml_left_out_imported_twin
+    MlLeftOutReason.NoRegime           -> MlStrings.ml_left_out_no_regime
+    is MlLeftOutReason.Other           -> MlStrings.ml_outcome_other
+}
+
 private fun MlModelAction.label(): TextRef = when (this) {
-    MlModelAction.TURN_ON  -> MlStrings.ml_model_turn_on
-    MlModelAction.TURN_OFF -> MlStrings.ml_model_turn_off
+    MlModelAction.TURN_ON    -> MlStrings.ml_model_turn_on
+    MlModelAction.TURN_OFF   -> MlStrings.ml_model_turn_off
+    MlModelAction.USE_NOW    -> MlStrings.ml_trial_use_now
+    MlModelAction.STOP_TRIAL -> MlStrings.ml_trial_turn_off
 }
 
 private fun MlGestureNotice.label(texts: ModelTexts): TextRef = when (result) {
     ModelGestureResult.DONE               -> when (action) {
-        MlModelAction.TURN_ON  -> MlStrings.ml_model_notice_on_done
-        MlModelAction.TURN_OFF -> texts.noticeOffDone
+        MlModelAction.TURN_ON    -> MlStrings.ml_model_notice_on_done
+        MlModelAction.TURN_OFF   -> texts.noticeOffDone
+        MlModelAction.USE_NOW    -> MlStrings.ml_trial_notice_started
+        MlModelAction.STOP_TRIAL -> MlStrings.ml_trial_notice_stopped
     }
     ModelGestureResult.LIST_NOT_READABLE  -> MlStrings.ml_model_notice_list_not_readable
     ModelGestureResult.LIST_CHANGED       -> MlStrings.ml_model_notice_list_changed
@@ -893,6 +1011,7 @@ private fun MlGestureNotice.label(texts: ModelTexts): TextRef = when (result) {
     ModelGestureResult.TOO_SOON           -> MlStrings.ml_model_notice_too_soon
     ModelGestureResult.NOT_SAVED          -> MlStrings.ml_model_notice_not_saved
     ModelGestureResult.OFF_LIST_NOT_SAVED -> texts.noticeOffListNotSaved
+    ModelGestureResult.BASELINE_MISSING   -> MlStrings.ml_trial_baseline_missing
 }
 
 private fun CoverageLevel.label(): TextRef = when (this) {

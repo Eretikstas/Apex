@@ -23,6 +23,7 @@ import app.aaps.plugins.ml.residual.MlCoverageFacts
 import app.aaps.plugins.ml.residual.MlResidualModelHolder
 import app.aaps.plugins.ml.serving.LoadedModel
 import app.aaps.plugins.ml.serving.MlSmbTickFacts
+import app.aaps.plugins.ml.serving.MlLastAnswer
 import app.aaps.plugins.ml.serving.ModelSnapshot
 import app.aaps.plugins.ml.serving.ServedModelHolder
 import kotlinx.datetime.DayOfWeek
@@ -74,6 +75,10 @@ class MlAimiPath(
     private val isInferenceOn: () -> Boolean,
     private val timeZone: () -> TimeZone,
     private val log: (String) -> Unit,
+    /** Spec 7 D7-19: the model of the direct trial the user turned on, or null. Memory only. */
+    private val trialModelId: () -> String? = { null },
+    /** Spec 7 D7-19: called with the tick time and the dose when the direct trial answered. */
+    private val onDirect: (tickMs: Long, valueU: Double) -> Unit = { _, _ -> },
 ) {
 
     /** The answer for the host, and what goes into the sample. */
@@ -82,12 +87,24 @@ class MlAimiPath(
     private val lock = AapsLock()
     private val counts = mutableMapOf<String, Long>()
     private var lastOutcome: String? = null
+    private var lastTickMs: Long? = null
+    private var lastAnswer: MlLastAnswer? = null
 
     /** How many ticks ended with each outcome (for the status screen and the tests). */
     fun outcomeCounts(): Map<String, Long> = lock.withLock { counts.toMap() }
 
     /** The outcome of the last tick, or null before the first one. */
     fun lastOutcome(): String? = lock.withLock { lastOutcome }
+
+    /**
+     * The last tick this path was asked about, or null before the first one. Written even when the
+     * tick gives no answer, so it can be compared with [lastAnswer]: equal means the model answered
+     * the most recent run and is in production; different means it has stopped answering.
+     */
+    fun lastTickMs(): Long? = lock.withLock { lastTickMs }
+
+    /** The last model that gave the value, with the run it gave it on. Null until one does. */
+    fun lastAnswer(): MlLastAnswer? = lock.withLock { lastAnswer }
 
     fun answer(request: MlSmbRequest, nowMs: Long): Answer =
         try {
@@ -99,6 +116,7 @@ class MlAimiPath(
 
     private fun compute(request: MlSmbRequest, nowMs: Long): Answer {
         if (request.hostId != HOST || request.headMode != MlHeadMode.VALUE) return none(OUTCOME_NOT_VALUE_HOST)
+        lock.withLock { lastTickMs = request.timestamp }
         if (!isInferenceOn()) {
             holder.onSwitchOff(nowMs)
             return none(OUTCOME_SWITCH_OFF)
@@ -107,6 +125,11 @@ class MlAimiPath(
         facts.onTick(nowMs)
         coverage.onTick(nowMs)
         val snapshot = holder.snapshot()
+        trialModelId()?.let { id ->
+            val model = snapshot.models[id]
+            if (model != null) return direct(request, model)
+            outcome(OUTCOME_TRIAL_NOT_LOADED)
+        }
         val models = TickModelSelector.choose(snapshot.registry, HOST, HeadMode.RESIDUAL, snapshot.loadedFingerprints)
         if (models.answer == TickAnswer.NONE) return none("$OUTCOME_NO_MODEL${models.noModelReason}")
         val answering = models.answering?.let { snapshot.models[it.modelId] } ?: return none("${OUTCOME_NO_MODEL}NOT_LOADED")
@@ -154,7 +177,7 @@ class MlAimiPath(
         val valueU = compose(baselineU, residualU, capU, maxSmb)
         return if (active) {
             holder.recordActiveTick(answering, request.timestamp, valueU - baselineU)
-            outcome(OUTCOME_ACTIVE)
+            outcome(OUTCOME_ACTIVE, answering.modelId, request.timestamp)
             Answer(
                 MlSmbValue(valueU, answering.modelId, MlValueState.ACTIVE),
                 withCap.copy(
@@ -165,12 +188,56 @@ class MlAimiPath(
                 ),
             )
         } else {
-            outcome(OUTCOME_SHADOW)
+            outcome(OUTCOME_SHADOW, answering.modelId, request.timestamp)
             Answer(
                 MlSmbValue(valueU, answering.modelId, MlValueState.SHADOW),
                 withCap.copy(pluginValueU = valueU, predictedShadowU = valueU, shadowModelId = answering.modelId),
             )
         }
+    }
+
+    /**
+     * Spec 7 D7-19, the direct trial: `value = clamp(TFLite + r ; 0 ; maxSMB)`, with no stage 0 cap and
+     * no context factor. The host uses it in place of the TFLite value AND of its refinement
+     * ([MlSmbValue.direct]); every AIMI guard still applies after it. Unknown maxSMB, a fall back of
+     * the features or a kernel failure give no answer: the host keeps its usual value for that tick.
+     *
+     * Two rules of the ACTIVE path hold here too, and did not before: a host value of 0 gives no
+     * answer, because the model never creates an SMB where AIMI asked for none (D7-18); and a model
+     * that answers with no number is quarantined and rolled back (D7-14) instead of being retried
+     * at every tick. The stage 0 cap and the context factor stay off: that is D7-19 as written.
+     */
+    private fun direct(request: MlSmbRequest, model: LoadedModel): Answer {
+        val noAnswer = MlTickDecision(phase = MlSample.Phase.ACTIVE, decisionOrigin = MlSample.DecisionOrigin.BASELINE)
+        val maxSmb = request.maxSmbU?.takeIf { it.isFinite() && it >= 0.0 } ?: return keep(noAnswer, OUTCOME_MAX_SMB_UNKNOWN)
+        val tfliteU = request.baselineSmbU.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+        // Spec 7 D7-18: with a host value of 0 the model never creates an SMB. D7-19 did not carry
+        // the rule over, so a trial could return clamp(0 + r ; 0 ; maxSMB) and give insulin on a
+        // tick where AIMI asked for none.
+        if (tfliteU <= 0.0) return keep(noAnswer, OUTCOME_BASELINE_ZERO)
+        val local = Instant.fromEpochMilliseconds(request.timestamp).toLocalDateTime(timeZone())
+        val residualU = when (val run = run(model, tickValues(request, local))) {
+            is Run.Skipped   -> return keep(noAnswer, run.reason)
+            // As on the ACTIVE path: a model that answers with no number is quarantined and rolled
+            // back (D7-14). Without this the trial retried the same broken model at every tick.
+            is Run.NonFinite -> {
+                holder.reportNonFinite(model, run.detail)
+                return keep(noAnswer, OUTCOME_NON_FINITE)
+            }
+            is Run.Value     -> run.residualU
+        }
+        val valueU = composeDirect(tfliteU, residualU, maxSmb)
+        onDirect(request.timestamp, valueU)
+        outcome(OUTCOME_TRIAL, model.modelId, request.timestamp)
+        return Answer(
+            MlSmbValue(valueU, model.modelId, MlValueState.ACTIVE, direct = true),
+            noAnswer.copy(
+                decisionOrigin = MlSample.DecisionOrigin.ML,
+                pluginValueU = valueU,
+                predictedActiveU = valueU,
+                activeModelId = model.modelId,
+            ),
+        )
     }
 
     private sealed interface Run {
@@ -235,10 +302,16 @@ class MlAimiPath(
         return Answer(null, decision)
     }
 
-    /** Counts [reason] and logs it only when it differs from the last tick, so the log is not flooded. */
-    private fun outcome(reason: String) {
+    /**
+     * Counts [reason] and logs it only when it differs from the last tick, so the log is not flooded.
+     *
+     * [answeredBy] and [atMs] are given only by the returns where a model really gave the value, so
+     * [lastAnswer] holds evidence of what happened and not of what was set up.
+     */
+    private fun outcome(reason: String, answeredBy: String? = null, atMs: Long? = null) {
         val changed = lock.withLock {
             counts[reason] = (counts[reason] ?: 0L) + 1L
+            if (answeredBy != null && atMs != null) lastAnswer = MlLastAnswer(answeredBy, reason, atMs)
             val changed = lastOutcome != reason
             lastOutcome = reason
             changed
@@ -253,6 +326,16 @@ class MlAimiPath(
         /** `clamp(B + clamp(r ; -cap ; cap) ; 0 ; maxSMB)`: the dose AIMI receives. */
         fun compose(baselineU: Double, residualU: Double, capU: Double, maxSmbU: Double): Double =
             (baselineU + residualU.coerceIn(-capU, capU)).coerceIn(0.0, maxSmbU)
+
+        /** Spec 7 D7-19: `clamp(TFLite + r ; 0 ; maxSMB)`, the dose of the direct trial (no stage 0 cap). */
+        fun composeDirect(tfliteU: Double, residualU: Double, maxSmbU: Double): Double =
+            (tfliteU.coerceAtLeast(0.0) + residualU).coerceIn(0.0, maxSmbU)
+
+        /** Spec 7 D7-19: the direct trial gave the dose. */
+        const val OUTCOME_TRIAL = "answered_trial"
+
+        /** Spec 7 D7-19: a trial runs but its model is not loaded (yet); the usual path answers. */
+        const val OUTCOME_TRIAL_NOT_LOADED = "trial_not_loaded"
 
         const val OUTCOME_SWITCH_OFF = "switch_off"
         const val OUTCOME_NOT_VALUE_HOST = "not_value_host"

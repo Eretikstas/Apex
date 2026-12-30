@@ -64,6 +64,16 @@ class MlResidualModelHolder(
     now: () -> Long,
     log: (String) -> Unit,
     logError: (String) -> Unit,
+    /**
+     * Spec 7 D7-19: true while the user allows the direct trial. The hypo veto of the silent
+     * evaluation then counts events instead of rejecting and deleting the model.
+     */
+    private val keepUnderVeto: () -> Boolean = { false },
+    /**
+     * Spec 7 D7-19: the model of a direct trial. A new challenger supersedes it without deleting its
+     * file, so it must stay loaded or the trial would answer nothing.
+     */
+    keepLoadedIds: () -> Set<String> = { emptySet() },
 ) : ServedModelHolder(
     hostId = host.hostId,
     headMode = HeadMode.RESIDUAL,
@@ -76,6 +86,7 @@ class MlResidualModelHolder(
     now = now,
     log = log,
     logError = logError,
+    keepLoadedIds = keepLoadedIds,
 ) {
 
     override fun factsProblem(entry: ModelEntry, info: ModelInfo): String? = when {
@@ -127,7 +138,9 @@ class MlResidualModelHolder(
      * errors and hypo set; only the end and the time it was recorded may differ.
      */
     private val residualEvidence = EvidenceKind<ResidualShadowEvidence>(
-        record = RegistryMachine::recordResidualShadowEvidence,
+        record = { registry, modelId, evidence, nowMs ->
+            RegistryMachine.recordResidualShadowEvidence(registry, modelId, evidence, nowMs, keepUnderVeto())
+        },
         stored = { it.residualEvidence },
         fromMs = { it.fromMs },
         predictions = { it.predictions },

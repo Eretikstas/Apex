@@ -200,7 +200,7 @@ class LocalAlertUtilsImpl(
         loopWatchedSince = if (watched) since else null
         // A result from the future (the clock went back) says nothing about now.
         val result = resultAt?.takeIf { it <= now } ?: 0L
-        val delayed = watched && now - maxOf(since, closedSince ?: now, result) > LOOP_DELAY_MS
+        val delayed = watched && now - maxOf(since, closedSince, result) > LOOP_DELAY_MS
         if (delayed && !loopDelayReported) {
             aapsLogger.error(LTag.CORE, "No loop result since ${dateUtil.dateAndTimeString(result)}, readings are current")
             notificationManager.post(NotificationId.LOOP_RESULT_DELAYED, CoreUiStrings.loop_result_delayed, sound = AlarmSound.ALARM)

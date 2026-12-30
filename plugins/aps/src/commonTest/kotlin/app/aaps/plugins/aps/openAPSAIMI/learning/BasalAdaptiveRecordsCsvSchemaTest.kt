@@ -26,6 +26,9 @@ class BasalAdaptiveRecordsCsvSchemaTest {
     private val rowTwo = "2000,118,125,0.6,100,0.0,35,30,1.1,1.0,0.98"
     private val oldFile = "$oldHeader\n$rowOne\n$rowTwo\n"
 
+    private val newestColumns =
+        BasalCsvSchema.causalColumns.joinToString(",") + ",appliedBasalMultiplier,hMult,nMult,nSource"
+
     private fun storageWith(content: String): InMemoryAimiStorage =
         InMemoryAimiStorage().also { it.writeText(it.file(BasalAdaptiveRecordsCsv.FILE_NAME), content) }
 
@@ -39,7 +42,7 @@ class BasalAdaptiveRecordsCsvSchemaTest {
 
         assertTrue(appended)
         val lines = storage.readLines(storage.file(BasalAdaptiveRecordsCsv.FILE_NAME))
-        assertTrue(lines[0].endsWith(BasalCsvSchema.causalColumns.joinToString(",")), lines[0])
+        assertTrue(lines[0].endsWith(newestColumns), lines[0])
         assertEquals(rowOne, lines[1])
         assertEquals(rowTwo, lines[2])
         assertEquals(4, lines.size, lines.toString())
@@ -100,7 +103,7 @@ class BasalAdaptiveRecordsCsvSchemaTest {
 
         val lines = storage.readLines(storage.file(BasalAdaptiveRecordsCsv.FILE_NAME))
         assertTrue(lines[0].startsWith("timestamp,bg,eventualBg"), lines[0])
-        assertTrue(lines[0].endsWith(BasalCsvSchema.causalColumns.joinToString(",")), lines[0])
+        assertTrue(lines[0].endsWith(newestColumns), lines[0])
     }
 
     @Test
@@ -111,7 +114,7 @@ class BasalAdaptiveRecordsCsvSchemaTest {
 
         val lines = storage.readLines(storage.file(BasalAdaptiveRecordsCsv.FILE_NAME))
         assertEquals(2, lines.size, lines.toString())
-        assertTrue(lines[0].endsWith(BasalCsvSchema.causalColumns.joinToString(",")), lines[0])
+        assertTrue(lines[0].endsWith(newestColumns), lines[0])
     }
 
     @Test

@@ -1,5 +1,6 @@
 package app.aaps.plugins.aps.openAPSAIMI.effects
 
+import app.aaps.core.interfaces.aps.AutosensDataStore
 import app.aaps.core.interfaces.aps.AutosensResult
 import app.aaps.core.interfaces.aps.CurrentTemp
 import app.aaps.core.interfaces.aps.GlucoseStatusAIMI
@@ -7,6 +8,7 @@ import app.aaps.core.interfaces.aps.IobTotal
 import app.aaps.core.interfaces.aps.MealData
 import app.aaps.core.interfaces.aps.OapsProfileAimi
 import app.aaps.core.interfaces.aps.RT
+import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.ui.UiInteraction
@@ -35,6 +37,8 @@ import app.aaps.plugins.aps.openAPSAIMI.wcycle.WCycleLearner
 import app.aaps.plugins.aps.openAPSAIMI.wcycle.WCyclePreferences
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
@@ -59,6 +63,10 @@ class LegacyMealEffectTraceTest {
         whenever(dateUtil.now()).thenReturn(now)
         tick = newTick(recordingPreferences(emptyMap()))
         setField(tick, "dateUtil", dateUtil)
+        // No glucose history: the measured low of the lookback is unknown.
+        val calculator = mock(IobCobCalculator::class.java)
+        whenever(calculator.ads).thenReturn(mock(AutosensDataStore::class.java))
+        setField(tick, "iobCobCalculator", calculator)
         setField(tick, "physioAdapter", mock(AIMIInsulinDecisionAdapterMTR::class.java))
         // See ShellDecisionTraceTest: consoleLog lives on AimiTickWorkingState now.
         setField(tick, "consoleLog", ProbingLog())
@@ -97,6 +105,28 @@ class LegacyMealEffectTraceTest {
             """.trimIndent(),
             trace,
         )
+    }
+
+    /** A child at 102 mg/dL and falling got the whole breakfast prebolus and went low. */
+    @Test
+    fun aFallWithALowPredictionHoldsThePrebolusAndLatchesNothing() {
+        val prefs = recordingPreferences(mapOf(DoubleKey.OApsAIMIMealPrebolus to 1.5))
+        setField(tick, "preferences", prefs)
+        setField(tick, "mealTime", true)
+        setField(tick, "mealruntime", 1L)
+        setField(tick, "bg", 102.0)
+        setField(tick, "delta", -5.0f)
+        setField(tick, "iob", 1.0f)
+        setField(tick, "maxIob", 10.0)
+        setField(tick, "previousTickDoseTerminal", LegacyPrebolusStandDown.Previous(60.0, now - 5 * 60_000L))
+        val profile = mock(OapsProfileAimi::class.java)
+        whenever(profile.lgsThreshold).thenReturn(72)
+        val trace = capture {
+            tick.applyLegacyMealModes(profile, RT(runningDynamicIsf = false), mock(CurrentTemp::class.java), 2.5)
+        }
+        assertTrue(trace.contains("PREBOLUS_HELD tag=MEAL_P1"), trace)
+        assertFalse(trace.contains("EFFECT Smb"), trace)
+        assertFalse(trace.contains("WRITE"), trace)
     }
 
     @Test

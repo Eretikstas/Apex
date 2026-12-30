@@ -471,6 +471,23 @@ class BasalNeuralLearner @Inject constructor(
         bolusInsulinU: Double = Double.NaN,
         /** Carbs on board at this tick, in grams. `NaN` means "not reported". */
         cobGrams: Double = Double.NaN,
+        /**
+         * The basal multiplier the tick really applied, dimensionless: the combined H and N value
+         * from `BasalAdaptiveMultiplier.combine`. `NaN` means "not reported".
+         *
+         * It is NOT the same number as the `basalScale` column. That column holds
+         * [internalBasalScalingFactor], which is the heuristic fallback a loaded model bypasses, is
+         * not clamped, and is written at the end of the tick after the governor may have moved it.
+         * Both are recorded on purpose: the trainer still anchors on `basalScale`, and moving that
+         * anchor is a separate decision that needs the two columns side by side to be measurable.
+         */
+        appliedBasalMultiplier: Double = Double.NaN,
+        /** The H channel after its clamp, dimensionless. `NaN` means "not reported". */
+        hMult: Double = Double.NaN,
+        /** The N channel after its clamp, dimensionless. `NaN` means "not reported". */
+        nMult: Double = Double.NaN,
+        /** Which source answered for N: `neural`, `heuristic` or `disabled`. */
+        nSource: String = "unknown",
         recordRow: (String) -> Unit = ::appendTrainingRow,
     ) {
         val isT3cActive = preferences.get(BooleanKey.OApsAIMIT3cBrittleMode)
@@ -529,6 +546,10 @@ class BasalNeuralLearner @Inject constructor(
                 physioFeatures = physioFeatures,
                 bolusInsulinU = bolusInsulinU,
                 cobGrams = cobGrams,
+                appliedBasalMultiplier = appliedBasalMultiplier,
+                hMult = hMult,
+                nMult = nMult,
+                nSource = nSource,
             ))
         } catch (e: Exception) {
             log.error("LEARNER_LOG", "Failed to log records: ${e.message}")
@@ -549,11 +570,16 @@ class BasalNeuralLearner @Inject constructor(
         physioFeatures: FloatArray,
         bolusInsulinU: Double,
         cobGrams: Double,
+        appliedBasalMultiplier: Double,
+        hMult: Double,
+        nMult: Double,
+        nSource: String,
     ): String {
         val physio = if (physioFeatures.size == neutralPhysioFeatures.size) physioFeatures else neutralPhysioFeatures
         return "${aimiWallClockMs()},$bg,$eventualBg,$basal,$target,$accel,$duraMin,$duraAvg,$iob," +
             "$internalAggressivenessFactor,$internalBasalScalingFactor,${physio.joinToString(",")}," +
-            "$bolusInsulinU,$cobGrams\n"
+            "$bolusInsulinU,$cobGrams," +
+            "$appliedBasalMultiplier,$hMult,$nMult,$nSource\n"
     }
 
     private val recordsCsv = BasalAdaptiveRecordsCsv(storage)

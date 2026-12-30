@@ -455,7 +455,30 @@ class MlTrainingWorkerTest {
 
         assertEquals(TrainingOutcomeKind.NOT_ENOUGH_DATA, outcome.kind)
         assertEquals(1_500, outcome.corpusRows)
-        assertTrue(outcome.detail.endsWith("Left out: TDD_NOT_RELIABLE=600 PENDING=2"), outcome.detail)
+        assertTrue(outcome.detail.contains("Left out: TDD_NOT_RELIABLE=600 PENDING=2"), outcome.detail)
+        // The reasons come before the split. `TrainingOutcomeText.cleanDetail` keeps the head of the
+        // text, so the order is the order of usefulness: on a long run the split is what may be cut,
+        // never the reasons, which are the answer to "why can I not train".
+        assertTrue(outcome.detail.indexOf("Left out: ") < outcome.detail.indexOf("Split: "), outcome.detail)
+    }
+
+    /**
+     * A run the engine refused carries the reasons too. They used to be written only on the path
+     * that refused in Kotlin and in the start log, so the one run a person most needed to explain
+     * stored the numbers of its refusal and not a word about the rows that never reached it.
+     */
+    @Test
+    fun a_kernel_refusal_also_says_why_rows_were_left_out() = runTest {
+        val tddFlagged = List(600) { i ->
+            MlSampleRow(rowId = 10_000L + i, sample = sample(t0 - 60 * minute - (2_200 - i) * 5 * minute).copy(exclusionFlags = ExclusionFlags.F5_TDD))
+        }
+        val rows = (tddFlagged + rows(ENOUGH_ROWS)).sortedWith(compareBy({ it.sample.timestamp }, { it.rowId }))
+        val s = setup(kernel = FakeKernel().apply { refusal = KernelFailure.INSUFFICIENT_DATA }, rows = rows)
+
+        val outcome = ran(s.worker.runIfDue())
+
+        assertEquals(TrainingOutcomeKind.KERNEL_FAILED, outcome.kind)
+        assertTrue(outcome.detail.contains("Left out: TDD_NOT_RELIABLE=600"), outcome.detail)
     }
 
     @Test
@@ -669,6 +692,23 @@ class MlTrainingWorkerTest {
         assertTrue(split.trainRows < 1_500, outcome.detail)
         assertNotNull(split.readyAtMs)
         assertTrue(outcome.detail.contains("Left out: "), outcome.detail)
+        assertEquals(1, split.regimeCount, outcome.detail)
+    }
+
+    /**
+     * The corpus is written to the detail of every outcome of a run that read it, not only when the
+     * data was too little: the screen says what the training learned from, and how many profiles the
+     * window holds.
+     */
+    @Test
+    fun the_corpus_is_stored_whatever_the_result() = runTest {
+        val s = setup(rows = rows(2_100))
+        val outcome = ran(s.worker.runIfDue())
+
+        assertTrue(outcome.detail.contains(MlTrainingWorker.SPLIT_MARKER), outcome.detail)
+        val split = assertNotNull(MlTrainingWorker.parseSplit(outcome.detail), outcome.detail)
+        assertEquals(1, split.regimeCount)
+        assertTrue(split.currentRegimeRows > 0, outcome.detail)
     }
 
     @Test

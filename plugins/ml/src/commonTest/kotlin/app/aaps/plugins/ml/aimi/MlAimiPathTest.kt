@@ -40,8 +40,10 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
+import kotlin.math.round
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -86,7 +88,11 @@ class MlAimiPathTest {
         val history: GlucoseHistory,
     )
 
-    private fun TestScope.setup(switchOn: () -> Boolean = { true }): Setup {
+    private fun TestScope.setup(
+        switchOn: () -> Boolean = { true },
+        trialId: () -> String? = { null },
+        onDirect: (Long, Double) -> Unit = { _, _ -> },
+    ): Setup {
         val kernel = ResidualKernel()
         val store = MemoryFileStore()
         val facts = FakeFacts()
@@ -97,7 +103,10 @@ class MlAimiPathTest {
             host = ResidualHost.AIMI, store = { store }, kernel = { kernel }, binding = binding, history = history,
             scope = backgroundScope, now = { clock }, log = {}, logError = {},
         )
-        val path = MlAimiPath(holder, facts, coverage, isInferenceOn = switchOn, timeZone = { TimeZone.UTC }, log = {})
+        val path = MlAimiPath(
+            holder, facts, coverage, isInferenceOn = switchOn, timeZone = { TimeZone.UTC }, log = {},
+            trialModelId = trialId, onDirect = onDirect,
+        )
         return Setup(path, holder, kernel, store, facts, coverage, binding, history)
     }
 
@@ -176,6 +185,143 @@ class MlAimiPathTest {
         assertNull(s.path.answer(request(clock - 5 * minute), clock - 5 * minute).value)
         runCurrent()
         return s.path.answer(request, clock)
+    }
+
+    // ---- direct trial (spec 7 D7-19) ----------------------------------------------------------
+
+    @Test
+    fun the_direct_formula_has_no_stage_0_cap() {
+        assertEquals(1.4, MlAimiPath.composeDirect(0.6, 0.8, 2.0), 1e-12)
+        assertEquals(0.1, MlAimiPath.composeDirect(0.6, -0.5, 2.0), 1e-12)
+        assertEquals(0.0, MlAimiPath.composeDirect(0.6, -1.0, 2.0), 1e-12)
+        assertEquals(1.0, MlAimiPath.composeDirect(0.6, 0.8, 1.0), 1e-12)
+        assertEquals(0.3, MlAimiPath.composeDirect(-0.2, 0.3, 1.0), 1e-12)
+    }
+
+    /**
+     * The evidence the status screen reads. Without it the screen worked out whether a model was in
+     * production from settings, and announced a trial that was setting nothing - so this has to be
+     * written by the tick itself, on the tick, or the screen goes back to guessing.
+     */
+    @Test
+    fun the_path_records_which_model_answered_and_on_which_run() = runTest {
+        val s = setup(trialId = { "s1" }, onDirect = { _, _ -> })
+        shadowOnly(s)
+        s.kernel.residual = { KernelResult.Ok(0.3f) }
+
+        assertNull(s.path.lastAnswer(), "nothing has run yet")
+        assertNull(s.path.lastTickMs(), "nothing has run yet")
+
+        // First tick: the trial model is not loaded, so the usual path answers and the trial does not.
+        val first = clock - 5 * minute
+        assertNull(s.path.answer(request(first), first).value)
+        assertEquals(first, s.path.lastTickMs(), "the run is recorded even when no model answers")
+        assertNull(s.path.lastAnswer(), "no model gave the value on that run")
+        runCurrent()
+
+        // Second tick: the model is loaded and answers. Both stamps now agree, which is what the
+        // screen reads as "in production".
+        assertNotNull(s.path.answer(request(clock), clock).value)
+        val answer = assertNotNull(s.path.lastAnswer())
+        assertEquals("s1", answer.modelId)
+        assertEquals(MlAimiPath.OUTCOME_TRIAL, answer.outcome)
+        assertEquals(clock, answer.atMs)
+        assertEquals(clock, s.path.lastTickMs())
+    }
+
+    /**
+     * A run the switch refused still moves the tick stamp, so an older answer stops counting. That
+     * is what stops the screen from showing a trial as in production after it has gone quiet.
+     */
+    @Test
+    fun a_run_that_gives_no_answer_leaves_the_old_answer_behind_the_tick() = runTest {
+        var on = true
+        val s = setup(switchOn = { on }, trialId = { "s1" }, onDirect = { _, _ -> })
+        shadowOnly(s)
+        s.kernel.residual = { KernelResult.Ok(0.3f) }
+        val first = clock - 5 * minute
+        s.path.answer(request(first), first)
+        runCurrent()
+        assertNotNull(s.path.answer(request(clock), clock).value)
+        assertEquals(s.path.lastTickMs(), s.path.lastAnswer()!!.atMs, "in production")
+
+        on = false
+        val later = clock + 5 * minute
+        assertNull(s.path.answer(request(later), later).value)
+        assertEquals(later, s.path.lastTickMs())
+        assertEquals(clock, s.path.lastAnswer()!!.atMs, "the old answer is kept, but it is now behind the tick")
+    }
+
+    @Test
+    fun the_trial_model_answers_directly_without_the_cap_even_in_shadow() = runTest {
+        val direct = mutableListOf<Pair<Long, Double>>()
+        val s = setup(trialId = { "s1" }, onDirect = { ms, u -> direct += ms to u })
+        shadowOnly(s)
+        s.kernel.residual = { KernelResult.Ok(0.3f) }
+        // The first tick posts the load and the trial model is not loaded yet: the usual path answers.
+        assertNull(s.path.answer(request(clock - 5 * minute), clock - 5 * minute).value)
+        runCurrent()
+        val answer = s.path.answer(request(clock), clock)
+        val value = assertNotNull(answer.value)
+        assertEquals(0.9, value.valueU, 1e-6) // 0.6 + 0.3, no 0.05 U cap
+        assertEquals(MlValueState.ACTIVE, value.state)
+        assertTrue(value.direct)
+        assertEquals("s1", value.modelId)
+        assertEquals(MlSample.DecisionOrigin.ML, answer.decision.decisionOrigin)
+        assertEquals("s1", answer.decision.activeModelId)
+        assertNull(answer.decision.adjustmentCapU)
+        assertEquals(MlAimiPath.OUTCOME_TRIAL, s.path.lastOutcome())
+        assertEquals(listOf(clock to 0.9), direct.map { it.first to (round(it.second * 1e6) / 1e6) })
+    }
+
+    /**
+     * Spec 7 D7-18: with a host value of 0 the model never creates an SMB. D7-19 did not repeat the
+     * rule, so the trial could return clamp(0 + r ; 0 ; maxSMB) and give insulin on a tick where
+     * AIMI asked for none.
+     */
+    @Test
+    fun the_trial_gives_no_answer_when_the_host_asks_for_no_smb() = runTest {
+        val direct = mutableListOf<Pair<Long, Double>>()
+        val s = setup(trialId = { "s1" }, onDirect = { ms, u -> direct += ms to u })
+        shadowOnly(s)
+        s.kernel.residual = { KernelResult.Ok(0.3f) }
+        assertNull(s.path.answer(request(clock - 5 * minute), clock - 5 * minute).value)
+        runCurrent()
+
+        val answer = s.path.answer(request(clock, tfliteU = 0.0), clock)
+
+        assertNull(answer.value)
+        assertEquals(MlAimiPath.OUTCOME_BASELINE_ZERO, s.path.lastOutcome())
+        assertTrue(direct.isEmpty())
+    }
+
+    /** As on the ACTIVE path (D7-14): a model that answers with no number is stopped, not retried. */
+    @Test
+    fun a_trial_model_that_answers_with_no_number_is_quarantined() = runTest {
+        val s = setup(trialId = { "s1" })
+        shadowOnly(s)
+        s.kernel.residual = { KernelResult.Ok(Float.NaN) }
+        assertNull(s.path.answer(request(clock - 5 * minute), clock - 5 * minute).value)
+        runCurrent()
+
+        val answer = s.path.answer(request(clock), clock)
+
+        assertNull(answer.value)
+        assertEquals(MlAimiPath.OUTCOME_NON_FINITE, s.path.lastOutcome())
+        runCurrent()
+        assertTrue(s.holder.snapshot().models["s1"] == null, "the model is no longer served")
+    }
+
+    @Test
+    fun without_a_trial_the_shadow_model_is_only_recorded() = runTest {
+        val s = setup()
+        shadowOnly(s)
+        s.kernel.residual = { KernelResult.Ok(0.3f) }
+        val answer = loadThenAnswer(s)
+        val value = assertNotNull(answer.value)
+        assertEquals(MlValueState.SHADOW, value.state)
+        assertFalse(value.direct)
+        assertEquals(0.65, value.valueU, 1e-6) // capped as before
     }
 
     // ---- composition --------------------------------------------------------------------------

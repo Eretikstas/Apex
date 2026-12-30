@@ -5,6 +5,7 @@ import app.aaps.plugins.aimilearning.registry.ModelEntry
 import app.aaps.plugins.aimilearning.registry.ModelState
 import app.aaps.plugins.ml.aimi.MlAimiPath
 import app.aaps.plugins.ml.residual.MlResidualPath
+import app.aaps.plugins.ml.serving.MlLastAnswer
 import app.aaps.plugins.ml.serving.MlModelLocation
 import app.aaps.plugins.ml.serving.MlServingStatus
 import app.aaps.plugins.ml.serving.ModelSnapshot
@@ -35,11 +36,30 @@ class MlModelSectionTest {
         counts: Map<String, Long> = emptyMap(),
         last: String? = null,
         folder: MlModelLocation = docs,
-    ) = MlServingStatus(MlModelHost.AIMI, kernel, pluginOn, switchOn, registry, counts, last, folder)
+        lastAnswer: MlLastAnswer? = null,
+        lastTickMs: Long? = null,
+    ) = MlServingStatus(
+        host = MlModelHost.AIMI,
+        kernelAvailable = kernel,
+        pluginOn = pluginOn,
+        switchOn = switchOn,
+        registry = registry,
+        outcomeCounts = counts,
+        lastOutcome = last,
+        lastAnswer = lastAnswer,
+        lastTickMs = lastTickMs,
+        folder = folder,
+    )
+
+    /** The engine saw a run at [atMs] and [modelId] gave the value on it. */
+    private fun answered(modelId: String, outcome: String = MlAimiPath.OUTCOME_TRIAL, atMs: Long = t0) =
+        MlLastAnswer(modelId, outcome, atMs)
 
     @Test
     fun every_known_outcome_constant_has_its_own_kind() {
         val known = mapOf(
+            MlAimiPath.OUTCOME_TRIAL to MlOutcomeKind.ANSWERED_TRIAL,
+            MlAimiPath.OUTCOME_TRIAL_NOT_LOADED to MlOutcomeKind.TRIAL_NOT_LOADED,
             MlAimiPath.OUTCOME_ACTIVE to MlOutcomeKind.ANSWERED_ACTIVE,
             MlAimiPath.OUTCOME_SHADOW to MlOutcomeKind.ANSWERED_SHADOW,
             MlAimiPath.OUTCOME_SWITCH_OFF to MlOutcomeKind.SWITCH_OFF,
@@ -54,6 +74,24 @@ class MlModelSectionTest {
         known.forEach { (code, kind) -> assertEquals(kind, outcomeKind(code), code) }
         // One kind per constant: no two constants share a label.
         assertEquals(known.size, known.values.toSet().size)
+    }
+
+    /**
+     * The runs where the trial really set the dose used to be filed under OTHER, the bucket for
+     * codes the screen does not know - the most important ticks in the least readable row.
+     */
+    @Test
+    fun a_run_the_trial_dosed_is_not_filed_under_other() {
+        assertEquals(MlOutcomeKind.ANSWERED_TRIAL, outcomeKind(MlAimiPath.OUTCOME_TRIAL))
+        assertEquals(MlOutcomeKind.TRIAL_NOT_LOADED, outcomeKind(MlAimiPath.OUTCOME_TRIAL_NOT_LOADED))
+
+        val rows = outcomeRows(mapOf(MlAimiPath.OUTCOME_TRIAL to 12L, MlAimiPath.OUTCOME_ACTIVE to 3L))
+        assertEquals(
+            listOf(MlOutcomeKind.ANSWERED_TRIAL, MlOutcomeKind.ANSWERED_ACTIVE),
+            rows.map { it.kind },
+            "a dosed trial reads first, before the active model"
+        )
+        assertEquals(12L, rows.first().count)
     }
 
     @Test
@@ -74,7 +112,16 @@ class MlModelSectionTest {
         pluginOn: Boolean = true,
         switchOn: Boolean = true,
         registry: RegistryStatus,
-    ) = MlServingStatus(MlModelHost.OPENAPS_SMB, kernel, pluginOn, switchOn, registry, emptyMap(), null, docs)
+    ) = MlServingStatus(
+        host = MlModelHost.OPENAPS_SMB,
+        kernelAvailable = kernel,
+        pluginOn = pluginOn,
+        switchOn = switchOn,
+        registry = registry,
+        outcomeCounts = emptyMap(),
+        lastOutcome = null,
+        folder = docs,
+    )
 
     @Test
     fun the_smb_section_says_in_use_only_under_the_tick_rule() {
@@ -280,5 +327,159 @@ class MlModelSectionTest {
         val none = status(folder = MlModelLocation(null, "AAPS/ml/aimi", isFallback = true)).toModelSection()
         assertNull(none.folderPath)
         assertFalse(none.folderIsFallback)
+    }
+
+    private fun trial(modelId: String?, allowed: Boolean = true) = MlTrialView(
+        allowed = allowed,
+        modelId = modelId,
+        shortId = modelId?.let { shortModelId(it) },
+        startMs = modelId?.let { t0 },
+        stops = 0L,
+        lastStopMs = null,
+        lastStopReason = null,
+        dailyShortId = null,
+        daily = emptyList(),
+        vetoEvents = null,
+    )
+
+    /**
+     * The fault these three tests close: the trial is kept in its own setting and never written to
+     * the registry, so the section said "no model is in use" while the trial was setting the SMB.
+     */
+    @Test
+    fun a_running_trial_is_named_instead_of_saying_that_no_model_is_used() {
+        val known = RegistryStatus.Known(registry(entry("shadow-1", ModelState.SHADOW, t0)), activeBound = false, activeServed = false)
+
+        val none = assertIs<MlRegistryView.Models>(status(switchOn = true, registry = known).toModelSection().registry)
+        assertEquals(MlActiveUse.NONE, none.activeUse, "no trial: the registry has no ACTIVE model")
+        assertNull(none.trialModelId)
+
+        val production = status(switchOn = true, registry = known, lastAnswer = answered("shadow-1"), lastTickMs = t0)
+        val running = assertIs<MlRegistryView.Models>(production.toModelSection(trial("shadow-1")).registry)
+        assertEquals(MlActiveUse.DIRECT_TRIAL, running.activeUse)
+        assertEquals("shadow-1", running.trialModelId)
+    }
+
+    /**
+     * The worse half of the same fault. `MlAimiPath.compute` returns the answer of the trial model
+     * before it reads the registry, so a trial beats an ACTIVE model too - and the screen named the
+     * ACTIVE one, which is not the model deciding.
+     */
+    @Test
+    fun a_trial_wins_over_an_active_model_and_the_screen_names_the_trial_model() {
+        val r = registry(entry("active-1", ModelState.ACTIVE, t0 + 2), entry("shadow-1", ModelState.SHADOW, t0))
+        val known = RegistryStatus.Known(r, activeBound = true, activeServed = true)
+
+        assertEquals(MlActiveUse.IN_USE, assertIs<MlRegistryView.Models>(status(switchOn = true, registry = known).toModelSection().registry).activeUse)
+
+        val production = status(switchOn = true, registry = known, lastAnswer = answered("shadow-1"), lastTickMs = t0)
+        val running = assertIs<MlRegistryView.Models>(production.toModelSection(trial("shadow-1")).registry)
+        assertEquals(MlActiveUse.DIRECT_TRIAL, running.activeUse, "the trial decides, not the ACTIVE model")
+        assertEquals("shadow-1", running.trialModelId)
+        assertEquals("active-1", running.activeModelId, "the ACTIVE model is still listed, it just does not decide")
+    }
+
+    /**
+     * Turning the setting off takes the sentence back, because `MlAimiTrial.modelId()` stops naming
+     * a model at the same moment the tick stops asking it.
+     */
+    @Test
+    fun a_trial_that_is_not_allowed_decides_nothing() {
+        val r = registry(entry("shadow-1", ModelState.SHADOW, t0))
+        val base = status(switchOn = true, registry = RegistryStatus.Known(r, activeBound = false, activeServed = false))
+
+        val off = assertIs<MlRegistryView.Models>(base.toModelSection(trial("shadow-1", allowed = false)).registry)
+        assertEquals(MlActiveUse.NONE, off.activeUse)
+        assertNull(off.trialModelId)
+
+        val noModel = assertIs<MlRegistryView.Models>(base.toModelSection(trial(null)).registry)
+        assertEquals(MlActiveUse.NONE, noModel.activeUse, "allowed, but no model on trial")
+        assertNull(noModel.trialModelId)
+    }
+
+    /**
+     * The row of the trial model used to keep its registry label, "silent evaluation, being watched,
+     * its value is not used", one line under the sentence that says the trial sets the SMB. Only the
+     * trial model is marked, and it is matched on the full id, not on the shortened one.
+     */
+    @Test
+    fun only_the_row_of_the_trial_model_is_marked_as_on_trial() {
+        val r = registry(entry("shadow-1", ModelState.SHADOW, t0 + 1), entry("shadow-2", ModelState.SHADOW, t0))
+        val base = status(switchOn = true, registry = RegistryStatus.Known(r, activeBound = false, activeServed = false))
+
+        assertTrue(assertIs<MlRegistryView.Models>(base.toModelSection().registry).rows.none { it.onTrial })
+
+        val rows = assertIs<MlRegistryView.Models>(base.toModelSection(trial("shadow-1")).registry).rows
+        assertEquals(listOf("shadow-1"), rows.filter { it.onTrial }.map { it.modelId })
+        assertEquals(ModelState.SHADOW, rows.first { it.onTrial }.state, "the registry state is kept, the screen just does not print it")
+    }
+
+    /**
+     * The point of the whole mechanism: being set up to answer is not being in production. These
+     * three cases all had the screen announcing a trial that was setting nothing.
+     */
+    @Test
+    fun a_trial_is_only_called_production_when_it_answered_the_last_run() {
+        val known = RegistryStatus.Known(registry(entry("shadow-1", ModelState.SHADOW, t0)), activeBound = false, activeServed = false)
+        val t = trial("shadow-1")
+
+        val noRun = status(switchOn = true, registry = known)
+        assertEquals(
+            MlActiveUse.DIRECT_TRIAL_NO_RUN,
+            assertIs<MlRegistryView.Models>(noRun.toModelSection(t).registry).activeUse,
+            "no loop run yet: nothing is known, and saying it fails would be a lie"
+        )
+
+        // The tick ran and answered without the trial: this is OUTCOME_TRIAL_NOT_LOADED in the log.
+        val ranWithout = status(switchOn = true, registry = known, lastAnswer = null, lastTickMs = t0 + 1)
+        assertEquals(
+            MlActiveUse.DIRECT_TRIAL_SILENT,
+            assertIs<MlRegistryView.Models>(ranWithout.toModelSection(t).registry).activeUse
+        )
+
+        // An answer from an older run is not an answer on this one.
+        val stale = status(switchOn = true, registry = known, lastAnswer = answered("shadow-1", atMs = t0), lastTickMs = t0 + 1)
+        assertEquals(
+            MlActiveUse.DIRECT_TRIAL_SILENT,
+            assertIs<MlRegistryView.Models>(stale.toModelSection(t).registry).activeUse,
+            "an answer counts only for the run it belongs to"
+        )
+
+        val fresh = status(switchOn = true, registry = known, lastAnswer = answered("shadow-1", atMs = t0 + 1), lastTickMs = t0 + 1)
+        assertEquals(
+            MlActiveUse.DIRECT_TRIAL,
+            assertIs<MlRegistryView.Models>(fresh.toModelSection(t).registry).activeUse
+        )
+    }
+
+    /** The same rule for the ACTIVE model: every setting right is not the same as having answered. */
+    @Test
+    fun an_active_model_that_did_not_answer_the_last_run_is_not_called_in_use() {
+        val known = RegistryStatus.Known(registry(entry("active-1", ModelState.ACTIVE, t0)), activeBound = true, activeServed = true)
+
+        assertEquals(
+            MlActiveUse.IN_USE,
+            assertIs<MlRegistryView.Models>(status(switchOn = true, registry = known).toModelSection().registry).activeUse,
+            "before the first run the set up answer stands"
+        )
+
+        val silent = status(switchOn = true, registry = known, lastAnswer = null, lastTickMs = t0 + 1)
+        assertEquals(MlActiveUse.NOT_ANSWERING, assertIs<MlRegistryView.Models>(silent.toModelSection().registry).activeUse)
+
+        val answeredIt = status(
+            switchOn = true, registry = known,
+            lastAnswer = answered("active-1", MlAimiPath.OUTCOME_ACTIVE, t0 + 1), lastTickMs = t0 + 1,
+        )
+        assertEquals(MlActiveUse.IN_USE, assertIs<MlRegistryView.Models>(answeredIt.toModelSection().registry).activeUse)
+    }
+
+    /** The section carries the trial it decided with, so the block below the sentence cannot disagree. */
+    @Test
+    fun the_section_carries_the_trial_it_decided_with() {
+        val r = registry(entry("shadow-1", ModelState.SHADOW, t0))
+        val base = status(switchOn = true, registry = RegistryStatus.Known(r, activeBound = false, activeServed = false))
+        val section = base.toModelSection(trial("shadow-1"))
+        assertEquals("shadow-1", section.trial?.shortId)
+        assertNull(base.toModelSection().trial, "a host with no trial carries none")
     }
 }

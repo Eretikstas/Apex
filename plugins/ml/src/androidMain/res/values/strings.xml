@@ -114,7 +114,7 @@
     <!-- Model section of the AIMI host (spec 7). Only real state. -->
     <string name="ml_refresh">Refresh</string>
     <string name="ml_model_title">AIMI model</string>
-    <string name="ml_model_usual_value">AIMI\'s usual value: the SMB that AIMI computes today with its own built-in model (the TFLite file). A model of this plugin can change it a little (at most 0.05 U and a quarter of it) only when you turned that model on yourself.</string>
+    <string name="ml_model_usual_value">AIMI\'s usual value: the SMB that AIMI computes today with its own built-in model. A model of this plugin can act on it in two ways. A model you turned on yourself moves it up or down, by at most 0.05 U and at most a quarter of that value - half of that when AIMI knows the situation poorly, and nothing at all when it does not know it. A model on a direct trial adds its correction without the 0.05 U limit. Neither can make a dose when AIMI wants none, and every AIMI limit still applies after the plugin has answered.</string>
     <string name="ml_model_load_failed">The state of the AIMI model could not be read. Tap Refresh to try again.</string>
 
     <string name="ml_model_engine_title">Model engine</string>
@@ -123,7 +123,7 @@
 
     <string name="ml_model_switch_title">Switch \"Use the AIMI model\"</string>
     <string name="ml_model_switch_off">Off. The model is never asked. AIMI uses its usual value.</string>
-    <string name="ml_model_switch_on">On. On each AIMI loop run the model is asked. A model in silent evaluation is only recorded and AIMI keeps its usual value. Only a model that passed the checks and that you turned on yourself can replace the usual value, always within every AIMI limit. The list below shows which case applies now.</string>
+    <string name="ml_model_switch_on">On. On an AIMI loop run the model is asked, unless AIMI wants no SMB or the situation is not known well enough. A model in silent evaluation is only recorded and AIMI keeps its usual value. A model that passed the checks and that you turned on yourself changes the usual value within every AIMI limit. A model on a direct trial is asked first, so it decides instead of the one you turned on, and the 0.05 U limit does not apply to it; it stops by itself after a low that a second reading confirms. The list below shows which case applies now.</string>
     <string name="ml_model_switch_on_plugin_off">On, but the plugin is off. The model is never asked. AIMI uses its usual value.</string>
 
     <string name="ml_model_list_title">Models on this phone</string>
@@ -131,6 +131,8 @@
     <string name="ml_model_list_empty">No model yet. The phone trains one when it has collected enough data, at most once a day. A new model is only watched and changes no dose, so AIMI uses its usual value.</string>
     <string name="ml_model_row" comment="%1$s = short model id, %2$s = state of the model in plain words. Example: aimi-20261122…: being watched, its value is not used">%1$s: %2$s</string>
     <string name="ml_model_state_shadow">silent evaluation, being watched, its value is not used</string>
+    <string name="ml_model_state_direct_trial">on direct trial, it corrects without the 0.05 U limit</string>
+    <string name="ml_model_state_direct_trial_silent">on direct trial, but it did not give the value on the last loop run</string>
     <string name="ml_model_state_ready">ready, it passed the checks and waits for you to turn it on. Its value is not used yet</string>
     <string name="ml_model_state_active">active, chosen to replace the usual value (the line above says if it is used now)</string>
     <string name="ml_model_state_retired">retired, no longer in use</string>
@@ -143,6 +145,10 @@
     <string name="ml_model_active_no_engine" comment="%1$s = short model id">%1$s is marked active, but it is not used now because the model engine is not available on this phone. AIMI uses its usual value.</string>
     <string name="ml_model_active_not_served" comment="%1$s = short model id">%1$s is marked active, but it is not used now. Its file may not be loaded and checked yet, it may have been stopped for safety, or the list of models was not checked in the last 10 minutes. AIMI uses its usual value.</string>
     <string name="ml_model_none_in_use">No model is in use. AIMI uses its usual value.</string>
+    <string name="ml_model_direct_trial" comment="%1$s=short model id, for example aimi-v3-37aa…. Shown while a direct trial runs, in place of the sentence about the active model.">A direct trial is in production: %1$s gave the value on the last loop run. It adds its correction to the usual value without the 0.05 U limit. Every other AIMI limit still applies, and the trial stops by itself after a low that a second reading confirms.</string>
+    <string name="ml_model_direct_trial_no_run" comment="%1$s=short model id. Shown just after the app starts, before any loop run.">A direct trial is set on %1$s, but no loop run has happened since the app started. Whether it gives the value is not known yet.</string>
+    <string name="ml_model_direct_trial_silent" comment="%1$s=short model id. Shown when a trial is set but the tick answered without it.">A direct trial is set on %1$s, but it did not give the value on the last loop run, so AIMI used its usual value. The model file is most likely not loaded.</string>
+    <string name="ml_model_not_answering" comment="%1$s=short model id. Every setting is right, but the model did not answer.">%1$s is turned on and served, but it did not give the value on the last loop run. AIMI used its usual value.</string>
 
     <!-- Turn a model on or off (spec 7 section 2.2: only a gesture of the user turns a model on). -->
     <string name="ml_model_turn_on" comment="Button on a model that is ready, and the confirm button of its dialog">Turn on</string>
@@ -182,9 +188,28 @@
     <string name="ml_training_model_id" comment="Shown in small text. %1$s = short model id, do not translate it. Example: Model: aimi-v3-1a2b…">Model: %1$s</string>
     <string name="ml_training_samples" comment="Shown in small text. %1$d = number of samples. Example: Samples used: 4210">Samples used: %1$d</string>
     <string name="ml_training_samples_needed" comment="Shown in small text. %1$d = samples that were available, %2$d = samples needed. Example: Samples available: 1200 (at least 2000 are needed)">Samples available: %1$d (at least %2$d are needed)</string>
+    <string name="ml_training_kept" comment="Shown under the result of the last training. %1$d = loop runs the engine could use, %2$d = how many it needs. Example: Loop runs the training could use: 1977 of 2000 needed.">Loop runs the training could use: %1$d of %2$d needed.</string>
+    <string name="ml_training_next_trial">A model is being tried on your loop right now. The automatic training waits until that trial ends, so a new model does not replace the one being tried. You can still start one by hand with Train now.</string>
+    <string name="ml_left_out_no_baseline">Most loop runs could not be used because AIMI did not reach its model step on them, so there is no dose for the training to learn from. This is normal, and it is why the data grows slowly.</string>
+    <string name="ml_left_out_no_outcome">Most loop runs could not be used because there is no glucose reading 30 minutes after them, so the result cannot be measured.</string>
+    <string name="ml_left_out_no_prediction">Most loop runs could not be used because the loop had made no glucose prediction for them, so there is nothing to compare the result with.</string>
+    <string name="ml_left_out_window_disturbed">Most loop runs could not be used because carbs, a bolus or a temporary target happened during the 30 minutes being measured, so the result is not that of the loop alone.</string>
+    <string name="ml_left_out_pending">Most loop runs are too recent: their result is not known yet. They will be used once 30 minutes have passed.</string>
+    <string name="ml_left_out_no_isf">Most loop runs could not be used because the sensitivity used on them is not known, so the training cannot read them.</string>
+    <string name="ml_left_out_loop_not_closed">Most loop runs could not be used because the loop was open or the pump was suspended at the time.</string>
+    <string name="ml_left_out_sensor_warmup">Most loop runs could not be used because the sensor was still warming up.</string>
+    <string name="ml_left_out_cgm_gap">Most loop runs could not be used because glucose readings were missing around them.</string>
+    <string name="ml_left_out_tdd_not_reliable">Most loop runs could not be used because the total daily insulin of those days is not reliable enough.</string>
+    <string name="ml_left_out_out_of_range">Most loop runs could not be used because the glucose or the dose recorded with them is outside the range the training accepts.</string>
+    <string name="ml_left_out_other_engine">Most loop runs could not be used because they were made by the other engine.</string>
+    <string name="ml_left_out_other_schema">Most loop runs could not be used because they were recorded in an older format.</string>
+    <string name="ml_left_out_imported_twin">Most loop runs could not be used because the same run was already imported once.</string>
+    <string name="ml_left_out_no_regime">Most loop runs could not be used because no settings period could be attached to them.</string>
     <string name="ml_training_left_out" comment="Shown in small text under the number of samples. %1$s = technical reason codes with counts, not translated. Example: Left out: TDD_NOT_RELIABLE=2372 PENDING=9">Left out: %1$s</string>
     <string name="ml_training_split" comment="Shown in small text after a training that had too little data. %1$d = rows to learn from, %2$d = rows needed to learn, %3$d = rows to check the model, %4$d = rows needed to check, %5$d = rows of the last 7 days. Example: Rows to learn from: 680 of 1500 needed. Rows to check the model: 170 of 400 needed. Rows of the last 7 days, kept aside to judge the model: 2020.">Rows to learn from: %1$d of %2$d needed. Rows to check the model: %3$d of %4$d needed. Rows of the last 7 days, kept aside to judge the model: %5$d.</string>
     <string name="ml_training_split_why">The training keeps the last 7 days aside to judge the new model, and learns from the days before them. So it needs about 14 days of data, not only a number of rows.</string>
+    <string name="ml_training_corpus" comment="Shown in small text after a training that had enough data. %1$d = rows learned from, %2$d = rows that checked the model, %3$d = rows of the last 7 days. Example: The training learned from 3400 rows, checked the model with 850, and kept 2020 rows of the last 7 days aside to judge it.">The training learned from %1$d rows, checked the model with %2$d, and kept %3$d rows of the last 7 days aside to judge it.</string>
+    <string name="ml_training_profiles" comment="%1$d = how many profiles the last 90 days hold, %2$d = rows recorded with the profile in use now. A profile counts as a new one when the basal, the ISF or the carb ratio changed by at least 10 percent. Example: Profiles in the last 90 days: 3. Rows recorded with the one in use now: 1840.">Profiles in the last 90 days: %1$d. Rows recorded with the one in use now: %2$d.</string>
     <string name="ml_training_profile_change" comment="%1$s = local date and time, %2$d = number of rows. Example: Your profile changed around 25/11/2026 05:47. 1752 rows from the profile before are used to learn. The model is still checked only on rows of your profile now.">Your profile changed around %1$s. %2$d rows from the profile before are used to learn. The model is still checked only on rows of your profile now.</string>
     <string name="ml_training_profile_change_not_used" comment="%1$d = number of rows. Example: 592 rows from before are not used: ...">%1$d rows from before are not used: the 6 hours after a profile change, a profile too different from the one now (mean ISF, carb ratio or basal more than twice or less than half), rows over the limit (at most half of the rows to learn from), or rows of the last 7 days.</string>
     <string name="ml_training_ready_around" comment="%1$s = local date. Example: At the current rate, the first training is possible around 09/12/2026.">At the current rate, the first training is possible around %1$s.</string>
@@ -196,6 +221,7 @@
     <string name="ml_train_now_skipped_no_engine">No training started: the model engine is not in this app build.</string>
     <string name="ml_train_now_skipped_held">No training started: a model in silent evaluation keeps its place.</string>
     <string name="ml_train_now_skipped_running">No training started: a training already runs.</string>
+    <string name="ml_train_now_skipped_trial">No training started: a direct trial runs. A new model would replace the trial model. Stop the trial first.</string>
     <string name="ml_training_log_title">Training log</string>
     <string name="ml_training_log_info">The last training events of this phone, newest first. Touch and hold the text to select and copy it. The codes are for support and are not translated.</string>
     <string name="ml_training_log_empty">No training event yet.</string>
@@ -230,6 +256,8 @@
     <string name="ml_model_run_row" comment="%1$s = what happened, in plain words, %2$d = number of loop runs. Example: The switch was off, the model was not asked: 120">%1$s: %2$d</string>
     <string name="ml_model_run_code" comment="Shown in small text for support. %1$s = raw technical code, do not translate it, %2$d = number of loop runs. Example: no_model:NO_MODEL (120)">%1$s (%2$d)</string>
     <string name="ml_outcome_answered_active">The model you turned on gave the value</string>
+    <string name="ml_outcome_answered_trial">The direct trial gave the value</string>
+    <string name="ml_outcome_trial_not_loaded">A direct trial was set, but its model was not loaded, so the usual value was used</string>
     <string name="ml_outcome_answered_shadow">A model in silent evaluation answered, its value was only recorded</string>
     <string name="ml_outcome_switch_off">The switch was off, the model was not asked</string>
     <string name="ml_outcome_no_model">No model could be used</string>
@@ -262,6 +290,7 @@
     <string name="ml_smb_model_active_no_engine" comment="%1$s = short model id">%1$s is marked active, but it is not used now because the model engine is not available on this phone. OpenAPS SMB uses its usual SMB.</string>
     <string name="ml_smb_model_active_not_served" comment="%1$s = short model id">%1$s is marked active, but it is not used now. Its file may not be loaded and checked yet, it may have been stopped for safety, or the list of models was not checked in the last 10 minutes. OpenAPS SMB uses its usual SMB.</string>
     <string name="ml_smb_model_none_in_use">No model is in use. OpenAPS SMB uses its usual SMB.</string>
+    <string name="ml_smb_model_not_answering" comment="%1$s=short model id.">%1$s is turned on and served, but it did not give the adjustment on the last loop run. OpenAPS SMB used its usual SMB.</string>
     <string name="ml_smb_model_turn_on_what">What changes: on each OpenAPS SMB loop run where OpenAPS SMB gives an SMB (a small automatic bolus), this model can add a little insulin to it or remove a little from it.</string>
     <string name="ml_smb_model_turn_on_limits">How much: at most 0.05 U per SMB, and at most a quarter of the SMB that OpenAPS SMB decided. In a situation with only some data (see \"Data per situation\"), at most half of that. In a situation without enough data, nothing.</string>
     <string name="ml_smb_model_turn_on_never_creates">It never gives an SMB when OpenAPS SMB does not give one.</string>
@@ -290,4 +319,27 @@
     <string name="aimi_ml_smb_adjustment_title">Let the OpenAPS SMB model adjust the SMB</string>
     <string name="aimi_ml_smb_adjustment_summary">Lets the OpenAPS SMB model that you turned on yourself add or remove a small amount of insulin to each SMB of OpenAPS SMB: at most 0.05 U, and at most a quarter of that SMB. It never gives an SMB when OpenAPS SMB gives none, and every OpenAPS SMB limit still applies after it. Off: no model is used.</string>
     <string name="aimi_ml_aimi_inference_summary">Lets a model of this plugin answer on each AIMI loop run. A model in silent evaluation is only recorded and never changes a dose. Only a model that you turned on yourself can change the SMB, always within every AIMI limit. Off: no model is used.</string>
+    <string name="aimi_ml_aimi_direct_trial_title">Use an AIMI model directly (trial, for experts)</string>
+    <string name="aimi_ml_aimi_trial_outcome_stops_title">Also stop the trial on time in range</string>
+    <string name="aimi_ml_aimi_trial_outcome_stops_summary">Off by default. When on, the trial also stops when, over a full 24 hours after the start, your time in range is more than 15 points under your 14-day average, or your time below 70 is more than 5 points above it. Travel, illness or fatigue can move these numbers without the model.</string>
+    <string name="aimi_ml_aimi_direct_trial_summary">Lets you turn on a new AIMI model as soon as it exists, without the 14 days of silent evaluation. While the trial runs, the model\'s value replaces the usual AIMI value and its refinement; every AIMI limit and safety step still applies. The trial stops by itself after a low under 54 mg/dL when the model gave more insulin. Stops on time in range are a separate setting, off by default. With this on, a model is never deleted by the hypo check of the silent evaluation. Off by default.</string>
+    <string name="ml_trial_use_now">Use now</string>
+    <string name="ml_trial_turn_off">Stop the trial</string>
+    <string name="ml_trial_warning_title">Use this model directly?</string>
+    <string name="ml_trial_warning_text">This model has not finished its silent evaluation. From the next loop run, its value replaces the usual AIMI value and its refinement. Every AIMI limit and safety step still applies. The trial stops by itself after a low under 54 mg/dL when the model gave more insulin, or when your time below 70 or your time in range gets worse than your average of the last 14 days. This is an experiment on your own treatment and not medical advice. Watch your glucose closely, and talk to your diabetes team if you are not sure.</string>
+    <string name="ml_trial_confirm">Start the trial</string>
+    <string name="ml_trial_running" comment="%1$s = short model id, %2$s = date and time the trial started. Example: Direct trial: aimi-v1-0d5d… since 14/12/2026 18:02">Direct trial: %1$s since %2$s</string>
+    <string name="ml_trial_none">No direct trial runs.</string>
+    <string name="ml_trial_stops" comment="%1$d = how many automatic stops there were on this phone">Automatic stops so far: %1$d</string>
+    <string name="ml_trial_last_stop" comment="%1$s = date and time, %2$s = the reason in plain words">Last automatic stop: %1$s, %2$s</string>
+    <string name="ml_trial_stop_low" comment="%1$s = the lowest glucose in mg/dL. Example: low of 52 mg/dL after the model gave more insulin">low of %1$s mg/dL after the model gave more insulin</string>
+    <string name="ml_trial_stop_below" comment="%1$s = time below 70 over the last 24 h in %, %2$s = the 14-day average in %">time below 70 was %1$s %% over 24 h (average %2$s %%)</string>
+    <string name="ml_trial_stop_range" comment="%1$s = time in range today in %, %2$s = the 14-day average in %">time in range today was %1$s %% (average %2$s %%)</string>
+    <string name="ml_trial_stopped_notification" comment="%1$s = the reason in plain words, from ml_trial_stop_low, ml_trial_stop_below or ml_trial_stop_range">The AIMI model trial stopped by itself: %1$s. AIMI uses its usual value again. The model is kept and you can turn it on again in the AIMI ML screen.</string>
+    <string name="ml_trial_day_error" comment="%1$s = day, %2$s = mean error of the model in U, %3$s = mean error of the usual AIMI value in U, %4$d = ticks">%1$s: model error %2$s U, usual value %3$s U (%4$d runs)</string>
+    <string name="ml_trial_veto_events" comment="%1$d = number of times the model asked for more insulin in the hour before a low, in the silent evaluation">Times the model asked for more insulin than the usual value before a low: %1$d</string>
+    <string name="ml_trial_stop_text">AIMI goes back to its usual value from the next loop run. The model is kept, and you can use it again later.</string>
+    <string name="ml_trial_notice_started">The direct trial is on. The model is used from the next AIMI loop run.</string>
+    <string name="ml_trial_notice_stopped">The direct trial is off. AIMI uses its usual value again.</string>
+    <string name="ml_trial_baseline_missing">Not enough glucose data of the last 14 days to start a trial safely.</string>
 </resources>

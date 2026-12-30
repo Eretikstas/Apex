@@ -96,6 +96,12 @@ class BasalLearner @Inject constructor(
     // === Lot 4 — exclusion post-hypo ===
     /** Horodatage de la dernière hypo signalée par [onHypoDetected]. */
     private var lastHypoDetectedAt = 0L
+
+    /** Observation only, see [countConverge]. Kept in the state file so two weeks of it survive a restart. */
+    internal var convergeUpdates = 0L; private set
+    internal var convergeAgainstLearner = 0L; private set
+    internal var convergePulledUpU = 0.0; private set
+    internal var convergePulledDownU = 0.0; private set
     /** Nombre d'échantillons écartés de l'apprentissage moyen/long depuis le démarrage (télémétrie). */
     private var postHypoExcludedSamples = 0L
 
@@ -174,10 +180,21 @@ class BasalLearner @Inject constructor(
         currentDelta: Double,
         tdd7Days: Double,
         tdd30Days: Double,
-        isFastingTime: Boolean,
+        /**
+         * The window the slow arm may learn its baseline from. It is the NIGHT, and nothing else.
+         *
+         * It used to be `isNight && !anyMealActive`, and the meal part is read off the shape of a
+         * glucose RISE, so the samples kept were the ones that did not rise. Measured 2026-12-28 on
+         * one install: night ticks have a mean delta of -0.354, the filtered subset **-1.776**, five
+         * times more negative. The arm needs a positive slope to raise the basal, from a sample
+         * selected to be negative, and over 31 nights the filter alone was worth 9 points of basal
+         * reduction (0.885 against 0.978). Night is a time; a meal detection is an outcome.
+         */
+        isBaselineWindow: Boolean,
         insulinBlocked: Boolean = false,
-    ) {
-        val now = aimiWallClockMs()
+        nowMs: Long = aimiWallClockMs(),
+    ): String {
+        val now = nowMs
         val observation = TimestampedBg(now, currentBg, currentDelta)
 
         // 🧪 Lot 4 — fenêtre d'exclusion post-hypo.
@@ -190,7 +207,7 @@ class BasalLearner @Inject constructor(
         //
         // Les échantillons de la fenêtre sont écartés des buffers moyen/long ; le terme court continue de
         // les voir, car c'est lui qui doit réagir vite à l'hypo.
-        val inPostHypoWindow = now - lastHypoDetectedAt < POST_HYPO_EXCLUSION_MS
+        val inPostHypoWindow = now - lastHypoDetectedAt < postHypoExclusionMs
         // During exercise lockout glucose reflects the forced restriction on insulin.
         // Keep ageing the buffers, but exclude these samples from all three windows.
         if (!insulinBlocked) {
@@ -221,7 +238,7 @@ class BasalLearner @Inject constructor(
         }
 
         // === LONG-TERM UPDATE (every 24 hours, fasting-based) ===
-        if (!insulinBlocked && isFastingTime && currentBg > 70.0 && !inPostHypoWindow) {
+        if (!insulinBlocked && isBaselineWindow && currentBg > 70.0 && !inPostHypoWindow) {
             fastingSamples++
             fastingSlopeSum += currentDelta
             fastingBgSum += currentBg
@@ -239,32 +256,33 @@ class BasalLearner @Inject constructor(
 
         save()
         publishStatus(now)
+        return stateText()
     }
 
     /**
      * Event-driven update: Force recalculation after hypo events.
      * Called externally when hypo is detected.
      */
-    fun onHypoDetected() {
+    fun onHypoDetected(nowMs: Long = aimiWallClockMs()) {
         log.info(LTag.AIMI, "BasalLearner: Hypo detected, reducing short-term multiplier")
         // Lot 4 — ouvre la fenêtre d'exclusion : le rebond qui suit ne doit pas entraîner à la hausse.
-        lastHypoDetectedAt = aimiWallClockMs()
+        lastHypoDetectedAt = nowMs
         shortTermMultiplier = (shortTermMultiplier * 0.90).coerceIn(CLAMP_MIN, CLAMP_MAX)
         save()
-        publishStatus(aimiWallClockMs())
+        publishStatus(nowMs)
     }
 
     /**
      * Event-driven update: Force recalculation after persistent hyper.
      * Called externally when hyper > 180 for > 60 min.
      */
-    fun onPersistentHyper() {
+    fun onPersistentHyper(nowMs: Long = aimiWallClockMs()) {
         // 🧪 Lot 4 — garde de cohérence : un rebond consécutif à une hypo est haut et montant, il peut
         // franchir le seuil d'hyper persistante alors qu'il est précisément l'artefact que la fenêtre
         // d'exclusion écarte de l'apprentissage. Le laisser passer ici rouvrirait par la porte
         // événementielle ce que [process] vient de fermer côté buffers.
-        val now = aimiWallClockMs()
-        if (now - lastHypoDetectedAt < POST_HYPO_EXCLUSION_MS) {
+        val now = nowMs
+        if (now - lastHypoDetectedAt < postHypoExclusionMs) {
             log.info(LTag.AIMI, "BasalLearner: Persistent hyper ignored (post-hypo rebound window)")
             return
         }
@@ -282,13 +300,93 @@ class BasalLearner @Inject constructor(
      * `ema(prev, prev, α) = prev` — un no-op algébrique. Le multiplicateur restait donc bloqué sous 1.0
      * jusqu'à ce qu'une tendance montante apparaisse.
      *
-     * Le pas est volontairement inférieur à l'amplitude des branches d'apprentissage (×0,90 à ×1,12), pour
-     * ramener vers le neutre sans jamais masquer un signal réel.
+     * Le pas se voulait inférieur à l'amplitude des branches d'apprentissage (×0,90 à ×1,12), pour
+     * ramener vers le neutre sans jamais masquer un signal réel. **Il ne l'est pas vers le haut**, et
+     * c'est ce que corrige [oneSidedConverge] : voir le calcul qui y est écrit.
      */
-    private fun converge(value: Double): Double = when {
+    /**
+     * When true, [converge] only pulls a multiplier UP toward 1.0, and never holds one down.
+     *
+     * The step above was meant to be smaller than what the learner can produce. Downward that holds;
+     * upward it does not. Every upward step this class can make is smaller than
+     * [NEUTRAL_CONVERGENCE_STEP]:
+     *
+     * ```
+     * short   ema(1.0, 1.0 x 1.05, 0.25) = 0.75 + 0.2625 = 1.0125    then -0.02 -> 1.0
+     * medium  ema(1.0, 1.0 x 1.12, 0.15) = 0.85 + 0.1680 = 1.018     then -0.02 -> 1.0
+     * ```
+     *
+     * The medium line is kept because it is the arithmetic that made the decision, but since
+     * 2026-12-28 it is history: [converge] is applied to the SHORT arm only. The medium and long
+     * arms do not call it, so this flag changes nothing for them. See [updateMediumTerm].
+     *
+     * so the gradual path returns exactly 1.0 however long the rising signal lasts, and the learner can
+     * lower the basal but not raise it. Only `onPersistentHyper` gets above 1.0, because its x1.10 skips
+     * this function; it then decays at 0.02 per 30-minute update, so about 2.5 h.
+     *
+     * The KDoc of [converge] states its purpose: a cut made by [onHypoDetected] must not last for ever.
+     * That is a rule about coming back UP from below, and this flag keeps exactly that while dropping
+     * the side effect.
+     *
+     * Measured with this class over a 44.9-day corpus, both runs fed the same input: the applied
+     * multiplier `combine(H, N)` goes from 0.950 to 0.993 (+4.56 %), ticks above the profile basal from
+     * 9 % to 41 %, and across 18 289 samples the largest fall is +0.000 - it never lowers anything.
+     * **Not measured: any effect on glucose.** Set from `OApsAIMIBasalConvergeOneSided`, on by default.
+     */
+    internal var oneSidedConverge: Boolean = false
+
+    /**
+     * How long samples that follow a low are kept out of the medium and long learning, and
+     * [onPersistentHyper] is refused. A bench seam only; the default is [POST_HYPO_EXCLUSION_MS].
+     *
+     * Measured on a 44.9-day corpus, so that nobody looks here again: the 3 h windows cover 21 % of the
+     * time, but they refuse only 3 of 41 persistent-hyper events, and removing the guard altogether
+     * moves the multiplier by +0.06 %. This guard is not what holds the learner down. Nothing else is
+     * either, while [oneSidedConverge] is false: a bounded result does not improve with more data.
+     */
+    internal var postHypoExclusionMs: Long = POST_HYPO_EXCLUSION_MS
+
+    /**
+     * The pull to neutral. Called from [updateShortTerm] and from nowhere else.
+     *
+     * It belongs to the short arm because the short arm is the only one something else writes:
+     * `onHypoDetected` multiplies it by 0.90 outside this function, and without the pull that cut
+     * would never come back on calm glucose. The medium and long arms have no such cut to undo, and
+     * the pull was larger than every step either of them can take, so it floored both at exactly
+     * 1.0. They stopped calling this on 2026-12-28; see [updateMediumTerm] and [updateLongTerm].
+     */
+    private fun converge(value: Double): Double = if (oneSidedConverge && value > 1.0) value else when {
         value > 1.0 -> max(1.0, value - NEUTRAL_CONVERGENCE_STEP)
         value < 1.0 -> min(1.0, value + NEUTRAL_CONVERGENCE_STEP)
         else        -> value
+    }
+
+    /**
+     * Counts what the pull to neutral did to what the learner asked for. Observation only: it changes
+     * no multiplier and no dose.
+     *
+     * Why it exists. Measured on 2026-12-28 over 18 hours of one install: on 4 of 33 short updates the
+     * learner asked to LOWER the multiplier and the value ROSE, once on a weighted error of -3.55,
+     * because [NEUTRAL_CONVERGENCE_STEP] is larger than any single step the learner can make near 1.0.
+     * Nothing recorded says so - the log line prints the result, never what was asked - and it took 18
+     * hours of logs and a replay to see it. These counters make the next person see it in a day.
+     *
+     * The numbers are meant to answer one question that is NOT an engineering one: a separated safety
+     * cut would have to be re-sized, and by how much is a decision for the person and their care team,
+     * on data rather than on an opinion.
+     *
+     * @param before the value the learner produced, before the pull.
+     * @param after the value really kept, after the pull and the clamp.
+     * @param adjustment what the learner asked for on this update: above 1 to raise, below 1 to lower.
+     */
+    private fun countConverge(before: Double, after: Double, adjustment: Double) {
+        convergeUpdates++
+        val moved = after - before
+        if (moved > 1e-9) convergePulledUpU += moved
+        if (moved < -1e-9) convergePulledDownU += -moved
+        val askedDown = adjustment < 1.0 && moved > 1e-9
+        val askedUp = adjustment > 1.0 && moved < -1e-9
+        if (askedDown || askedUp) convergeAgainstLearner++
     }
 
     // === Private Update Functions ===
@@ -311,12 +409,12 @@ class BasalLearner @Inject constructor(
         }
 
         val newValue = shortTermMultiplier * adjustment
-        shortTermMultiplier = ema(shortTermMultiplier, newValue, ALPHA_SHORT)
-            .let { converge(it) }
-            .coerceIn(CLAMP_MIN, CLAMP_MAX)
+        val wanted = ema(shortTermMultiplier, newValue, ALPHA_SHORT)
+        shortTermMultiplier = converge(wanted).coerceIn(CLAMP_MIN, CLAMP_MAX)
+        countConverge(wanted, shortTermMultiplier, adjustment)
 
         log.debug(LTag.AIMI, "BasalLearner: Short-term update. WeightedError=${aimiFmt2(weightedError)}, " +
-            "Adjustment=$adjustment, NewMultiplier=${fmt3(shortTermMultiplier)}")
+            "Adjustment=$adjustment, Wanted=${fmt3(wanted)}, NewMultiplier=${fmt3(shortTermMultiplier)}")
     }
 
     private fun updateMediumTerm(now: Long) {
@@ -344,9 +442,20 @@ class BasalLearner @Inject constructor(
         }
 
         val newValue = mediumTermMultiplier * adjustment
-        mediumTermMultiplier = ema(mediumTermMultiplier, newValue, ALPHA_MEDIUM)
-            .let { converge(it) }
-            .coerceIn(CLAMP_MIN, CLAMP_MAX)
+        // No pull to neutral on this arm either, for the same reason as [updateLongTerm]. The pull
+        // exists to undo the x0.90 that onHypoDetected puts on the SHORT term; nothing writes this
+        // arm except the update below, so there is no cut here to undo. And the pull is larger than
+        // every step this arm can take: with ALPHA_MEDIUM = 0.15 the widest branch is x0.90, so the
+        // largest step down from 1.0 is 0.15 x 0.10 = 0.0150 against a pull of 0.0200. The arm could
+        // never go below 1.0, however long the evidence lasted.
+        // Measured 2026-12-28 by replaying this class over a real 48.5-day corpus, 18 538 ticks and
+        // 188 medium updates: as it shipped the arm sat below 1.0 on 0 of 188 updates, with an exact
+        // minimum of 1.0000; without the pull it is below 1.0 on 58 of 188 (31 %), minimum 0.9747.
+        // The arm ends at 1.0557 instead of 1.0832, and its maximum falls from 1.1389 to 1.1100, so
+        // it becomes less extreme on both sides. It weighs 35 % of the combined multiplier, so that
+        // is about -0.9 % on what reaches the pump. No effect on glucose was measured.
+        val wanted = ema(mediumTermMultiplier, newValue, ALPHA_MEDIUM)
+        mediumTermMultiplier = wanted.coerceIn(CLAMP_MIN, CLAMP_MAX)
 
         log.debug(LTag.AIMI, "BasalLearner: Medium-term update. AvgBG=${aimiFmt0(avgBg)}, " +
             "WeightedError=${aimiFmt2(weightedError)}, NewMultiplier=${fmt3(mediumTermMultiplier)}")
@@ -381,13 +490,20 @@ class BasalLearner @Inject constructor(
         }
 
         val newValue = longTermMultiplier * adjustment
-        longTermMultiplier = ema(longTermMultiplier, newValue, ALPHA_LONG)
-            .let { converge(it) }
-            .coerceIn(CLAMP_MIN, CLAMP_MAX)
+        // No pull to neutral on this arm. The pull exists for one reason, written in the KDoc of
+        // NEUTRAL_CONVERGENCE_STEP: onHypoDetected multiplies the SHORT term by 0.90 and that cut
+        // would otherwise never come back on calm glucose. Nothing writes this arm except the update
+        // below, so there is no cut here to undo - and the pull was larger than anything this arm
+        // can do. With ALPHA_LONG = 0.10 and two buckets bounded to +-10 %, its largest step down is
+        // 0.10 x 0.19 = 0.019 against a pull of 0.020, so it could never go below 1.0 at all.
+        // Measured 2026-12-28 on 31 nights of one install: the rule said "lower" on 23 of them and
+        // the arm stayed at exactly 1.000, while it weighs a quarter of the combined multiplier.
+        val wanted = ema(longTermMultiplier, newValue, ALPHA_LONG)
+        longTermMultiplier = wanted.coerceIn(CLAMP_MIN, CLAMP_MAX)
 
         log.info(LTag.AIMI, "BasalLearner: Long-term update. TDD7/30=${aimiFmt2(tdd7Days/max(1.0, tdd30Days))}, " +
             "AvgFastingBG=${aimiFmt0(avgFastingBg)}, FastingSlope=${aimiFmt2(fastingScore)}, " +
-            "NewMultiplier=${fmt3(longTermMultiplier)}")
+            "Wanted=${fmt3(wanted)}, NewMultiplier=${fmt3(longTermMultiplier)}")
     }
 
     // === Helper Functions ===
@@ -451,6 +567,10 @@ class BasalLearner @Inject constructor(
             lastShortUpdate = json.optLongCompat("lastShortUpdate", 0L)
             lastMediumUpdate = json.optLongCompat("lastMediumUpdate", 0L)
             lastLongUpdate = json.optLongCompat("lastLongUpdate", 0L)
+            convergeUpdates = json.optLongCompat("convergeUpdates", 0L)
+            convergeAgainstLearner = json.optLongCompat("convergeAgainstLearner", 0L)
+            convergePulledUpU = json.optDoubleCompat("convergePulledUpU", 0.0)
+            convergePulledDownU = json.optDoubleCompat("convergePulledDownU", 0.0)
             log.info(LTag.AIMI, "BasalLearner: ✅ Loaded multipliers S=${fmt3(shortTermMultiplier)} " +
                 "M=${fmt3(mediumTermMultiplier)} L=${fmt3(longTermMultiplier)}")
         } catch (e: Exception) {
@@ -459,16 +579,23 @@ class BasalLearner @Inject constructor(
     }
 
     private fun save() {
-        val json = buildJsonObject {
-            put("shortTermMultiplier", shortTermMultiplier)
-            put("mediumTermMultiplier", mediumTermMultiplier)
-            put("longTermMultiplier", longTermMultiplier)
-            put("lastShortUpdate", lastShortUpdate)
-            put("lastMediumUpdate", lastMediumUpdate)
-            put("lastLongUpdate", lastLongUpdate)
-        }
-        storage.writeText(path, json.toString())
+        storage.writeText(path, stateText())
     }
+
+    /** The state [load] reads back, as the text of the state file. */
+    private fun stateText(): String = buildJsonObject {
+        put("shortTermMultiplier", shortTermMultiplier)
+        put("mediumTermMultiplier", mediumTermMultiplier)
+        put("longTermMultiplier", longTermMultiplier)
+        put("lastShortUpdate", lastShortUpdate)
+        put("lastMediumUpdate", lastMediumUpdate)
+        put("lastLongUpdate", lastLongUpdate)
+        // Observation only, see countConverge. Not read by any decision.
+        put("convergeUpdates", convergeUpdates)
+        put("convergeAgainstLearner", convergeAgainstLearner)
+        put("convergePulledUpU", convergePulledUpU)
+        put("convergePulledDownU", convergePulledDownU)
+    }.toString()
 
     fun statusSnapshot(): StatusSnapshot = statusRef!!
 

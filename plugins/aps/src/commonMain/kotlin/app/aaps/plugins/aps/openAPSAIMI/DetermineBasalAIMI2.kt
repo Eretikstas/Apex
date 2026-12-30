@@ -61,6 +61,7 @@ import app.aaps.plugins.aps.openAPSAIMI.effects.AimiSingleFlightCache
 import app.aaps.plugins.aps.openAPSAIMI.effects.AimiSmbActionType
 import app.aaps.plugins.aps.openAPSAIMI.effects.LegacyMealTickState
 import app.aaps.plugins.aps.openAPSAIMI.effects.LegacyPrebolusMemory
+import app.aaps.plugins.aps.openAPSAIMI.effects.LegacyPrebolusStandDown
 import app.aaps.plugins.aps.openAPSAIMI.effects.applyLegacyMealModes as decideLegacyMealModes
 import app.aaps.plugins.aps.openAPSAIMI.effects.AimiNightGrowthConfig
 import app.aaps.plugins.aps.openAPSAIMI.effects.AimiPhysioTick
@@ -1209,7 +1210,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         if (hypoFloor >= 70.0 && bg >= 70.0) return
         if (nowMs - lastBasalLearnerHypoNotifyMs < 30 * 60_000L) return
         lastBasalLearnerHypoNotifyMs = nowMs
-        basalLearner.onHypoDetected()
+        basalLearner.onHypoDetected(nowMs)
     }
 
     /**
@@ -1230,7 +1231,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         if (minBgInLastMinutes(PERSISTENT_HYPER_LOOKBACK_MINUTES) <= PERSISTENT_HYPER_BG_MGDL) return
         if (nowMs - lastBasalLearnerHyperNotifyMs < 30 * 60_000L) return
         lastBasalLearnerHyperNotifyMs = nowMs
-        basalLearner.onPersistentHyper()
+        basalLearner.onPersistentHyper(nowMs)
     }
 
     private fun stepsCountsCached(now: Long): List<SC> {
@@ -1426,6 +1427,11 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                     work.lastDecisionPredictionAuthority = null
                     lastIntelligenceSnapshot = null
                     work.lastPredictionAuthorityApplyResult = null
+                    // The meal modes run before the prediction stage of their own tick. Keep the
+                    // terminal of the tick before, so the prebolus has one prediction to look at.
+                    lastDoseTerminalSnapshot?.eventualMgdl?.takeIf { it.isFinite() }?.let { mgdl ->
+                        previousTickDoseTerminal = LegacyPrebolusStandDown.Previous(mgdl, lastDoseTerminalAtMs)
+                    }
                     lastDoseTerminalSnapshot = null
                     lastPkpdSoftFloorTelemetry = null
                     work.tubeDoseBaseline = null
@@ -1510,6 +1516,10 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             work.consoleLog.add("🛡️ BASAL_UNIFIED_SCALING: H=${aimiFmt2(hMult)}x / N=${aimiFmt2(nMult)}x -> Applied=${aimiFmt2(causalState.adaptiveMult)}x")
         }
         lastAdaptiveBasalTrace = buildAdaptiveBasalTrace(hMultRaw, hMult, nDecision, causalState.adaptiveMult)
+        lastAppliedBasalMultiplier = causalState.adaptiveMult
+        lastHMult = hMult
+        lastNMult = nMult
+        lastNSource = (nDecision?.source ?: BasalNeuralLearner.BasalMultiplierSource.DISABLED).name.lowercase()
         val isConfirmedHighRiseLocal =
             ctx.glucoseStatus.glucose > 150.0 && ctx.glucoseStatus.combinedDelta > 1.5 && (ctx.glucoseStatus.bgAcceleration ?: 0.0) > 0.4
         applyThyroidModule(ctx.profile)
@@ -1529,6 +1539,53 @@ class DetermineBasalaimiSMB2 @Inject constructor(
      * are what tells a saturated clamp from a model that really learned that value — the question that
      * two field reports of "exactly 0.70 on every tick", 40 days apart, could not answer.
      */
+    /**
+     * The window [buildDeliveredSinceLastTick] asks about, ending at the tick clock.
+     *
+     * Fixed, and NOT "since the previous tick". A field holding the previous tick would be state that
+     * outlives a session: the replay rig then reads what the session before left in the process, the
+     * window looks wrong, and the tick stops asking - which is what `AimiReplayLeftoverTest` and the
+     * G1 gate caught. A window derived from the tick clock alone is the same in a recording and in a
+     * replay.
+     *
+     * The cost is that windows only tile when the loop runs on time. They carry their own start and
+     * end, so a reader can see a gap or an overlap instead of guessing.
+     */
+    private val deliveryWindowMs: Long = 5 * 60 * 1000L
+
+    /**
+     * The insulin the pump really took since the previous tick, for
+     * `AimiDecisionContext.Adjustments.delivered_since_last_tick`.
+     *
+     * Read back from the treatment history with [TddCalculator.calculateInterval], not rebuilt from
+     * what this tick decided. A rate the loop restates every five minutes, or an SMB a later gate
+     * refuses, is a decision, not a delivery; adding decisions up over-counts insulin that never
+     * reached the pump.
+     *
+     * Every amount is `null` rather than `0.0` when the read fails, so a reader can never mistake
+     * "nothing was delivered" for "this is not known"; `source` then says `unavailable`.
+     *
+     * The window is [deliveryWindowMs] long and ends at the tick clock. It is deliberately not
+     * "since the previous tick": see [deliveryWindowMs].
+     *
+     * `basal_u` is the whole basal delivered over the window, not the part above the profile.
+     */
+    private fun buildDeliveredSinceLastTick(nowMs: Long): JsonObject {
+        val from = nowMs - deliveryWindowMs
+        val tdd = runCatching {
+            runBlocking { tddCalculator.calculateInterval(from, nowMs, allowMissingData = true) }
+        }.getOrNull()
+        return JsonObj().apply {
+            put("window_start_ms", from)
+            put("window_end_ms", nowMs)
+            put("window_span_ms", deliveryWindowMs)
+            put("basal_u", tdd?.basalAmount ?: AimiJson.NULL)
+            put("bolus_u", tdd?.bolusAmount ?: AimiJson.NULL)
+            put("total_u", tdd?.totalAmount ?: AimiJson.NULL)
+            put("source", if (tdd != null) "treatments" else "unavailable")
+        }.build()
+    }
+
     private fun buildAdaptiveBasalTrace(
         hMultRaw: Double,
         hMult: Double,
@@ -4335,10 +4392,12 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 override fun validateBasal(rate: Double, caps: PumpCaps) =
                     pumpCapabilityValidator.validateBasal(rate, caps)
                 override fun maxIob() = work.maxIob
-                override fun recentSteps5() = recentSteps5Minutes ?: 0
-                override fun recentSteps10() = recentSteps10Minutes ?: 0
-                override fun recentSteps30() = recentSteps30Minutes ?: 0
-                override fun recentSteps180() = recentSteps180Minutes ?: 0
+                // No `?: 0`, the same rule as the heart-rate copy below: the one rule that reads
+                // these raises the target to protect activity, and an unknown is not stillness.
+                override fun recentSteps5() = recentSteps5Minutes
+                override fun recentSteps10() = recentSteps10Minutes
+                override fun recentSteps30() = recentSteps30Minutes
+                override fun recentSteps180() = recentSteps180Minutes
                 override fun setTargetBg(value: Float) { targetBg = value }
                 override fun targetBg() = this@DetermineBasalaimiSMB2.targetBg
                 override fun targetNotBelowProfile() = preferences.get(BooleanKey.OApsAIMITargetNotBelowProfile)
@@ -4441,8 +4500,8 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 "HR windows failed (${error::class.simpleName}): ${error.message.orEmpty()} — averages 80, baseline not real",
             )
         }
-        // No `?: 0` here, unlike the schedule's copy above: the heart-rate gesture must
-        // see the unknown rather than read it as stillness.
+        // The heart-rate gesture must see the unknown rather than read it as stillness. The
+        // schedule's copy above carries the unknown too, since 2026-12-26.
         override fun recentSteps10() = recentSteps10Minutes
         override fun averageBpm10() = averageBeatsPerMinute10
         override fun averageBpm60() = averageBeatsPerMinute60
@@ -6583,16 +6642,23 @@ class DetermineBasalaimiSMB2 @Inject constructor(
 
         // --- Update Learners BEFORE building final result ---
         val currentHour = aimiLocalHour()
-        val anyMealActive = work.mealTime || bfastTime || lunchTime || dinnerTime || highCarbTime
         val isNight = currentHour >= 22 || currentHour <= 6
+
+        // Read before the learner works, because `converge` runs inside `process`. See
+        // BasalLearner.oneSidedConverge: two-sided, the pull back to neutral is larger than any upward
+        // step the learner can make, so it can lower the basal but not raise it.
+        basalLearner.oneSidedConverge = preferences.get(BooleanKey.OApsAIMIBasalConvergeOneSided)
 
         basalLearner.process(
             currentBg = bg,
             currentDelta = delta.toDouble(),
             tdd7Days = b.tdd7Days,
             tdd30Days = resolveTdd30DaysForLearner(b.tdd7Days),
-            isFastingTime = isNight && !anyMealActive,
+            // Night alone: the meal part filtered on the shape of a rise, so it kept only the
+            // samples that did not rise. See BasalLearner.process.
+            isBaselineWindow = isNight,
             insulinBlocked = work.exerciseInsulinLockoutActive,
+            nowMs = b.ctx.currentTime,
         )
         notifyBasalLearnerHypoIfNeeded(b.ctx.currentTime)
         notifyBasalLearnerPersistentHyperIfNeeded(b.ctx.currentTime)
@@ -7532,6 +7598,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 put("raw_uph", v.rawUph)
                 put("bound_uph", v.boundUph)
                 put("would_bind", v.wouldBind)
+                put("in_hyper", v.inHyper)
                 put("applied", v.applied)
                 put("rate_out_uph", v.rateOutUph)
             }.build()
@@ -7697,6 +7764,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         decisionCtx.adjustments.basal_terminal = lastBasalTerminalTelemetry
         decisionCtx.adjustments.traj_bridge = buildTrajBridgeTelemetry()
         decisionCtx.adjustments.adaptive_basal = lastAdaptiveBasalTrace
+        decisionCtx.adjustments.delivered_since_last_tick = buildDeliveredSinceLastTick(decisionCtx.timestamp)
         decisionCtx.adjustments.harmonia_simulation = work.lastHarmoniaDecision?.toJsonObject()
         decisionCtx.adjustments.harmonia_production = work.lastHarmoniaProductionDecision?.toJsonObject()
         decisionCtx.adjustments.t3c_runtime_ownership = work.lastT3cRuntimeOwnership
@@ -8952,6 +9020,16 @@ class DetermineBasalaimiSMB2 @Inject constructor(
     /** Cascade D4 / C1 — single dose terminal pair for the tick (post-Authority + thin Clamp). */
     private var lastDoseTerminalSnapshot: DoseTerminalSnapshot? = null
 
+    /** The time of the tick that wrote [lastDoseTerminalSnapshot]. */
+    private var lastDoseTerminalAtMs: Long = 0L
+
+    /**
+     * The dose-facing terminal of the tick before, kept across the reset of the tick scratch. The
+     * legacy meal modes run before the prediction stage of their own tick, so this is the only
+     * prediction their prebolus can see. See [LegacyPrebolusStandDown].
+     */
+    private var previousTickDoseTerminal: LegacyPrebolusStandDown.Previous? = null
+
     private fun predictionAuthorityEnabled(): Boolean =
         preferences.get(BooleanKey.OApsAIMIPredictionAuthorityEnabled)
 
@@ -9202,6 +9280,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             override fun sportTime() = work.sportTime
             override fun setSnapshot(value: DoseTerminalSnapshot) {
                 lastDoseTerminalSnapshot = value
+                lastDoseTerminalAtMs = dateUtil.now()
             }
             override fun applyTube(
                 profile: OapsProfileAimi,
@@ -9420,6 +9499,18 @@ class DetermineBasalaimiSMB2 @Inject constructor(
 
     /** Universal Adaptive Basal scaling trace for this tick; exported as `adjustments.adaptive_basal`. */
     private var lastAdaptiveBasalTrace: JsonObject? = null
+
+    /**
+     * The same scaling decision as [lastAdaptiveBasalTrace], kept as plain numbers.
+     *
+     * The training row needs these, and it must not parse the JSON trace back to get them. They are
+     * written once per tick in `bootstrapPhysiologyAfterEarlyTick`, which runs before every early
+     * return, so they are fresh on all three paths that reach the learner.
+     */
+    private var lastAppliedBasalMultiplier: Double = Double.NaN
+    private var lastHMult: Double = Double.NaN
+    private var lastNMult: Double = Double.NaN
+    private var lastNSource: String = "unknown"
 
     /**
      * Carbs on board (g) read at the start of the current tick, for the basal-learning CSV.
@@ -10186,7 +10277,26 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             postHypoHint = postHypoHint,
             declaredMealEpisode = declaredMealWindowActive(),
             reboundLowMgdl = PostHypoThreshold.mgdl(CorrectionAggressionGate.REBOUND_MIN_BG_LOOKBACK_MGDL, work.pregnancyApplied),
+            // Falls back to the effective target, which is the reading this had before, so a tick
+            // with no profile yet decides exactly as it used to.
+            profileTargetBg = lastProfile?.target_bg ?: targetBg,
+            minBgSinceDeclaredMealMgdl = minBgSinceDeclaredMeal(),
         )
+    }
+
+    /**
+     * The lowest glucose since the meal was declared, mg/dL, or null when no meal is declared.
+     *
+     * The lookback is the age of the declaration, bounded by the window the rebound guard itself
+     * uses: a meal declared two minutes ago can only own a low of the last two minutes. A meal mode
+     * with no age of its own (a mode switch rather than a note) answers null, which the gate reads
+     * as "no low belongs to this meal".
+     */
+    private fun minBgSinceDeclaredMeal(): Double? {
+        if (!declaredMealWindowActive()) return null
+        val ageMin = work.lastDeclaredMeal?.ageMin ?: return null
+        val lookback = ageMin.toInt().coerceIn(1, AUTODRIVE_POST_HYPO_MIN_BG_LOOKBACK_MINUTES)
+        return minBgInLastMinutesOrNull(lookback)
     }
 
     private fun correctionAggressionProjectionInput(
@@ -10960,6 +11070,12 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             bypassSafety       -> rateAdjustment.coerceIn(0.0, profile.max_basal)
             else               -> rateAdjustment.coerceIn(0.0, maxSafe)
         }
+        // Checkpoints for BASAL_CHAIN, see the line written just before `rT.rate = rate`. They exist
+        // because the stages below rewrite `rate` eleven more times, so a value read anywhere earlier
+        // is not what the pump gets - a shadow count placed mid-chain reported a rule working while
+        // the dose was unchanged.
+        val chainAfterFirstClamp = rate
+        var chainAfterAdaptive = rate
 
         // Apply final Universal Adaptive Multiplier (only if > hypoGuard and not 0.0)
         if (rate > 0.0 && abs(adaptiveMultiplier - 1.0) > 0.01) {
@@ -10987,6 +11103,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 }
             rate = (rate * effectiveMultiplier).coerceAtMost(if (bypassSafety) profile.max_basal else maxSafe)
             rT.reason.append(" | 🧬AdaptiveBasal: ${aimiFmt2(effectiveMultiplier)}x (${aimiFmt2(originalBeforeScaling)}->${aimiFmt2(rate)}U/h)")
+            chainAfterAdaptive = rate
         }
 
         // 6) Endocrine governor (production) — skip if Harmonia basal-first already embedded amp in rate
@@ -11178,6 +11295,19 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             }
         }
 
+        // The end of the chain, and the only honest place to measure it. `setTempBasal` runs more than
+        // once per tick and the LAST call wins, so `#n` says which pass this is; a rate quoted by
+        // DECISION_FINAL belongs to a pass that lost. Everything between `adapt` and `final` is the
+        // eleven late guards, each of which already names itself on its own line when it acts.
+        work.basalChainCalls += 1
+        work.consoleLog.add(
+            "BASAL_CHAIN#${work.basalChainCalls} asked=${aimiFmt2(requestedRate)} profile=${aimiFmt2(profile.current_basal)} " +
+                "ctrlMult=${aimiFmt2(dynamicState.sigmoidMultiplier)}x boost=${aimiFmt2(work.pkpdPreferTbrBoost)}x " +
+                "ceil=${aimiFmt2(if (bypassSafety) profile.max_basal else maxSafe)}${if (bypassSafety) "(bypass)" else ""} | " +
+                "ctrl=${aimiFmt2(dynamicState.finalRate)} boosted=${aimiFmt2(rateAdjustment)} " +
+                "clamp=${aimiFmt2(chainAfterFirstClamp)} adapt=${aimiFmt2(chainAfterAdaptive)} final=${aimiFmt2(rate)} " +
+                "dur=${duration}m smb=${aimiFmt2(rT.units ?: 0.0)}",
+        )
         rT.reason.append(rh.gs(ApsStrings.temp_basal_pose, aimiFmt2(rate), duration))
         rT.duration = duration
         rT.rate = rate
@@ -12545,8 +12675,9 @@ class DetermineBasalaimiSMB2 @Inject constructor(
         val recentDeltas = getRecentDeltas()
         val predicted = predictedDelta(recentDeltas)
 
-        // 🛡️ Fallback baseline (always available, no IO)
-        val finalRefinedSMB: Float = calculateSMBFromModel()
+        // 🛡️ Fallback baseline (always available, no IO). With the ML direct trial (D7-19) the
+        // refinement runs on the TFLite value: it only builds the reference, never the dose.
+        val finalRefinedSMB: Float = work.mlTick?.directTrialTfliteU() ?: calculateSMBFromModel()
 
         // 🧠 Feature vector (10 physio + 1 trendIndicator)
         val trendIndicator = calculateTrendIndicator(
@@ -13202,6 +13333,7 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 isConfirmedHighRise = isConfirmedHighRise,
                 minBgLookbackMgdl = minBgLookbackMgdl,
                 postHypoLowMgdl = PostHypoThreshold.mgdl(SmbMpcPiBlend.POST_HYPO_BG_THRESHOLD_MGDL, work.pregnancyApplied),
+                mlTrialTfliteU = work.mlTick?.directTrialTfliteU(),
             ),
             SmbInstructionExecutor.Hooks(
                 refineSmb = { combined, short, long, predicted, profileInput ->
@@ -13232,7 +13364,8 @@ class DetermineBasalaimiSMB2 @Inject constructor(
                 logDataMl = { predicted -> logDataMLToCsv(predicted) },
                 logData = { predicted, given -> logDataToCsv(predicted, given) },
                 roundBasal = { value -> roundBasal(value) },
-                roundDouble = { value, digits -> round(value, digits) }
+                roundDouble = { value, digits -> round(value, digits) },
+                reportReference = { reference -> work.mlTick?.reportReference(rT, reference) { work.consoleLog.add(it) } },
             )
         )
     }
@@ -13320,7 +13453,10 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             bg = bg,
             delta = delta.toDouble(),
             hasHypoRecovery = work.lastContextSnapshot?.hasHypoRecovery == true,
+            recentLowMgdl = minBgInLastMinutesOrNull(AUTODRIVE_POST_HYPO_MIN_BG_LOOKBACK_MINUTES),
+            recentLowThresholdMgdl = PostHypoThreshold.mgdl(CorrectionAggressionGate.REBOUND_MIN_BG_LOOKBACK_MGDL, work.pregnancyApplied),
             postHypo = work.lastPostHypoDeliveryAuthority,
+            previousTerminal = previousTickDoseTerminal,
             lastBolusSmbUnit = work.lastBolusSMBUnit,
             lastSmbCapped = work.lastSmbCapped,
             lastSmbFinal = work.lastSmbFinal,
@@ -15406,6 +15542,10 @@ class DetermineBasalaimiSMB2 @Inject constructor(
             physioFeatures = currentBasalPhysioFeatures(),
             bolusInsulinU = windowBolusU,
             cobGrams = windowCobG,
+            appliedBasalMultiplier = lastAppliedBasalMultiplier,
+            hMult = lastHMult,
+            nMult = lastNMult,
+            nSource = lastNSource,
             recordRow = work.basalTraining::stage,
         )
         work.consoleLog.add(
