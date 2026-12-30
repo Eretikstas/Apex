@@ -110,8 +110,13 @@ class ApexBasalProfiles(
             }
         }
 
-        if (exchange.sendControlAndWait(ApexProtocol.ControlOpcode.WRITE_BASAL_PROFILE, ApexPayload.basalProfile(rates)) != ApexAnswer.ACCEPTED) {
-            return "pump did not acknowledge the basal profile"
+        // Our change, see UPSTREAM.md: a lost answer is not a "no". The pump may have stored the profile all the
+        // same; a failure here would leave AAPS on the old profile and the pump on the new one. Only a refusal
+        // fails at once; with no answer the read back below decides.
+        when (exchange.sendControlAndWait(ApexProtocol.ControlOpcode.WRITE_BASAL_PROFILE, ApexPayload.basalProfile(rates))) {
+            ApexAnswer.REFUSED  -> return "pump refused the basal profile"
+            ApexAnswer.NONE     -> aapsLogger.warn(LTag.PUMP, "Apex: no answer to the basal profile, reading it back")
+            ApexAnswer.ACCEPTED -> Unit
         }
 
         // Read back, a few times: the stored profile follows the acknowledgement with a delay.
