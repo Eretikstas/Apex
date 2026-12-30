@@ -1262,4 +1262,22 @@ class LoopPluginTest : TestBaseWithProfile() {
         assertThat(loopPlugin.smbFallbackJob).isNotNull()
         assertThat(loopPlugin.smbFallbackJob!!.isActive).isTrue()
     }
+
+    @Test
+    fun `a wrong combination of mode and duration writes nothing`() = runTest {
+        val now = 1672531200000L
+        whenever(dateUtil.now()).thenReturn(now)
+        whenever(persistenceLayer.getRunningModeActiveAt(now)).thenReturn(RM(id = 3, mode = RM.Mode.CLOSED_LOOP, timestamp = now - T.hours(5).msecs(), duration = 0))
+
+        for ((mode, minutes) in listOf(
+            RM.Mode.DISCONNECTED_PUMP to 0, RM.Mode.SUSPENDED_BY_USER to 0, RM.Mode.SUPER_BOLUS to 0,
+            RM.Mode.DISABLED_LOOP to -1, RM.Mode.CLOSED_LOOP to 30, RM.Mode.RESUME to 0
+        ))
+            assertThat(
+                loopPlugin.handleRunningModeChange(newRM = mode, action = Action.DISCONNECT, source = Sources.LoopDialog, listValues = emptyList(), durationInMinutes = minutes, profile = validProfile)
+            ).isFalse()
+
+        verify(persistenceLayer, never()).insertOrUpdateRunningMode(any(), any(), any(), anyOrNull(), any())
+        verify(persistenceLayer, never()).cancelCurrentRunningMode(any(), any(), any(), anyOrNull(), any())
+    }
 }

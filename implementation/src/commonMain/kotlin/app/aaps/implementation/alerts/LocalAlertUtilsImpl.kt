@@ -1,5 +1,6 @@
 package app.aaps.implementation.alerts
 
+import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
@@ -8,6 +9,8 @@ import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.alerts.CgmAlarmGroup
 import app.aaps.core.interfaces.alerts.CgmAlarmType
 import app.aaps.core.interfaces.alerts.LocalAlertUtils
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -179,6 +182,33 @@ class LocalAlertUtilsImpl(
         }
     }
 
+    private val loopDelayLock = AapsLock()
+    private var loopWatchedSince: Long? = null
+    private var loopDelayReported = false
+
+    /**
+     * Called by the keep alive check, about every 5 min. After a start, a pause of the loop or a gap in the
+     * readings it waits a whole [LOOP_DELAY_MS] first, because the loop had no chance to run before.
+     */
+    override fun checkLoopDelay(closedSince: Long?, bgAt: Long?, resultAt: Long?) = loopDelayLock.withLock {
+        val now = dateUtil.now()
+        // Stopped by the user (`AapsStop`): no loop on purpose.
+        val watched = config.APS && !preferences.get(BooleanNonKey.AapsStoppedByUser) &&
+            closedSince != null && closedSince <= now &&
+            bgAt != null && bgAt <= now && now - bgAt < T.mins(Constants.OLD_BG_MINUTES).msecs()
+        val since = loopWatchedSince?.takeIf { it <= now } ?: now
+        loopWatchedSince = if (watched) since else null
+        // A result from the future (the clock went back) says nothing about now.
+        val result = resultAt?.takeIf { it <= now } ?: 0L
+        val delayed = watched && now - maxOf(since, closedSince ?: now, result) > LOOP_DELAY_MS
+        if (delayed && !loopDelayReported) {
+            aapsLogger.error(LTag.CORE, "No loop result since ${dateUtil.dateAndTimeString(result)}, readings are current")
+            notificationManager.post(NotificationId.LOOP_RESULT_DELAYED, CoreUiStrings.loop_result_delayed, sound = AlarmSound.ALARM)
+        }
+        if (!delayed && loopDelayReported) notificationManager.dismiss(NotificationId.LOOP_RESULT_DELAYED)
+        loopDelayReported = delayed
+    }
+
     override suspend fun checkGlucoseAlerts() = cgmAlarmManager.check()
 
     /**
@@ -198,6 +228,9 @@ class LocalAlertUtilsImpl(
     override fun testCgmAlarm(type: CgmAlarmType) = cgmAlarmManager.test(type)
 
     companion object {
+
+        /** Two loop runs missed with a reading every 5 min, and a little more. */
+        private val LOOP_DELAY_MS = T.mins(11).msecs()
 
         /** Hold after the user said they treated a hypo: about how long carbs need to work. */
         private val HYPO_TREATED_SNOOZE_MS = CgmAlarmManager.HYPO_TREATED_SNOOZE_MS

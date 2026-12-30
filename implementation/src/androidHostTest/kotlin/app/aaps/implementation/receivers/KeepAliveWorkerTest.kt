@@ -1,5 +1,6 @@
 package app.aaps.implementation.receivers
 
+import kotlinx.coroutines.runBlocking
 import androidx.work.ListenableWorker
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkInfo
@@ -84,8 +85,9 @@ class KeepAliveWorkerTest : TestBaseWithProfile() {
         whenever(preferences.get(LongNonKey.LastCleanupRun)).thenReturn(now)
     }
 
-    private fun createWorker(): KeepAliveWorker =
-        KeepAliveWorker(
+    private fun createWorker(): KeepAliveWorker {
+        runBlocking { whenever(loop.runningModeRecord()).thenReturn(RM(timestamp = 0L, mode = RM.Mode.OPEN_LOOP, duration = 0)) }
+        return KeepAliveWorker(
             context = context,
             params = workerParameters,
             aapsLogger = aapsLogger,
@@ -109,6 +111,7 @@ class KeepAliveWorkerTest : TestBaseWithProfile() {
             workManager = workManager,
             ch = ch
         )
+    }
 
     private fun resetWorkerStaticState() {
         listOf("lastRun", "lastReadStatus", "lastIobUpload").forEach { name -> setStaticLong(name, 0L) }
@@ -350,6 +353,19 @@ class KeepAliveWorkerTest : TestBaseWithProfile() {
     }
 
     // ---- checkAPS ---------------------------------------------------------------------------------
+
+    @Test
+    fun `checkAPS hands the loop times to the delay alarm`() = runTest {
+        worker = createWorker()
+        whenever(config.APS).thenReturn(true)
+        whenever(loop.runningMode()).thenReturn(RM.Mode.CLOSED_LOOP)
+        whenever(loop.runningModeRecord()).thenReturn(RM(timestamp = 5L, mode = RM.Mode.CLOSED_LOOP, duration = 0))
+        whenever(ads.actualBg()).thenReturn(InMemoryGlucoseValue(timestamp = 7L, value = 100.0))
+
+        worker.checkAPS()
+
+        verify(localAlertUtils).checkLoopDelay(5L, 7L, null)
+    }
 
     @Test
     fun `checkAPS schedules device status upload if BG is missing`() = runTest {

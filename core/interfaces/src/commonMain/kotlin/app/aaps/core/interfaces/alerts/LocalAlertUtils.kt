@@ -36,6 +36,16 @@ interface LocalAlertUtils {
     suspend fun checkStaleBGAlert()
 
     /**
+     * Raise an alarm when glucose is current and the loop is closed, but the loop gave no result for more
+     * than 11 min. It only notifies.
+     *
+     * @param closedSince when the closed loop mode began, null when the loop is not closed
+     * @param bgAt time of the newest real reading, null when there is none
+     * @param resultAt time of the last loop result, null when there is none since the start
+     */
+    fun checkLoopDelay(closedSince: Long?, bgAt: Long?, resultAt: Long?)
+
+    /**
      * Run the CGM alarms (see [CgmAlarmType]): check the current glucose against the glucose alarms
      * the user has set up (urgent low, urgent low soon, low, fall rate, high, rise rate), and the
      * sensor state of the active BG source against the sensor alarms, then raise, repeat or clear

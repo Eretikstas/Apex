@@ -557,4 +557,21 @@ class BgQualityCheckPluginTest : TestBase() {
         assertThat(plugin.isLgsForced(ConstraintObject(false, aapsLogger)).value()).isTrue()
     }
 
+    private fun stateFor(vararg seconds: Long): BgQualityCheck.State {
+        whenever(autosensDataStore.lastUsed5minCalculation).thenReturn(true)
+        whenever(autosensDataStore.getBgReadingsDataTableCopy()).thenReturn(seconds.map {
+            GV(raw = 0.0, noise = 0.0, value = 100.0, timestamp = T.secs(it).msecs(), sourceSensor = SourceSensor.LIBRE_1, trendArrow = TrendArrow.FLAT)
+        })
+        plugin.processBgData()
+        return plugin.state
+    }
+
+    @Test
+    fun theOnlyPairAfterAStartIsChecked() {
+        assertThat(stateFor(610, 600)).isEqualTo(BgQualityCheck.State.DOUBLED)
+        assertThat(stateFor(900, 610, 600)).isEqualTo(BgQualityCheck.State.DOUBLED)
+        assertThat(stateFor(900, 600)).isEqualTo(BgQualityCheck.State.FIVE_MIN_DATA)
+        assertThat(stateFor(600)).isEqualTo(BgQualityCheck.State.FIVE_MIN_DATA)
+        assertThat(stateFor()).isEqualTo(BgQualityCheck.State.FIVE_MIN_DATA)
+    }
 }

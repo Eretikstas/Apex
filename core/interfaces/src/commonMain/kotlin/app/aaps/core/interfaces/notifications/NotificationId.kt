@@ -377,7 +377,10 @@ enum class NotificationId(
     DEXCOM_G6_ALERT(IMPORTANT, CGM),
 
     /** AIMI changed some settings once, on the first start of this build ("safe start"). Appended last on purpose. */
-    AIMI_SAFE_START(NORMAL, LOOP);
+    AIMI_SAFE_START(NORMAL, LOOP),
+
+    /** Glucose is current and the loop is closed, but there is no new loop result. Appended last on purpose. */
+    LOOP_RESULT_DELAYED(IMPORTANT, LOOP);
 
     companion object {
 

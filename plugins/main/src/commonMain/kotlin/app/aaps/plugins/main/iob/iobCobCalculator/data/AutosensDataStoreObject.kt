@@ -45,6 +45,9 @@ class AutosensDataStoreObject : AutosensDataStore {
 
         const val IRREGULAR_DATA_SEC = 30L
 
+        /** Sensors report LOW as this value or less, mg/dL. */
+        private const val SENSOR_FLOOR_MGDL = 39.0
+
         // How far back seedReferenceTime looks for the phase the readings share. Long enough to hold
         // several readings of a 5 minute source, short enough to describe the phase the sensor is on
         // now rather than one it left hours ago.
@@ -518,7 +521,10 @@ class AutosensDataStoreObject : AutosensDataStore {
                 }
 
                 else                    -> {
-                    bData[j].value = (bData[j].value + readings[i].value) / 2
+                    val value = readings[i].value
+                    // A reading at the sensor floor means LOW, not a number. The mean of 39 and 100 is 69.5, which
+                    // hides the low, so the lower one is kept.
+                    bData[j].value = if (min(value, bData[j].value) <= SENSOR_FLOOR_MGDL) min(value, bData[j].value) else (bData[j].value + value) / 2
                 }
             }
         }

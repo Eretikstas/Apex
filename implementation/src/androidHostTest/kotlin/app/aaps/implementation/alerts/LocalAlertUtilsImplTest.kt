@@ -1,5 +1,8 @@
 package app.aaps.implementation.alerts
 
+import com.google.common.truth.Truth.assertThat
+import app.aaps.core.keys.BooleanNonKey
+import org.mockito.Mockito.mockingDetails
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
@@ -460,5 +463,58 @@ class LocalAlertUtilsImplTest : TestBase() {
 
         // Not even a dismiss: an old reading with the alert off falls through both branches.
         verifyNoInteractions(notificationManager)
+    }
+
+    /** One check [minute] min after the start, with a reading 1 min old. */
+    private fun loopCheck(minute: Long, resultAtMinute: Long?, closed: Boolean = true, bgAgeMinutes: Long = 1) {
+        val time = now + T.mins(minute).msecs()
+        whenever(config.APS).thenReturn(true)
+        whenever(dateUtil.now()).thenReturn(time)
+        localAlertUtils.checkLoopDelay(
+            closedSince = if (closed) now - T.hours(5).msecs() else null,
+            bgAt = time - T.mins(bgAgeMinutes).msecs(),
+            resultAt = resultAtMinute?.let { now + T.mins(it).msecs() }
+        )
+    }
+
+    private fun loopAlarms() = mockingDetails(notificationManager).invocations.count { it.method.name.startsWith("post") }
+
+    @Test
+    fun `a loop that gives no result is reported once and taken back`() {
+        loopCheck(0, resultAtMinute = 0)
+        loopCheck(10, resultAtMinute = 0)
+        assertThat(loopAlarms()).isEqualTo(0)
+        loopCheck(15, resultAtMinute = 0)
+        loopCheck(20, resultAtMinute = 0)
+        assertThat(loopAlarms()).isEqualTo(1)
+        verify(notificationManager, never()).dismiss(NotificationId.LOOP_RESULT_DELAYED)
+        loopCheck(25, resultAtMinute = 24)
+        verify(notificationManager).dismiss(NotificationId.LOOP_RESULT_DELAYED)
+    }
+
+    @Test
+    fun `no result at all since the start is reported too`() {
+        loopCheck(0, resultAtMinute = null)
+        loopCheck(12, resultAtMinute = null)
+        assertThat(loopAlarms()).isEqualTo(1)
+    }
+
+    @Test
+    fun `an open loop or old readings start the wait again`() {
+        loopCheck(0, resultAtMinute = 0)
+        loopCheck(15, resultAtMinute = 0, closed = false)
+        loopCheck(20, resultAtMinute = 0)
+        loopCheck(25, resultAtMinute = 0, bgAgeMinutes = 20)
+        loopCheck(30, resultAtMinute = 0)
+        loopCheck(40, resultAtMinute = 0)
+        assertThat(loopAlarms()).isEqualTo(0)
+    }
+
+    @Test
+    fun `no loop alarm when the user stopped AAPS`() {
+        whenever(preferences.get(BooleanNonKey.AapsStoppedByUser)).thenReturn(true)
+        loopCheck(0, resultAtMinute = 0)
+        loopCheck(30, resultAtMinute = 0)
+        assertThat(loopAlarms()).isEqualTo(0)
     }
 }

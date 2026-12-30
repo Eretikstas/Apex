@@ -81,6 +81,14 @@ class KeepAliveChecks(
     suspend fun checkAPS() {
         var shouldUploadStatus = false
         if (config.AAPSCLIENT) return
+        if (config.APS) {
+            val mode = loop.runningModeRecord()
+            localAlertUtils.checkLoopDelay(
+                closedSince = mode.timestamp.takeIf { mode.mode.isClosedLoopOrLgs() },
+                bgAt = iobCobCalculator.ads.actualBg()?.takeUnless { it.filledGap }?.timestamp,
+                resultAt = loop.lastRun?.takeIf { it.request != null }?.lastAPSRun
+            )
+        }
         if (config.PUMPCONTROL) shouldUploadStatus = true
         else if (!loop.runningMode().isLoopRunning() || iobCobCalculator.ads.actualBg() == null) shouldUploadStatus = true
         else if (activePlugin.activeAPS?.let { dateUtil.isOlderThan(it.lastAPSRun, 5) } == true) shouldUploadStatus = true

@@ -2120,4 +2120,32 @@ class AutosensDataStoreTest : TestBaseWithProfile() {
 
         assertThat(autosensDataStore.bucketedData).isEmpty()
     }
+
+    // ---- a LOW reading in the 5 min buckets --------------------------------------------------------
+
+    private fun newestBucketOf(newest: Double, second: Double): Double {
+        val start = T.mins(1000).msecs()
+        val store = storeHolding(
+            // 20 s apart: a wider pair is not 5 min data and is bucketed on the grid instead
+            reading(1, start + T.mins(15).msecs(), newest),
+            reading(2, start + T.mins(15).msecs() - T.secs(20).msecs(), second),
+            reading(3, start + T.mins(10).msecs()),
+            reading(4, start + T.mins(5).msecs()),
+            reading(5, start)
+        )
+        store.createBucketedData(aapsLogger, dateUtil)
+        assertThat(store.lastUsed5minCalculation).isTrue()
+        return store.bucketedData!!.first().value
+    }
+
+    @Test
+    fun aLowReadingIsNotAveragedAway() {
+        assertThat(newestBucketOf(39.0, 100.0)).isEqualTo(39.0)
+        assertThat(newestBucketOf(100.0, 39.0)).isEqualTo(39.0)
+    }
+
+    @Test
+    fun ordinaryReadingsAreStillAveraged() {
+        assertThat(newestBucketOf(90.0, 100.0)).isEqualTo(95.0)
+    }
 }
