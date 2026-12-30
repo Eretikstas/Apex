@@ -270,6 +270,21 @@ class PluginLifetimeWorkScanTest {
                 "connectNewPump() after an unpair (D9): ends the temp basal and extended bolus of the removed pump, no " +
                 "pump talk. Cancelled, they end at the next pairing as before. SAFE to abandon."
         ),
+        "ApexPumpPlugin.kt#onStart" to Site(
+            2,
+            "beatWatch: a loop that twice a minute asks HeartbeatOverdue whether the pump has gone quiet, and " +
+                "on the overdue launches customCommand(ApexHeartbeatOverdue), a read. updateWatch: a loop that " +
+                "checks if the daily read of the published driver version is due, no pump talk at all. Both are held in fields and " +
+                "cancelled in onStop. SAFE to abandon: neither writes to the pump, and a stopped driver has no " +
+                "pump to watch."
+        ),
+        "ApexPumpPlugin.kt#onHeartbeat" to Site(
+            1,
+            "customCommand(ApexHeartbeatTick). The heartbeat comes on the Bluetooth thread, so the asking is " +
+                "launched and the turn itself runs in the queue. It reads the pump and reconciles it into AAPS; " +
+                "it can also write the clock and the pump's maximum bolus and basal. No insulin is ordered here. " +
+                "SAFE to abandon: the next heartbeat runs the same procedure from the pump's own state."
+        ),
         "DiaconnG8Plugin.kt#changePump" to Site(
             1,
             "readStatus(reason). Same shape and same reasoning as DanaRSPlugin#changePump. SAFE to abandon."
