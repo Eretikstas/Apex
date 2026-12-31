@@ -25,6 +25,9 @@ import app.aaps.core.data.format.NumberFormat
 import app.aaps.shared.tests.AAPSLoggerTest
 import app.aaps.plugins.aps.openAPS.DeltaCalculator
 import app.aaps.plugins.aps.openAPSAIMI.AIMIAdaptiveBasal
+import app.aaps.plugins.aps.openAPSAIMI.AimiUamHandler
+import app.aaps.plugins.aps.openAPSAIMI.AimiUamInference
+import app.aaps.plugins.aps.openAPSAIMI.ml.UamTfliteCorpus
 import app.aaps.plugins.aps.openAPSAIMI.aimiFmt0
 import app.aaps.plugins.aps.openAPSAIMI.aimiFmt2
 import app.aaps.plugins.aps.openAPSAIMI.GlucoseStatusCalculatorAimi
@@ -64,6 +67,7 @@ import app.aaps.core.interfaces.aps.MealData
 import app.aaps.core.interfaces.aps.OapsProfileAimi
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.interfaces.BooleanNonPreferenceKey
@@ -143,7 +147,19 @@ class AimiTickReplayBench {
             // governors, the prediction authority, the anticipation floors, the hyper release.
             Config("allMechanisms", childCaps, allAimiOn = true),
         )
-        for (c in configs) if (closedLoop) runClosedLoop(c, rows, path) else runConfig(c, rows, path)
+        // The model the phone doses from, run here in Kotlin: without it the tick meets a silent
+        // model and only its fallback paths decide, which is not what a phone does.
+        val net = UamNetOnJvm(UamTfliteCorpus.modelBytes)
+        AimiUamHandler.installPredictor { features, _, _ ->
+            val (clean, _) = AimiUamInference.sanitizeWithCount(features)
+            AimiUamInference.doseFromRaw(net.predict(clean))
+        }
+        try {
+            for (c in configs) if (closedLoop) runClosedLoop(c, rows, path) else runConfig(c, rows, path)
+        } finally {
+            // It is a global, so a run of the bench must not leave a model installed behind it.
+            AimiUamHandler.installPredictor(null)
+        }
     }
 
     private class Config(val label: String, val overrides: Map<String, Any>, val allAimiOn: Boolean)
@@ -592,8 +608,16 @@ class AimiTickReplayBench {
             }
         })
         val storage = AndroidAimiStorage(helper)
+        // The name of the text, not the text: a replay has no Android resources, and a reason that
+        // says "hypo_guard" tells which rule spoke while "phrase" tells nothing.
         val rh = Mockito.mock(TextResolver::class.java, Answer { inv: InvocationOnMock ->
-            if (inv.method.name == "gs") "phrase" else null
+            if (!inv.method.name.startsWith("gs")) return@Answer null
+            when (val ref = inv.arguments.firstOrNull()) {
+                is TextRef.Named      -> ref.name
+                is TextRef.AndroidRes -> "res${ref.id}"
+                is TextRef.Literal    -> ref.text
+                else                  -> "text"
+            }
         })
         val dateUtil = history.dateUtil
         val persistence = history.persistenceLayer
@@ -701,12 +725,31 @@ class AimiTickReplayBench {
      * [overrides] names the few keys this bench changes, by key name, so a run can ask "and what if
      * this one were on".
      */
-    private fun defaultPreferences(config: Config): Preferences =
-        Mockito.mock(Preferences::class.java, Answer { inv ->
+    /**
+     * The settings of the run, which the tick can write to.
+     *
+     * Writing matters: some settings are not settings at all but a button the user pressed, which
+     * the tick reads once and clears. A store that forgets what the tick wrote leaves such a button
+     * pressed for the whole day, and the run then measures that, not the loop.
+     */
+    private fun defaultPreferences(config: Config): Preferences {
+        val written = mutableMapOf<String, Any?>()
+        return Mockito.mock(Preferences::class.java, Answer { inv ->
             val key = inv.arguments.firstOrNull()
             val name = (key as? Enum<*>)?.name
             when (inv.method.name) {
-                "get" -> config.overrides[name] ?: aimiSwitch(config, key, name) ?: when (key) {
+                "put", "putRemote" -> {
+                    if (name != null) written[name] = inv.arguments.lastOrNull()
+                    null
+                }
+
+                "remove" -> {
+                    if (name != null) written.remove(name)
+                    null
+                }
+
+                "get" -> if (name != null && written.containsKey(name)) written[name]
+                else config.overrides[name] ?: aimiSwitch(config, key, name) ?: when (key) {
                     is DoublePreferenceKey -> key.defaultValue
                     is BooleanPreferenceKey -> key.defaultValue
                     is IntPreferenceKey -> key.defaultValue
@@ -719,10 +762,11 @@ class AimiTickReplayBench {
                     is StringNonPreferenceKey -> key.defaultValue
                     else -> zeroFor(inv)
                 }
-                "getIfExists" -> config.overrides[name]
+                "getIfExists" -> if (name != null && written.containsKey(name)) written[name] else config.overrides[name]
                 else -> zeroFor(inv)
             }
         })
+    }
 
     /**
      * What a stand-in dependency answers: nothing, in the shape the caller expects.
@@ -789,15 +833,24 @@ class AimiTickReplayBench {
     /**
      * True for an AIMI mechanism when the run asks for all of them.
      *
-     * The ones left out are not mechanisms of the dose: a pregnancy or honeymoon profile, the
-     * cycle module, training a model, counting steps from a watch. Everything else that a fresh
-     * install leaves off is switched on, which is the point of that run.
+     * The ones left out are not mechanisms of the dose but a different person's profile or a side
+     * job: pregnancy, honeymoon, the cycle module, training a model, counting steps from a watch.
+     *
+     * T3c brittle mode is left out for the same reason. It is the profile of a diabetes that follows
+     * a damaged pancreas, and it does not trim the bolus - it replaces the whole tick with a branch
+     * that only ever sets a temp basal. Switching it on together with the mechanisms would measure
+     * that mode, not them.
+     *
+     * A name with "Trigger" in it is left out because it is not a mechanism either: it is a button
+     * the user pressed, which the tick reads once and clears. The meal advisor's is the one that
+     * matters - while it is set, every tick ends in a temp basal and no bolus is possible.
      */
     private fun aimiSwitch(config: Config, key: Any?, name: String?): Any? {
         if (!config.allAimiOn || key !is BooleanPreferenceKey || name == null) return null
         if (!name.startsWith("OApsAIMI")) return null
         val notADoseMechanism = listOf(
             "pregnancy", "honeymoon", "wcycle", "WCycle", "MLtraining", "StepsFromWatch", "Shadow", "night",
+            "T3cBrittleMode", "Trigger",
         ).any { name.contains(it) }
         return if (notADoseMechanism) null else true
     }
