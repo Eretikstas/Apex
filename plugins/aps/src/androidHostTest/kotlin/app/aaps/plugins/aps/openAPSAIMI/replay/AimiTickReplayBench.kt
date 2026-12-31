@@ -149,6 +149,9 @@ class AimiTickReplayBench {
             // The same mechanisms with room for a larger single dose: they tap often and small, so
             // the question is whether the size of one tap is what holds them back.
             Config("allMechanisms06", mapOf("OApsAIMIMaxSMB" to 0.6, "OApsAIMIHighBGMaxSMB" to 0.6), allAimiOn = true),
+            // Further up, to find where a larger single dose stops helping and starts to dig a low.
+            Config("allMechanisms08", mapOf("OApsAIMIMaxSMB" to 0.8, "OApsAIMIHighBGMaxSMB" to 0.8), allAimiOn = true),
+            Config("allMechanisms10", mapOf("OApsAIMIMaxSMB" to 1.0, "OApsAIMIHighBGMaxSMB" to 1.0), allAimiOn = true),
         )
         // The model the phone doses from, run here in Kotlin: without it the tick meets a silent
         // model and only its fallback paths decide, which is not what a phone does.
