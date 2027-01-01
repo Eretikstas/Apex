@@ -26,6 +26,7 @@ import app.aaps.shared.tests.AAPSLoggerTest
 import app.aaps.plugins.aps.openAPS.DeltaCalculator
 import app.aaps.plugins.aps.openAPSAIMI.AIMIAdaptiveBasal
 import app.aaps.plugins.aps.openAPSAIMI.AimiUamHandler
+import app.aaps.plugins.aps.openAPSAIMI.effects.LegacyPrebolusStandDown
 import app.aaps.plugins.aps.openAPSAIMI.AimiUamInference
 import app.aaps.plugins.aps.openAPSAIMI.ml.UamTfliteCorpus
 import app.aaps.plugins.aps.openAPSAIMI.aimiFmt0
@@ -127,6 +128,9 @@ class AimiTickReplayBench {
     /** Readings before the first decision: the engine needs a past to read a trend from. */
     private val WARMUP = 12
 
+    /** The low-glucose-suspend line of the profile below, in mg/dL. */
+    private val LGS_THRESHOLD_MGDL = 72.0
+
 
     @Test
     fun replayARecordedDay() {
@@ -194,6 +198,13 @@ class AimiTickReplayBench {
         var basalSum = 0.0
         var holds = 0
         var errors = 0
+        // The prebolus stand-down of a declared meal is never reached in a replay, because no meal
+        // mode is declared. Measure the gate itself: the fall of now, and the terminal of the tick
+        // before as the one prediction the prebolus would read.
+        var standDowns = 0
+        var fallsHard = 0
+        var prevTerminal: LegacyPrebolusStandDown.Previous? = null
+        var prevBg = bg
         for (i in WARMUP until rows.size - 1) {
             val r = rows[i]
             val stepMs = rows[i + 1].ts - r.ts
@@ -223,6 +234,11 @@ class AimiTickReplayBench {
                 null
             }
             if (rt != null && rt.reason.toString().contains("safe hold")) holds++
+            val deltaNow = bg - prevBg
+            if (deltaNow <= LegacyPrebolusStandDown.HARD_FALL_MGDL_PER_5MIN) fallsHard++
+            if (LegacyPrebolusStandDown.held(deltaNow, prevTerminal, r.ts, LGS_THRESHOLD_MGDL)) standDowns++
+            prevBg = bg
+            rt?.eventualBG?.takeIf { it.isFinite() }?.let { prevTerminal = LegacyPrebolusStandDown.Previous(it, r.ts) }
             val smb = rt?.units ?: 0.0
             if (smb > 0.0) {
                 smbCount++
@@ -254,7 +270,7 @@ class AimiTickReplayBench {
         val low = trace.count { it < 70.0 } * 100.0 / trace.size
         val high = trace.count { it > 250.0 } * 100.0 / trace.size
         println(
-            "LOOP[$label] ticks=${rows.size - WARMUP - 1} errors=$errors holds=$holds boluses=$smbCount " +
+            "LOOP[$label] ticks=${rows.size - WARMUP - 1} errors=$errors holds=$holds standDown=$standDowns/$fallsHard boluses=$smbCount " +
                 "bolusU=${aimiFmt2(smbSum)} basalDeltaU=${aimiFmt2(basalSum)} " +
                 "bg mean=${aimiFmt0(trace.average())} min=${aimiFmt0(trace.min())} max=${aimiFmt0(trace.max())} " +
                 "inRange=${aimiFmt0(inRange)}% low=${aimiFmt0(low)}% over14=${aimiFmt0(high)}% -> ${report.absolutePath}"
